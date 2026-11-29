@@ -60,7 +60,7 @@ export default function NovoRecebimentoScreen() {
   const [campo, setCampo] = useState<Campo>('recebido');
   const [valorTxt, setValorTxt] = useState('');
   const [pendenteTxt, setPendenteTxt] = useState('');
-  const [tentouSalvar, setTentouSalvar] = useState(false);
+  const [tocouValor, setTocouValor] = useState(false);
   const [dataTxt, setDataTxt] = useState(formatDate(todayISO()));
   const [info, setInfo] = useState('');
   const [erroData, setErroData] = useState<string | null>(null);
@@ -96,10 +96,19 @@ export default function NovoRecebimentoScreen() {
 
   const podeSalvar = !!cliente && valorValido;
 
-  // Valor vazio (ou zero) só vira erro depois que a pessoa tentou salvar.
-  const faltaValor = tentouSalvar && !valorValido;
+  // O Salvar fica desabilitado enquanto falta algo, então o erro do valor aparece pelo que foi digitado:
+  // depois de apagar tudo, ou com um valor que dá zero/negativo. Não acende enquanto a pessoa ainda
+  // está digitando "0", "0," ou "0,0" (o começo de um valor como 0,50).
+  const textoAtivo = campo === 'recebido' ? valorTxt : pendenteTxt;
+  const digitandoZero = /^0(,0?)?$/.test(textoAtivo);
+  const faltaValor = !valorValido && (textoAtivo === '' ? tocouValor : !digitandoZero);
+  const motivoDesabilitado = podeSalvar ? null
+    : !cliente && !valorValido ? 'Para salvar, escolha o cliente e informe o valor.'
+    : !cliente ? 'Para salvar, escolha o cliente.'
+    : 'Para salvar, informe o valor.';
 
   function tecla(t: Tecla) {
+    setTocouValor(true);
     if (campo === 'recebido') setValorTxt((v) => aplicarTecla(v, t));
     else setPendenteTxt((v) => aplicarTecla(v, t));
   }
@@ -114,6 +123,7 @@ export default function NovoRecebimentoScreen() {
     if (novo === campo) return;
     if (novo === 'pendente') setPendenteTxt('');
     else setValorTxt('');
+    setTocouValor(false); // o mostrador recém-tocado começa vazio sem acender erro
     setCampo(novo);
   }
 
@@ -122,11 +132,10 @@ export default function NovoRecebimentoScreen() {
     setCampo('recebido');
     setValorTxt('');
     setPendenteTxt('');
-    setTentouSalvar(false);
+    setTocouValor(false);
   }
 
   async function salvar() {
-    setTentouSalvar(true);
     const data = dateBRToISO(dataTxt);
     setErroData(data ? null : 'Informe uma data válida (dd/mm/aaaa).');
     if (!podeSalvar || !cliente || valor === null || !data) return;
@@ -180,7 +189,7 @@ export default function NovoRecebimentoScreen() {
   const folhaDados = (
     <View style={[styles.folha, largo && styles.folhaDados]}>
       <View style={styles.grupo}>
-        <ClientePicker selecionado={cliente} onSelect={trocarCliente} erro={tentouSalvar && !cliente ? 'Escolha o cliente.' : null} />
+        <ClientePicker selecionado={cliente} onSelect={trocarCliente} />
         {cliente && (
           <View style={styles.linhaPendente} accessible accessibilityLabel={`Total pendente do cliente: ${formatCurrency(pendenteAtual)}`}>
             <Text style={styles.rotuloPendente}>Total pendente do cliente</Text>
@@ -268,9 +277,11 @@ export default function NovoRecebimentoScreen() {
         <View style={styles.erroValor} accessibilityRole="alert" accessibilityLiveRegion="polite">
           <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
           <Text style={styles.textoErroValor}>
-            {campo === 'pendente'
-              ? `O valor pendente precisa ser menor que o atual (${formatCurrency(pendenteAtual)}).`
-              : 'Informe o valor recebido.'}
+            {campo === 'recebido'
+              ? 'Informe o valor recebido.'
+              : textoAtivo === ''
+                ? 'Digite quanto fica pendente.'
+                : `O valor pendente precisa ser menor que o atual (${formatCurrency(pendenteAtual)}).`}
           </Text>
         </View>
       )}
@@ -283,9 +294,11 @@ export default function NovoRecebimentoScreen() {
           onPress={salvar}
           loading={identificando}
           disabled={!podeSalvar}
-          hint={podeSalvar ? 'Pergunta quem está fazendo e depois salva' : 'Escolha o cliente e informe o valor para salvar.'}
+          hint={motivoDesabilitado ?? 'Pergunta quem está fazendo e depois salva'}
           elevated
         />
+        {/* Botão cinza sem explicação confunde: o motivo fica escrito logo abaixo. */}
+        {!!motivoDesabilitado && <Text style={styles.motivo}>{motivoDesabilitado}</Text>}
       </View>
       {!largo && <Button label="Cancelar" variant="ghost" onPress={voltar} />}
     </View>
@@ -387,7 +400,8 @@ const styles = StyleSheet.create({
 
   erroValor: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
   textoErroValor: { flex: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.error },
-  salvar: { marginTop: 'auto', paddingTop: 4 },
+  salvar: { marginTop: 'auto', paddingTop: 4, gap: 8 },
+  motivo: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted, textAlign: 'center' },
 
   saldo: {
     alignSelf: 'stretch', marginTop: 12,
