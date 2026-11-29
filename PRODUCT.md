@@ -37,7 +37,7 @@ O GFinance (antes chamado ProFin) centraliza o controle financeiro do negócio n
 
 - **Módulos:**
   - Clientes: cadastro, consulta, edição e valor pendente abaixo do nome; R$ 0,00 quando não há pendência.
-  - Recebimentos: vinculados a um cliente. O valor não pode passar do pendente do cliente (o Salvar fica bloqueado), então cliente em dia não recebe entrada.
+  - Recebimentos: vinculados a um cliente. O valor é livre, independente do quanto o cliente deve (pode passar do pendente, e cliente em dia também recebe). O formulário só mostra o pendente como informação; a dívida se consulta em Clientes.
   - Fornecedores: sem controle de pendências. Nas telas se chama **"Pagamentos"** ("Novo pagamento"); rotas, código e API continuam "fornecedores".
   - Saídas/despesas: sem controle de pendências.
   - Relatórios por período: total de recebimentos, total de saídas e resultado, que pode ser negativo.
