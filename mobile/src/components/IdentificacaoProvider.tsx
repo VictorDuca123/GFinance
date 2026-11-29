@@ -2,7 +2,8 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import {
   ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
-import { colors, fonts, radius, shadow, touch } from '../constants/theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors, fonts, heroGradient, radius, touch } from '../constants/theme';
 import { responsaveisApi } from '../services/api';
 import { Responsavel } from '../types';
 import { Button } from './Button';
@@ -65,6 +66,9 @@ interface JanelaProps {
   onCancelar: () => void;
 }
 
+// Tempo para a pessoa ver o nome escolhido preenchido antes de a janela fechar.
+const ATRASO_ESCOLHA_MS = 450;
+
 function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaProps) {
   const { height, width } = useWindowDimensions();
   const estreita = width < 520; // tela dividida: menos recuo para sobrar espaço aos nomes
@@ -72,6 +76,28 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [tentativa, setTentativa] = useState(0);
+  const [escolhido, setEscolhido] = useState<Responsavel | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Ao abrir ou fechar a janela, nenhum nome fica marcado e nenhum envio pendente sobra.
+  useEffect(() => {
+    setEscolhido(null);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+    };
+  }, [visivel]);
+
+  function escolher(r: Responsavel) {
+    if (escolhido) return; // toque duplo ou em outro nome: vale o primeiro
+    setEscolhido(r);
+    timer.current = setTimeout(() => onEscolher(r), ATRASO_ESCOLHA_MS);
+  }
+
+  function cancelar() {
+    if (escolhido) return; // já escolheu: a janela está fechando
+    onCancelar();
+  }
 
   // A cada abertura busca a lista de novo, para refletir responsáveis ativados ou desativados.
   useEffect(() => {
@@ -83,7 +109,7 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
     responsaveisApi
       .listar()
       .then((r) => ativo && setLista(r))
-      .catch(() => ativo && setErro('Não foi possível carregar os responsáveis. Verifique a conexão e tente novamente.'))
+      .catch(() => ativo && setErro('Não foi possível carregar os nomes. Confira a conexão com a internet e toque em "Tentar novamente".'))
       .finally(() => ativo && setCarregando(false));
     return () => {
       ativo = false;
@@ -91,29 +117,40 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
   }, [visivel, tentativa]);
 
   return (
-    <Modal visible={visivel} transparent animationType="fade" onRequestClose={onCancelar} statusBarTranslucent>
+    <Modal visible={visivel} transparent animationType="fade" onRequestClose={cancelar} statusBarTranslucent>
       <View style={styles.fundo}>
         <View style={[styles.janela, { maxHeight: height - 48 }]} accessibilityViewIsModal>
-          <View style={styles.faixa} />
           <ScrollView contentContainerStyle={[styles.corpo, estreita && styles.corpoEstreito]} bounces={false}>
             <View style={styles.circuloIcone}>
-              <IconUsers size={34} color={colors.action} strokeWidth={2.2} />
+              <IconUsers size={28} color={colors.action} strokeWidth={1.9} />
             </View>
-            <Text style={styles.titulo} accessibilityRole="header">{TEXTO_PERGUNTA}</Text>
-            <Text style={styles.subtitulo}>Toque no seu nome para continuar.</Text>
+            {/* Quebra igual ao canvas; o leitor de tela lê a frase inteira (RF07). */}
+            <Text style={styles.titulo} accessibilityRole="header" accessibilityLabel={TEXTO_PERGUNTA}>
+              {estreita ? TEXTO_PERGUNTA : 'Quem vai fazer\nessa alteração?'}
+            </Text>
+            <Text style={styles.subtitulo}>Toque no seu nome para confirmar.</Text>
             {!!acao && <Text style={styles.acao}>Alteração: {acao}</Text>}
 
             {carregando && (
-              <View style={styles.centro} accessibilityLiveRegion="polite">
-                <ActivityIndicator size="large" color={colors.action} />
-                <Text style={styles.subtitulo}>Carregando responsáveis...</Text>
+              // Três vagas do tamanho dos nomes: a janela não "pula" quando a lista chega.
+              <View
+                style={styles.nomes}
+                accessible
+                accessibilityLabel="Carregando os nomes"
+                accessibilityLiveRegion="polite"
+              >
+                {Array.from({ length: QTD_ESPERADA }, (_, i) => (
+                  <View key={i} style={styles.vaga}>
+                    {i === 1 && <ActivityIndicator color={colors.action} />}
+                  </View>
+                ))}
               </View>
             )}
 
             {!!erro && (
               <View style={styles.bloco}>
                 <ErrorBanner message={erro} />
-                <Text style={styles.acao}>Sem identificação não é possível salvar alterações.</Text>
+                <Text style={styles.acao}>Sem escolher um nome, nada é salvo. O que você preencheu continua na tela.</Text>
                 <Button label="Tentar novamente" onPress={() => setTentativa((t) => t + 1)} />
               </View>
             )}
@@ -132,18 +169,33 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
 
             {!!lista?.length && (
               <View style={styles.nomes}>
-                {lista.map((r, i) => (
-                  <Pressable
-                    key={r.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Responsável: ${r.nome}`}
-                    onPress={() => onEscolher(r)}
-                    style={({ pressed }) => [styles.botaoNome, pressed && styles.botaoNomePressionado]}
-                  >
-                    <NumberCircle numero={i + 1} />
-                    <Text style={styles.textoNome} numberOfLines={2}>{r.nome}</Text>
-                  </Pressable>
-                ))}
+                {lista.map((r, i) => {
+                  const marcado = escolhido?.id === r.id;
+                  return (
+                    <Pressable
+                      key={r.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={r.nome}
+                      accessibilityHint="Confirma que é você quem faz esta alteração"
+                      accessibilityState={{ selected: marcado, disabled: !!escolhido && !marcado }}
+                      onPress={() => escolher(r)}
+                      android_ripple={{ color: colors.ripple }}
+                      style={({ pressed }) => [
+                        styles.botaoNome,
+                        pressed && !escolhido && styles.botaoNomePressionado,
+                        marcado && styles.botaoNomeEscolhido,
+                      ]}
+                    >
+                      {marcado && (
+                        <LinearGradient {...heroGradient} style={StyleSheet.absoluteFill} pointerEvents="none" />
+                      )}
+                      <NumberCircle numero={i + 1} invertido={marcado} />
+                      <Text style={[styles.textoNome, marcado && styles.textoNomeEscolhido]} numberOfLines={2}>
+                        {r.nome}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             )}
 
@@ -155,7 +207,8 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Cancelar"
-              onPress={onCancelar}
+              accessibilityHint="Fecha sem salvar nada"
+              onPress={cancelar}
               style={({ pressed }) => [styles.cancelar, pressed && styles.cancelarPressionado]}
             >
               <Text style={styles.textoCancelar}>Cancelar</Text>
@@ -170,7 +223,7 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
 const styles = StyleSheet.create({
   fundo: {
     flex: 1,
-    backgroundColor: colors.scrim,
+    backgroundColor: colors.scrimMoss,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -181,35 +234,40 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.sheet,
     overflow: 'hidden',
-    ...shadow.card,
+    shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 60, shadowOffset: { width: 0, height: 24 }, elevation: 16,
   },
-  faixa: { height: 10, backgroundColor: colors.action },
-  corpo: { paddingHorizontal: 40, paddingTop: 32, paddingBottom: 24, gap: 16, alignItems: 'stretch' },
-  corpoEstreito: { paddingHorizontal: 20 },
+  corpo: { paddingHorizontal: 40, paddingTop: 40, paddingBottom: 24, gap: 12, alignItems: 'stretch' },
+  corpoEstreito: { paddingHorizontal: 20, paddingTop: 28 },
   circuloIcone: {
-    width: 64, height: 64, borderRadius: 32, backgroundColor: colors.tint,
+    width: 64, height: 64, borderRadius: 32, backgroundColor: colors.tint, marginBottom: 4,
     alignItems: 'center', justifyContent: 'center', alignSelf: 'center',
   },
-  titulo: { fontFamily: fonts.heavy, fontSize: 29, lineHeight: 36, color: colors.ink, textAlign: 'center' },
-  subtitulo: { fontFamily: fonts.semibold, fontSize: 19, color: colors.muted, textAlign: 'center', marginTop: -8 },
+  titulo: { fontFamily: fonts.heavy, fontSize: 29, lineHeight: 34, color: colors.ink, textAlign: 'center' },
+  subtitulo: { fontFamily: fonts.semibold, fontSize: 19, color: colors.muted, textAlign: 'center' },
   acao: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted, textAlign: 'center' },
-  centro: { alignItems: 'center', gap: 12, paddingVertical: 16 },
+  vaga: {
+    height: 76, borderRadius: 38, backgroundColor: colors.skeleton,
+    alignItems: 'center', justifyContent: 'center',
+  },
   bloco: { gap: 12 },
   nomes: { gap: 12, marginTop: 8 },
   botaoNome: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 16,
     minHeight: 76,
     borderRadius: 38,
     borderWidth: 2,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    paddingLeft: 14,
-    paddingRight: 24,
+    paddingHorizontal: 16,
+    overflow: 'hidden',
   },
-  botaoNomePressionado: { borderColor: colors.action, backgroundColor: colors.tint },
-  textoNome: { flex: 1, fontFamily: fonts.bold, fontSize: 21, color: colors.ink },
+  botaoNomePressionado: { borderColor: colors.pressedBorder, backgroundColor: colors.tintSoft },
+  botaoNomeEscolhido: { borderColor: colors.moss },
+  textoNome: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 21, color: colors.ink, textAlign: 'center' },
+  textoNomeEscolhido: { color: colors.onDark },
   alerta: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: colors.warnBg, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 16,

@@ -67,6 +67,9 @@ export const colors = {
   glassButton: 'rgba(255,255,255,0.16)',
   textScrim: 'rgba(0,0,0,0.45)',
   scrim: 'rgba(0,0,0,0.35)', // escurece a tela atrás de uma janela
+  // Véu musgo atrás de "Quem vai fazer essa alteração?". O canvas usa 0,34 + desfoque;
+  // sem desfoque (exigiria nova dependência), 0,5 mantém o formulário de trás em segundo plano.
+  scrimMoss: 'rgba(4,40,16,0.5)',
 
   // Nomes antigos, ainda usados por telas que não foram redesenhadas.
   secondary: '#F5E6A6',

@@ -37,7 +37,7 @@ export function ModuleCard({ titulo, descricao, Icone, tom = 'verde', destacado 
         <LinearGradient {...heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       )}
       <View style={[styles.circulo, { backgroundColor: destacado ? colors.glassLight : t.circulo }]}>
-        <Icone size={30} color={destacado ? colors.onDark : t.traco} strokeWidth={2} />
+        <Icone size={28} color={destacado ? colors.onDark : t.traco} strokeWidth={1.9} />
       </View>
       <Text style={[styles.titulo, destacado && styles.claro]}>{titulo}</Text>
       <Text style={[styles.descricao, destacado && styles.claro]}>{descricao}</Text>
