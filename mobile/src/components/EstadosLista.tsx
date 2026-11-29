@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, radius } from '../constants/theme';
+import { colors, fonts, radius, shadow } from '../constants/theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { Button } from './Button';
 import { IconProps, IconUsers, IconWifiOff } from './icons';
@@ -31,12 +31,14 @@ export function Esqueleto({ linhas = 6 }: { linhas?: number }) {
     <View style={styles.esqueleto} accessible accessibilityLabel="Carregando" accessibilityLiveRegion="polite">
       {Array.from({ length: linhas }, (_, i) => (
         <Animated.View key={i} style={[styles.linhaEsqueleto, { opacity: opacidade }]}>
-          <View style={styles.circulo} />
           <View style={styles.barras}>
-            <View style={[styles.barra, { width: '46%' }]} />
-            <View style={[styles.barra, styles.barraFina, { width: '28%' }]} />
+            <View style={[styles.barra, { width: '40%' }]} />
           </View>
-          <View style={styles.selo} />
+          <View style={styles.selos}>
+            <View style={styles.selo} />
+            <View style={[styles.selo, { width: 120 }]} />
+          </View>
+          <View style={styles.seta} />
         </Animated.View>
       ))}
     </View>
@@ -93,18 +95,23 @@ export function EstadoErro({ mensagem, onRetry }: { mensagem: string; onRetry: (
 
 const styles = StyleSheet.create({
   esqueleto: { gap: 12, paddingTop: 4 },
+  // Mesmo formato da linha de lista do canvas (90 dp, cantos 18), para nada "pular" quando os dados chegam.
   linhaEsqueleto: {
-    flexDirection: 'row', alignItems: 'center', gap: 16,
-    minHeight: 84, borderRadius: radius.field, paddingHorizontal: 16,
+    flexDirection: 'row', alignItems: 'center', gap: 24,
+    minHeight: 90, borderRadius: radius.row, paddingLeft: 22, paddingRight: 30,
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderSoft,
   },
-  circulo: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.skeleton },
-  barras: { flex: 1, gap: 10 },
-  barra: { height: 16, borderRadius: 8, backgroundColor: colors.skeleton },
-  barraFina: { height: 12 },
-  selo: { width: 120, height: 40, borderRadius: 20, backgroundColor: colors.skeleton },
+  barras: { flex: 1, maxWidth: 300 },
+  barra: { height: 20, borderRadius: 10, backgroundColor: colors.skeleton },
+  selos: { flex: 1, gap: 6 },
+  selo: { width: 170, height: 30, borderRadius: 14, backgroundColor: colors.skeleton },
+  seta: { width: 20, height: 34, borderRadius: 8, backgroundColor: colors.skeleton },
 
-  estado: { alignItems: 'center', gap: 12, paddingVertical: 40, paddingHorizontal: 24 },
+  // Cartão branco: o estado aparece sobre o fundo musgo e precisa de superfície própria para ser lido.
+  estado: {
+    alignItems: 'center', gap: 12, paddingVertical: 40, paddingHorizontal: 24,
+    backgroundColor: colors.surface, borderRadius: radius.sheet, ...shadow.card,
+  },
   circuloEstado: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   titulo: { fontFamily: fonts.heavy, fontSize: 24, color: colors.ink, textAlign: 'center' },
   texto: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 24, color: colors.muted, textAlign: 'center', maxWidth: 460 },
