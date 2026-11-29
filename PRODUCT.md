@@ -22,7 +22,7 @@ O GFinance (antes chamado ProFin) centraliza o controle financeiro do negócio n
 
 ## Positioning
 
-É um app financeiro **interno**, usado por pessoas não técnicas, que precisa parecer profissional, sóbrio e confiável. É uma ferramenta feita para **um dispositivo compartilhado por uma família**, não um app pessoal nem um ERP. A identidade é por operação: antes de cada alteração, o app pergunta "Quem vai fazer essa alteração?" e mostra três botões grandes com os nomes. A escolha nunca fica guardada (RF07–RF09). Consultas e relatórios não pedem identificação. O app só declara sucesso depois que o servidor confirma a gravação (RF14).
+É um app financeiro **interno**, usado por pessoas não técnicas, que precisa parecer profissional, sóbrio e confiável. É uma ferramenta feita para **um dispositivo compartilhado por uma família**, não um app pessoal nem um ERP. A identidade é por operação: ao tocar em Salvar (depois de preencher), o app pergunta "Quem vai fazer essa alteração?" e mostra três botões grandes com os nomes. A escolha nunca fica guardada (RF07–RF09). Consultas e relatórios não pedem identificação. O app só declara sucesso depois que o servidor confirma a gravação (RF14).
 
 ## Operating Context
 
@@ -38,11 +38,11 @@ O GFinance (antes chamado ProFin) centraliza o controle financeiro do negócio n
 - **Módulos:**
   - Clientes: cadastro, consulta, edição e valor pendente abaixo do nome; R$ 0,00 quando não há pendência.
   - Recebimentos: vinculados a um cliente.
-  - Fornecedores: sem controle de pendências.
+  - Fornecedores: sem controle de pendências. Nas telas se chama **"Pagamentos"** ("Novo pagamento"); rotas, código e API continuam "fornecedores".
   - Saídas/despesas: sem controle de pendências.
   - Relatórios por período: total de recebimentos, total de saídas e resultado, que pode ser negativo.
   - Histórico: somente leitura, do mais recente para o mais antigo.
-- **Termos do produto** (usar sempre estes): responsável, entrada (nas telas; o código e a API ainda usam "recebimento"), saída, valor pendente, resultado, histórico, "Quem vai fazer essa alteração?".
+- **Termos do produto** (usar sempre estes): responsável, entrada (nas telas; o código e a API ainda usam "recebimento"), pagamentos (nas telas; o código usa "fornecedores"), saída, valor pendente, resultado, histórico, "Quem vai fazer essa alteração?".
 - **Dinheiro:** valores em BRL ("R$ 1.234,56"), calculados pelo backend com DECIMAL. O app não recalcula totais oficiais. Datas aparecem como dd/mm/aaaa.
 - **Estados obrigatórios em toda tela:** carregando, lista vazia, erro com "Tentar novamente" e confirmação (RNF05).
 - **Desfazer:** a gravação é adiada por alguns segundos depois de "Salvar", com "Desfazer" e contagem. Desfazer cancela antes de enviar; o fim do tempo ou "Concluir" envia. Sair da tela durante a contagem envia. "Registrado" só aparece depois da resposta do servidor (RF14). Não existe estorno depois de gravado (a API não tem essa rota).
