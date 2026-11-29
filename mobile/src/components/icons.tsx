@@ -76,10 +76,10 @@ export const IconPackage = (p: IconProps) => (
   <Base {...p}><Path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" /><Path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" /></Base>
 );
 export const IconWifiOff = (p: IconProps) => (
+  // Desenho do canvas (tela 5): três arcos de sinal cortados por uma diagonal.
   <Base {...p}>
-    <Path d="M3.5 3.5l17 17" />
-    <Path d="M8.6 13.4a5 5 0 016.2-.6M5.3 10.2a9.8 9.8 0 015.2-2.6M14 7.7a9.8 9.8 0 014.7 2.5" />
-    <Path d="M12 18.2v.1" />
+    <Path d="M2 8c5-5 15-5 20 0M5 12c3.5-3.5 10.5-3.5 14 0M9 16c1.5-1.5 4.5-1.5 6 0M12 20h.01" />
+    <Path d="M3 3l18 18" />
   </Base>
 );
 export const IconCalendar = (p: IconProps) => (

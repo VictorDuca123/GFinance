@@ -120,7 +120,11 @@ export default function ClientesScreen() {
               <EstadoVazio
                 titulo="Nenhum cliente ainda"
                 texto="Cadastre o primeiro cliente para começar a registrar entradas."
-                acao={{ rotulo: 'Cadastrar cliente', onPress: novoCliente }}
+                acao={{
+                  rotulo: 'Cadastrar cliente',
+                  onPress: novoCliente,
+                  icone: (cor) => <IconPlus size={22} color={cor} strokeWidth={3} />,
+                }}
               />
             ) : termo.trim() ? (
               <EstadoVazio

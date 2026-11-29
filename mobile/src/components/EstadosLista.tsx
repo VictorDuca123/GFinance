@@ -50,7 +50,8 @@ interface EstadoProps {
   tom: 'verde' | 'vermelho';
   titulo: string;
   texto: string;
-  acao?: { rotulo: string; onPress: () => void };
+  /** `icone`: ícone opcional no botão, ex.: "+" em "Cadastrar cliente" (canvas, tela 5). */
+  acao?: { rotulo: string; onPress: () => void; icone?: (cor: string) => ReactNode };
 }
 
 function Estado({ Icone, tom, titulo, texto, acao }: EstadoProps) {
@@ -58,13 +59,13 @@ function Estado({ Icone, tom, titulo, texto, acao }: EstadoProps) {
   return (
     <View style={styles.estado} accessibilityLiveRegion="polite">
       <View style={[styles.circuloEstado, { backgroundColor: vermelho ? colors.redTint : colors.tint }]}>
-        <Icone size={44} color={vermelho ? colors.red : colors.action} strokeWidth={2.1} />
+        <Icone size={44} color={vermelho ? colors.red : colors.action} strokeWidth={1.9} />
       </View>
       <Text style={styles.titulo} accessibilityRole="header">{titulo}</Text>
       <Text style={styles.texto}>{texto}</Text>
       {acao && (
         <View style={styles.acao}>
-          <Button label={acao.rotulo} onPress={acao.onPress} />
+          <Button label={acao.rotulo} onPress={acao.onPress} icon={acao.icone} />
         </View>
       )}
     </View>
@@ -109,11 +110,11 @@ const styles = StyleSheet.create({
 
   // Cartão branco: o estado aparece sobre o fundo musgo e precisa de superfície própria para ser lido.
   estado: {
-    alignItems: 'center', gap: 12, paddingVertical: 40, paddingHorizontal: 24,
+    alignItems: 'center', gap: 14, paddingVertical: 48, paddingHorizontal: 36,
     backgroundColor: colors.surface, borderRadius: radius.sheet, ...shadow.card,
   },
   circuloEstado: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   titulo: { fontFamily: fonts.heavy, fontSize: 24, color: colors.ink, textAlign: 'center' },
-  texto: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 24, color: colors.muted, textAlign: 'center', maxWidth: 460 },
-  acao: { marginTop: 12, minWidth: 260 },
+  texto: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 26, color: colors.muted, textAlign: 'center', maxWidth: 460 },
+  acao: { marginTop: 8, minWidth: 260 },
 });
