@@ -70,6 +70,9 @@ export const colors = {
   // Véu musgo atrás de "Quem vai fazer essa alteração?". O canvas usa 0,34 + desfoque;
   // sem desfoque (exigiria nova dependência), 0,5 mantém o formulário de trás em segundo plano.
   scrimMoss: 'rgba(4,40,16,0.5)',
+  // Caixa "Depois de salvar" do formulário de entrada (canvas).
+  summaryBg: '#F1F5EE',
+  summaryBorder: '#D6E3CF',
 
   // Nomes antigos, ainda usados por telas que não foram redesenhadas.
   secondary: '#F5E6A6',

@@ -8,7 +8,7 @@ import { clientesApi } from '../services/api';
 import { Cliente } from '../types';
 import { Badge } from './Badge';
 import { Button } from './Button';
-import { IconAlert, IconChevronRight, IconSearch } from './icons';
+import { IconChevronDown, IconSearch, IconWarning } from './icons';
 import { Avatar } from './NumberCircle';
 import { StateView } from './StateView';
 
@@ -44,15 +44,14 @@ export function ClientePicker({ selecionado, onSelect, erro }: Props) {
         onPress={() => setAberto(true)}
         style={({ pressed }) => [styles.campo, !!erro && styles.campoErro, pressed && styles.campoPressionado]}
       >
-        {selecionado && <Avatar nome={selecionado.nome} size={36} />}
         <Text style={[styles.valor, !selecionado && styles.valorVazio]} numberOfLines={1}>
           {selecionado ? selecionado.nome : 'Toque para escolher o cliente'}
         </Text>
-        <IconChevronRight size={24} color={colors.action} strokeWidth={2.6} />
+        <IconChevronDown size={26} color={colors.action} strokeWidth={2.6} />
       </Pressable>
       {!!erro && (
         <View style={styles.erro} accessibilityRole="alert">
-          <IconAlert size={20} color={colors.error} strokeWidth={2.4} />
+          <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
           <Text style={styles.textoErro}>{erro}</Text>
         </View>
       )}
@@ -111,15 +110,15 @@ export function ClientePicker({ selecionado, onSelect, erro }: Props) {
 
 const styles = StyleSheet.create({
   bloco: { gap: 8 },
-  rotulo: { fontFamily: fonts.bold, fontSize: 16, color: colors.muted },
+  rotulo: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },
   campo: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    minHeight: touch, paddingLeft: 12, paddingRight: 18,
+    minHeight: touch, paddingLeft: 22, paddingRight: 18,
     borderRadius: radius.field, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface,
   },
-  campoPressionado: { borderColor: colors.action },
-  campoErro: { borderWidth: 3, borderColor: colors.error },
-  valor: { flex: 1, fontFamily: fonts.semibold, fontSize: 20, color: colors.ink, paddingLeft: 8 },
+  campoPressionado: { borderColor: colors.moss, backgroundColor: colors.tintSoft },
+  campoErro: { borderWidth: 3, borderColor: colors.error, paddingLeft: 21 },
+  valor: { flex: 1, fontFamily: fonts.semibold, fontSize: 20, color: colors.ink },
   valorVazio: { color: colors.muted },
   erro: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   textoErro: { flex: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.error },
