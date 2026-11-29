@@ -87,24 +87,17 @@ export default function NovoRecebimentoScreen() {
     ? parseMoney(valorTxt)
     : pendenteDigitado === null ? null : arred(pendenteAtual - pendenteDigitado);
   const valorValido = valor !== null && valor > 0;
-  const acimaDoPendente = !!cliente && valor !== null && valor > pendenteAtual;
-  const pendenteDepois = cliente && valor !== null && !acimaDoPendente ? Math.max(arred(pendenteAtual - valor), 0) : null;
+  // O valor da entrada é livre (pode passar do pendente). O pendente aqui é só informação; a dívida fica em Clientes.
+  const pendenteDepois = cliente && valor !== null && valor >= 0 ? Math.max(arred(pendenteAtual - valor), 0) : null;
 
   const textoRecebido = campo === 'recebido' ? valorTxt : valor !== null && valor >= 0 ? paraTexto(valor) : '';
   const textoPendente = campo === 'pendente' ? pendenteTxt
     : cliente ? paraTexto(pendenteDepois ?? pendenteAtual) : '';
 
-  const podeSalvar = !!cliente && valorValido && !acimaDoPendente && !semPendencia;
+  const podeSalvar = !!cliente && valorValido;
 
-  // Mensagem do valor: vermelha (falta) ou caixa amarela (passa do pendente / cliente em dia).
-  const faltaValor = tentouSalvar && !!cliente && !semPendencia && !valorValido && !acimaDoPendente;
-  const avisoValor = semPendencia
-    ? 'Este cliente está em dia: não há valor pendente para receber.'
-    : acimaDoPendente
-      ? campo === 'pendente'
-        ? `O valor pendente não pode ser maior que o atual (${formatCurrency(pendenteAtual)}).`
-        : `O valor não pode ser maior que o pendente (${formatCurrency(pendenteAtual)}).`
-      : null;
+  // Valor vazio (ou zero) só vira erro depois que a pessoa tentou salvar.
+  const faltaValor = tentouSalvar && !valorValido;
 
   function tecla(t: Tecla) {
     if (campo === 'recebido') setValorTxt((v) => aplicarTecla(v, t));
@@ -259,31 +252,30 @@ export default function NovoRecebimentoScreen() {
         rotulo="Valor recebido"
         valor={textoRecebido}
         ativo={campo === 'recebido'}
-        erro={faltaValor || (acimaDoPendente && campo === 'recebido')}
+        erro={faltaValor && campo === 'recebido'}
         onPress={() => editar('recebido')}
       />
       <ValueDisplay
         rotulo="Valor pendente"
         valor={textoPendente}
         ativo={campo === 'pendente'}
-        erro={acimaDoPendente && campo === 'pendente'}
+        erro={faltaValor && campo === 'pendente'}
+        // Só dá para calcular a partir do pendente quando o cliente deve algo.
         onPress={cliente && !semPendencia ? () => editar('pendente') : undefined}
       />
 
       {faltaValor && (
         <View style={styles.erroValor} accessibilityRole="alert" accessibilityLiveRegion="polite">
           <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
-          <Text style={styles.textoErroValor}>Informe o valor recebido.</Text>
-        </View>
-      )}
-      {!!avisoValor && (
-        <View style={styles.aviso} accessibilityRole="alert" accessibilityLiveRegion="polite">
-          <IconWarning size={22} color={colors.ink} strokeWidth={2.2} />
-          <Text style={styles.textoAviso}>{avisoValor}</Text>
+          <Text style={styles.textoErroValor}>
+            {campo === 'pendente'
+              ? `O valor pendente precisa ser menor que o atual (${formatCurrency(pendenteAtual)}).`
+              : 'Informe o valor recebido.'}
+          </Text>
         </View>
       )}
 
-      <NumericKeypad onTecla={tecla} onLimpar={limpar} desabilitado={semPendencia} />
+      <NumericKeypad onTecla={tecla} onLimpar={limpar} />
 
       <View style={styles.salvar}>
         <Button
@@ -291,7 +283,7 @@ export default function NovoRecebimentoScreen() {
           onPress={salvar}
           loading={identificando}
           disabled={!podeSalvar}
-          hint={podeSalvar ? 'Pergunta quem está fazendo e depois salva' : 'Escolha o cliente e informe um valor até o pendente para salvar.'}
+          hint={podeSalvar ? 'Pergunta quem está fazendo e depois salva' : 'Escolha o cliente e informe o valor para salvar.'}
           elevated
         />
       </View>
@@ -395,12 +387,6 @@ const styles = StyleSheet.create({
 
   erroValor: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
   textoErroValor: { flex: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.error },
-  aviso: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: colors.warnBg, borderWidth: 1, borderColor: colors.pendingBorder,
-    borderRadius: 20, paddingVertical: 12, paddingHorizontal: 16,
-  },
-  textoAviso: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.ink },
   salvar: { marginTop: 'auto', paddingTop: 4 },
 
   saldo: {
