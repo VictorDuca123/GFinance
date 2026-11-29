@@ -112,13 +112,17 @@ export const type = {
   display: 40, // número de destaque
 } as const;
 
-/** Cantos. */
+/** Cantos (valores do canvas). */
 export const radius = {
-  chip: 14, // selos
+  chip: 14, // selos de valor
   row: 18, // linhas de lista
-  card: 22, // cards e módulos
-  sheet: 30, // cartões grandes e janelas
+  module: 20, // cards de módulo da tela inicial
+  card: 22,
+  key: 22, // teclas do teclado numérico
+  sheet: 24, // cartões grandes e janelas
+  filter: 26, // chips de filtro
   field: 28, // campos e busca (pílula de 56)
+  button: 30, // botões de 60
   pill: 999,
 };
 
