@@ -22,12 +22,12 @@ O GFinance (antes chamado ProFin) centraliza o controle financeiro do negócio n
 
 ## Positioning
 
-É uma ferramenta feita para **um dispositivo compartilhado por uma família**, não um app pessoal nem um ERP. A identidade é por operação: antes de cada alteração, o app pergunta "Quem vai fazer essa alteração?" e mostra três botões grandes com os nomes. A escolha nunca fica guardada (RF07–RF09). Consultas e relatórios não pedem identificação. O app só declara sucesso depois que o servidor confirma a gravação (RF14).
+É um app financeiro **interno**, usado por pessoas não técnicas, que precisa parecer profissional, sóbrio e confiável. É uma ferramenta feita para **um dispositivo compartilhado por uma família**, não um app pessoal nem um ERP. A identidade é por operação: antes de cada alteração, o app pergunta "Quem vai fazer essa alteração?" e mostra três botões grandes com os nomes. A escolha nunca fica guardada (RF07–RF09). Consultas e relatórios não pedem identificação. O app só declara sucesso depois que o servidor confirma a gravação (RF14).
 
 ## Operating Context
 
 - O tablet é compartilhado e tem bloqueio de tela. Escolher um nome é rastreabilidade operacional, não prova de identidade. Um PIN individual é opcional e ainda não foi adotado (RNF09).
-- Orientação: **em aberto**. O uso real (deitado no balcão ou na mão) ainda não foi definido. O app deve funcionar em retrato e paisagem (`orientation: default`).
+- Orientação: o design de referência é o tablet **na horizontal** (1280 x 800 dp). O app continua funcionando em retrato (`orientation: default`).
 - Os dados ficam num servidor: app → HTTPS → API REST (Java/Spring Boot) → MySQL. O app nunca acessa o banco diretamente (RF13, RNF03).
 - A hospedagem pode ser gratuita e suspender por inatividade. A falta de conexão é uma situação comum e esperada (RNF08).
 - A entrega é por instalação direta de APK, sem Play Store (RNF01).
@@ -52,7 +52,10 @@ O GFinance (antes chamado ProFin) centraliza o controle financeiro do negócio n
 ## Brand Commitments
 
 - O nome **GFinance** é fixo.
-- As cores do tema atual (verde e amarelo) **não** são compromisso: podem mudar num redesenho.
+- A identidade visual é **verde musgo** e já está definida: muda só com decisão explícita da equipe. O amarelo marca valor pendente e os vermelhos marcam saídas e erros.
+- Fonte Inter no app; Philosopher só no nome "GFinance".
+- Tom: profissional, sóbrio e confiável. Nada chamativo; animações discretas e nenhuma animação de abertura.
+- Referência visual: o canvas "GFinance: telas do tablet" (telas 1 a 13).
 - Nunca usar nomes reais de pessoas, clientes ou responsáveis, valores reais, URLs ou IPs em código, telas de exemplo ou documentação. Exemplos usam "Responsável 1, 2 e 3" e "Cliente Teste".
 
 ## Evidence on Hand
@@ -72,6 +75,7 @@ O GFinance (antes chamado ProFin) centraliza o controle financeiro do negócio n
 
 ## Accessibility & Inclusion
 
-- Pessoas de idades e familiaridade com tecnologia diferentes usam o mesmo aparelho. Alvos de toque grandes (o tema usa 56 dp), texto base de pelo menos 18 pt e boa legibilidade em retrato e em paisagem.
+- Pessoas não técnicas, de idades e familiaridade com tecnologia diferentes, usam o mesmo aparelho. Nenhum texto abaixo de 16 sp; alvos de toque de 40 dp ou mais visíveis, com área de toque de pelo menos 48 dp (padrão do Android); boa legibilidade em retrato e em paisagem.
+- Valores em R$ sempre legíveis: algarismos de largura fixa e peso forte.
 - Lucro e prejuízo, erro e sucesso nunca são indicados só por cor: sempre há texto junto.
 - Leitor de tela (TalkBack): controles e gráficos com rótulos descritivos.
