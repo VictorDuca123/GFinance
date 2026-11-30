@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { spacing } from '../constants/theme';
 import { Periodo } from '../types';
 import { dateBRToISO, maskDate } from '../utils/format';
-import { AppButton } from './AppButton';
-import { ErrorBanner } from './ErrorBanner';
-import { TextField } from './TextField';
+import { Button } from './Button';
+import { FormField } from './FormField';
 
 interface Props {
   obrigatorio?: boolean;
@@ -13,58 +11,68 @@ interface Props {
   onApply: (periodo: Periodo) => void;
 }
 
+/** Datas inicial e final (dd/mm/aaaa) com o erro junto do campo que precisa ser corrigido. */
 export function PeriodFilter({ obrigatorio = false, textoBotao = 'Filtrar', onApply }: Props) {
   const [inicio, setInicio] = useState('');
   const [fim, setFim] = useState('');
-  const [erro, setErro] = useState<string | null>(null);
+  const [erroInicio, setErroInicio] = useState<string | null>(null);
+  const [erroFim, setErroFim] = useState<string | null>(null);
 
   function aplicar() {
     const di = inicio ? dateBRToISO(inicio) : null;
     const df = fim ? dateBRToISO(fim) : null;
-    if ((inicio && !di) || (fim && !df)) {
-      setErro('Use datas válidas no formato dd/mm/aaaa.');
-      return;
-    }
-    if (obrigatorio && (!di || !df)) {
-      setErro('Informe a data inicial e a data final.');
-      return;
-    }
-    if (di && df && df < di) {
-      setErro('A data final não pode ser anterior à data inicial.');
-      return;
-    }
-    setErro(null);
+    const eI = inicio && !di ? 'Data inválida. Use dd/mm/aaaa.' : obrigatorio && !inicio ? 'Informe a data inicial.' : null;
+    let eF = fim && !df ? 'Data inválida. Use dd/mm/aaaa.' : obrigatorio && !fim ? 'Informe a data final.' : null;
+    if (!eF && di && df && df < di) eF = 'A data final não pode ser antes da inicial.';
+    setErroInicio(eI);
+    setErroFim(eF);
+    if (eI || eF) return;
     onApply({ dataInicio: di, dataFim: df });
   }
 
   function limpar() {
     setInicio('');
     setFim('');
-    setErro(null);
+    setErroInicio(null);
+    setErroFim(null);
     onApply({ dataInicio: null, dataFim: null });
   }
 
   return (
-    <View style={styles.box}>
-      <View style={styles.linha}>
-        <View style={styles.campo}>
-          <TextField label="Data inicial" value={inicio} onChangeText={(t) => setInicio(maskDate(t))} placeholder="dd/mm/aaaa" keyboardType="numeric" maxLength={10} />
-        </View>
-        <View style={styles.campo}>
-          <TextField label="Data final" value={fim} onChangeText={(t) => setFim(maskDate(t))} placeholder="dd/mm/aaaa" keyboardType="numeric" maxLength={10} />
-        </View>
+    <View style={styles.linha}>
+      <View style={styles.campo}>
+        <FormField
+          label="Data inicial"
+          value={inicio}
+          onChangeText={(t) => { setInicio(maskDate(t)); setErroInicio(null); }}
+          placeholder="dd/mm/aaaa"
+          keyboardType="numeric"
+          maxLength={10}
+          error={erroInicio}
+        />
       </View>
-      {!!erro && <ErrorBanner message={erro} />}
-      <View style={styles.linha}>
-        <View style={styles.campo}><AppButton label={textoBotao} onPress={aplicar} /></View>
-        {!obrigatorio && <View style={styles.campo}><AppButton label="Limpar" variant="secondary" onPress={limpar} /></View>}
+      <View style={styles.campo}>
+        <FormField
+          label="Data final"
+          value={fim}
+          onChangeText={(t) => { setFim(maskDate(t)); setErroFim(null); }}
+          placeholder="dd/mm/aaaa"
+          keyboardType="numeric"
+          maxLength={10}
+          error={erroFim}
+        />
+      </View>
+      {/* Alinhado com os campos: rótulo de ~21 dp + 8 dp de espaço acima deles. */}
+      <View style={styles.botoes}>
+        <Button label={textoBotao} onPress={aplicar} compact />
+        {!obrigatorio && <Button label="Limpar" variant="ghost" onPress={limpar} compact />}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { gap: spacing.md },
-  linha: { flexDirection: 'row', gap: spacing.md },
-  campo: { flex: 1 },
+  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 16 },
+  campo: { flexGrow: 1, flexBasis: 200 },
+  botoes: { flexDirection: 'row', gap: 12, paddingTop: 31 },
 });

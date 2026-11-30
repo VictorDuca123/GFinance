@@ -13,7 +13,7 @@ export function useVoltar() {
  * Voltar do canvas: seta branca, sem círculo, sobre o fundo musgo.
  * Caixa de 48 x 56 dp + folga lateral = 56 dp de área de toque.
  */
-export function BackButton({ onPress }: { onPress?: () => void }) {
+export function BackButton({ onPress, escuro = false }: { onPress?: () => void; escuro?: boolean }) {
   const voltar = useVoltar();
   return (
     <Pressable
@@ -21,9 +21,10 @@ export function BackButton({ onPress }: { onPress?: () => void }) {
       accessibilityLabel="Voltar"
       onPress={onPress ?? voltar}
       hitSlop={{ left: 4, right: 4 }}
-      style={({ pressed }) => [styles.botao, pressed && styles.pressionado]}
+      style={({ pressed }) => [styles.botao, pressed && (escuro ? styles.pressionadoEscuro : styles.pressionado)]}
     >
-      <IconChevronLeft size={36} color={colors.onDark} strokeWidth={3} />
+      {/* `escuro`: seta preta para telas de fundo claro (Relatórios, no canvas). */}
+      <IconChevronLeft size={36} color={escuro ? colors.ink : colors.onDark} strokeWidth={3} />
     </Pressable>
   );
 }
@@ -31,4 +32,5 @@ export function BackButton({ onPress }: { onPress?: () => void }) {
 const styles = StyleSheet.create({
   botao: { width: 48, height: 56, marginLeft: -10, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   pressionado: { backgroundColor: colors.glassButton },
+  pressionadoEscuro: { backgroundColor: colors.tint },
 });
