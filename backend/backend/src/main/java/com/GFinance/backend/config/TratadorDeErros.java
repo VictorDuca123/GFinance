@@ -1,6 +1,7 @@
 package com.GFinance.backend.config;
 
 import com.GFinance.backend.service.RegistroNaoEncontradoException;
+import com.GFinance.backend.service.RegraDeNegocioException;
 import com.GFinance.backend.service.ResponsavelInvalidoException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,5 +31,10 @@ public class TratadorDeErros {
                 .map(erro -> erro.getDefaultMessage())
                 .orElse("Dados inválidos.");
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("erro", mensagem));
+    }
+
+    @ExceptionHandler(RegraDeNegocioException.class)
+    public ResponseEntity<Map<String, String>> regraDeNegocio(RegraDeNegocioException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("erro", e.getMessage()));
     }
 }
