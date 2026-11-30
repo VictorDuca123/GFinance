@@ -1,4 +1,5 @@
 import * as Print from 'expo-print';
+import { Platform } from 'react-native';
 import { RelatorioPeriodo } from '../types';
 import { formatCurrency, formatDateTime } from './format';
 import { MesGrafico } from './relatorio';
@@ -52,5 +53,32 @@ function montarHtml({ periodo, relatorio, aReceber, meses }: DadosPdf): string {
 
 /** Abre a janela de impressão do Android, onde a pessoa escolhe "Salvar como PDF" ou uma impressora. */
 export async function exportarRelatorioPdf(dados: DadosPdf): Promise<void> {
-  await Print.printAsync({ html: montarHtml(dados) });
+  const html = montarHtml(dados);
+  // Na web, o expo-print ignora o HTML e imprime a página inteira do app. Por isso o relatório vai para
+  // um quadro invisível (iframe) e só ele é impresso; a janela do navegador permite "Salvar como PDF".
+  if (Platform.OS === 'web') {
+    imprimirNaWeb(html);
+    return;
+  }
+  await Print.printAsync({ html });
+}
+
+function imprimirNaWeb(html: string): void {
+  const quadro = document.createElement('iframe');
+  quadro.setAttribute('aria-hidden', 'true');
+  quadro.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  document.body.appendChild(quadro);
+  const doc = quadro.contentDocument;
+  const janela = quadro.contentWindow;
+  if (!doc || !janela) {
+    quadro.remove();
+    throw new Error('Não foi possível abrir a impressão.');
+  }
+  doc.open();
+  doc.write(html);
+  doc.close();
+  janela.focus();
+  janela.print();
+  // Depois que a janela de impressão fecha, o quadro sai da página.
+  setTimeout(() => quadro.remove(), 60000);
 }
