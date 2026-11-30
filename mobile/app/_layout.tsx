@@ -36,7 +36,18 @@ export default function RootLayout() {
           // Fundo musgo por trás das telas: na troca de tela nada pisca em branco.
           contentStyle: { backgroundColor: colors.forest },
         }}
-      />
+      >
+        {/*
+          Telas abertas pela transição em círculo da tela inicial: entram e saem com fade, por cima do
+          degradê. (No Android, a duração do fade é a do sistema; "Remover animações" faz a troca direta.)
+        */}
+        <Stack.Screen name="clientes/index" options={{ animation: 'fade' }} />
+        <Stack.Screen name="relatorios/index" options={{ animation: 'fade' }} />
+        <Stack.Screen name="fornecedores/index" options={{ animation: 'fade' }} />
+        <Stack.Screen name="historico/index" options={{ animation: 'fade' }} />
+        <Stack.Screen name="recebimentos/novo" options={{ animation: 'fade' }} />
+        <Stack.Screen name="saidas/novo" options={{ animation: 'fade' }} />
+      </Stack>
     </IdentificacaoProvider>
   );
 }
