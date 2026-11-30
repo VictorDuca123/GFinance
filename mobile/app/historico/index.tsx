@@ -1,22 +1,29 @@
 import { Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, SectionList, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import {
+  ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, useWindowDimensions, View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '../../src/components/BackButton';
+import { Button } from '../../src/components/Button';
 import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
 import { FilterChip } from '../../src/components/FilterChip';
 import { GradientBackground } from '../../src/components/GradientBackground';
 import { IconClose, IconHistory, IconSearch } from '../../src/components/icons';
 import { colors, fonts, gutter, radius, shadow, touch } from '../../src/constants/theme';
 import { useDebounce } from '../../src/hooks/useDebounce';
-import { useScreenData } from '../../src/hooks/useScreenData';
-import { historicoApi, responsaveisApi } from '../../src/services/api';
+import { useHistoricoPaginado } from '../../src/hooks/useHistoricoPaginado';
+import { responsaveisApi } from '../../src/services/api';
 import { Atividade, Responsavel } from '../../src/types';
 import {
-  TomSelo, agruparPorDia, descreverAtividade, formatarHora, normalizar, seloAtividade, textoBusca,
+  TomSelo, agruparPorDia, descreverAtividade, formatarHora, nomeDoRegistro, normalizar, seloAtividade, textoBusca,
+  valorAtividade,
 } from '../../src/utils/historico';
 
 const LARGURA_LARGA = 900;
+
+// "+ R$" verde nas entradas e "− R$" vermelho nas saídas (o sinal vem sempre junto, nunca só a cor).
+const COR_VALOR = { entrada: colors.action, saida: colors.error, neutro: colors.ink } as const;
 
 // Fundo / texto / bolinha do selo (canvas, tela 10).
 const CORES_SELO: Record<TomSelo, { fundo: string; texto: string; bolinha: string }> = {
@@ -36,7 +43,10 @@ export default function HistoricoScreen() {
   const termo = normalizar(useDebounce(busca));
   const [quem, setQuem] = useState<string | null>(null); // nome do responsável filtrado; null = todos
   const [responsaveis, setResponsaveis] = useState<Responsavel[]>([]);
-  const { data, loading, error, reload } = useScreenData(() => historicoApi.listar(), []);
+  const {
+    itens: data, carregando: loading, erro: error, recarregar: reload,
+    carregarMais, carregandoMais, erroMais, temMais,
+  } = useHistoricoPaginado();
 
   // Os chips de responsável são um extra: se a lista não vier, fica só "Todos".
   useEffect(() => {
@@ -51,6 +61,13 @@ export default function HistoricoScreen() {
   }, [data, quem, termo]);
 
   const temFiltro = !!termo || !!quem;
+
+  // Busca e filtro valem para o que já foi carregado. Se nada bate ainda e há páginas mais antigas,
+  // continua buscando sozinho (uma página por vez) até achar ou acabar.
+  const procurarMais = temFiltro && grupos.length === 0 && temMais && !loading && !carregandoMais && !erroMais;
+  useEffect(() => {
+    if (procurarMais) carregarMais();
+  }, [procurarMais, carregarMais]);
   const limpar = () => {
     setBusca('');
     setQuem(null);
@@ -105,7 +122,7 @@ export default function HistoricoScreen() {
             <Esqueleto linhas={5} />
           ) : error ? (
             <EstadoErro mensagem={error} onRetry={reload} />
-          ) : grupos.length === 0 ? (
+          ) : grupos.length === 0 && !temMais ? (
             temFiltro ? (
               <EstadoVazio
                 Icone={IconSearch}
@@ -125,6 +142,13 @@ export default function HistoricoScreen() {
                 refreshing={loading && !!data}
                 onRefresh={reload}
                 contentContainerStyle={styles.itens}
+                // Carrega a próxima página perto do fim da lista. Com filtro, continua buscando até achar ou acabar.
+                onEndReached={carregarMais}
+                onEndReachedThreshold={0.5}
+                ListEmptyComponent={<Text style={styles.textoRodape}>Procurando em alterações mais antigas…</Text>}
+                ListFooterComponent={(
+                  <Rodape carregando={carregandoMais} erro={erroMais} temMais={temMais} onTentar={carregarMais} />
+                )}
                 renderSectionHeader={({ section }) => (
                   <Text style={styles.cabecalhoGrupo} accessibilityRole="header">{section.titulo}</Text>
                 )}
@@ -145,9 +169,34 @@ function motivoVazio(quem: string | null, busca: string): string {
   return `Nenhuma alteração com “${busca}”.`;
 }
 
-/** Linha do canvas: responsável · o que fez · selo · hora (empilha em telas estreitas). */
+/** Fim da lista: carregando a próxima página, erro com "Tentar de novo" ou nada. */
+function Rodape({ carregando, erro, temMais, onTentar }: {
+  carregando: boolean; erro: string | null; temMais: boolean; onTentar: () => void;
+}) {
+  if (carregando) {
+    return (
+      <View style={styles.rodape} accessible accessibilityLabel="Carregando mais alterações" accessibilityLiveRegion="polite">
+        <ActivityIndicator color={colors.action} />
+        <Text style={styles.textoRodape}>Carregando mais…</Text>
+      </View>
+    );
+  }
+  if (erro && temMais) {
+    return (
+      <View style={styles.rodape}>
+        <Text style={styles.textoRodape}>{erro}</Text>
+        <Button label="Tentar de novo" variant="outline" compact onPress={onTentar} />
+      </View>
+    );
+  }
+  return null;
+}
+
+/** Linha do canvas: responsável · o que fez + nome do registro · valor · selo · hora (empilha em telas estreitas). */
 function LinhaAtividade({ a, grupo, largo }: { a: Atividade; grupo: string; largo: boolean }) {
   const descricao = descreverAtividade(a);
+  const nome = nomeDoRegistro(a);
+  const valor = valorAtividade(a);
   const selo = seloAtividade(a);
   const cores = CORES_SELO[selo.tom];
   const hora = formatarHora(a.dataHora, grupo);
@@ -155,11 +204,14 @@ function LinhaAtividade({ a, grupo, largo }: { a: Atividade; grupo: string; larg
     <View
       style={[styles.linha, !largo && styles.linhaEmpilhada]}
       accessible
-      accessibilityLabel={`${a.nomeResponsavel}. ${descricao} número ${a.idRegistro}. ${selo.texto}. ${grupo}, ${hora}`}
+      accessibilityLabel={`${a.nomeResponsavel}. ${descricao}: ${nome}.${valor ? ` ${valor.falado}.` : ''} ${selo.texto}. ${grupo}, ${hora}`}
     >
       <Text style={[styles.quem, largo && styles.quemLargo]} numberOfLines={1}>{a.nomeResponsavel}</Text>
       <Text style={[styles.oque, largo && styles.oqueLargo]} numberOfLines={1}>
-        {descricao} · <Text style={styles.numero}>nº {a.idRegistro}</Text>
+        {descricao} · <Text style={styles.numero}>{nome}</Text>
+      </Text>
+      <Text style={[styles.valor, largo && styles.valorLargo, valor && { color: COR_VALOR[valor.tom] }]} numberOfLines={1}>
+        {valor?.texto ?? ''}
       </Text>
       <View style={[styles.colunaSelo, largo && styles.colunaSeloLarga]}>
         <View style={[styles.selo, { backgroundColor: cores.fundo }]}>
@@ -215,6 +267,10 @@ const styles = StyleSheet.create({
   oque: { fontFamily: fonts.semibold, fontSize: 18, color: colors.ink },
   oqueLargo: { flex: 1 },
   numero: { fontFamily: fonts.bold },
+  valor: { fontFamily: fonts.heavy, fontSize: 18, fontVariant: ['tabular-nums'] },
+  valorLargo: { width: 150, textAlign: 'right' },
+  rodape: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 18 },
+  textoRodape: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted, textAlign: 'center', paddingVertical: 12 },
   colunaSelo: { alignItems: 'flex-start' },
   colunaSeloLarga: { width: 220 },
   selo: {

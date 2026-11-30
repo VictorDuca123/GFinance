@@ -1,4 +1,4 @@
-import { Recebimento, Saida } from '../types';
+import { RelatorioMes } from '../types';
 
 /* Cálculos da tela de relatórios. Funções puras: recebem datas e listas e devolvem dados prontos para mostrar. */
 
@@ -8,7 +8,6 @@ export interface PeriodoFechado { dataInicio: string; dataFim: string }
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const paraISO = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const arred = (n: number) => Math.round(n * 100) / 100;
 /** "2026-11-05" → Date local (nunca UTC, para não "voltar" um dia no Brasil). */
 const deISO = (iso: string) => {
   const [a, m, d] = iso.slice(0, 10).split('-').map(Number);
@@ -99,31 +98,30 @@ export interface MesGrafico {
   lucro: number;
 }
 
-/** Os 6 meses que terminam no mês atual (o gráfico do canvas não depende do período escolhido). */
-export function ultimosSeisMeses(hoje = new Date()): { periodo: PeriodoFechado; chaves: string[] } {
-  const chaves = Array.from({ length: 6 }, (_, i) => {
+/** Chaves "aaaa-mm" dos 6 meses que terminam no mês atual (o gráfico do canvas não depende do período escolhido). */
+export function ultimosSeisMeses(hoje = new Date()): string[] {
+  return Array.from({ length: 6 }, (_, i) => {
     const d = new Date(hoje.getFullYear(), hoje.getMonth() - 5 + i, 1);
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
   });
-  return {
-    periodo: { dataInicio: `${chaves[0]}-01`, dataFim: paraISO(hoje) },
-    chaves,
-  };
 }
 
-/** Soma entradas e saídas por mês. Meses sem lançamento aparecem com zero (a linha do tempo não tem buracos). */
-export function agruparPorMes(chaves: string[], recebimentos: Recebimento[], saidas: Saida[]): MesGrafico[] {
-  const meses = new Map<string, MesGrafico>(
-    chaves.map((chave) => {
-      const nome = NOMES_MESES[Number(chave.slice(5, 7)) - 1];
-      return [chave, { chave, nome, curto: maiuscula(nome.slice(0, 3)), entradas: 0, saidas: 0, lucro: 0 }];
-    }),
-  );
-  recebimentos.forEach((r) => { const m = meses.get(r.data.slice(0, 7)); if (m) m.entradas += r.valor; });
-  saidas.forEach((s) => { const m = meses.get(s.data.slice(0, 7)); if (m) m.saidas += s.valor; });
-  return chaves.map((c) => {
-    const m = meses.get(c)!;
-    return { ...m, entradas: arred(m.entradas), saidas: arred(m.saidas), lucro: arred(m.entradas - m.saidas) };
+/**
+ * Monta os 6 meses do gráfico a partir dos totais mensais do servidor (GET /api/reports/monthly).
+ * Nada é somado no app: o lucro do mês é o `resultado` do servidor. Mês que não vier na resposta
+ * aparece com zero, para a linha do tempo não ter buracos.
+ */
+export function mesesDoGrafico(mensal: RelatorioMes[], hoje = new Date()): MesGrafico[] {
+  const porMes = new Map(mensal.map((m) => [m.mes, m]));
+  return ultimosSeisMeses(hoje).map((chave) => {
+    const nome = NOMES_MESES[Number(chave.slice(5, 7)) - 1];
+    const m = porMes.get(chave);
+    return {
+      chave, nome, curto: maiuscula(nome.slice(0, 3)),
+      entradas: m?.totalRecebimentos ?? 0,
+      saidas: m?.totalSaidas ?? 0,
+      lucro: m?.resultado ?? 0,
+    };
   });
 }
 

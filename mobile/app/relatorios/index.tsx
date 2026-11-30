@@ -11,12 +11,12 @@ import { PeriodFilter } from '../../src/components/PeriodFilter';
 import { GraficoMeses } from '../../src/components/relatorio/GraficoMeses';
 import { KpiCard } from '../../src/components/relatorio/KpiCard';
 import { colors, fonts, radius, shadow } from '../../src/constants/theme';
-import { clientesApi, recebimentosApi, relatoriosApi, saidasApi } from '../../src/services/api';
+import { clientesApi, relatoriosApi } from '../../src/services/api';
 import { Periodo, RelatorioPeriodo } from '../../src/types';
 import { formatCurrency } from '../../src/utils/format';
 import {
-  AtalhoPeriodo, MesGrafico, PeriodoFechado, agruparPorMes, descreverPeriodo, periodoAnterior, periodoDoAtalho,
-  ultimosSeisMeses, variacao,
+  AtalhoPeriodo, MesGrafico, PeriodoFechado, descreverPeriodo, mesesDoGrafico, periodoAnterior, periodoDoAtalho,
+  variacao,
 } from '../../src/utils/relatorio';
 import { exportarRelatorioPdf } from '../../src/utils/relatorioPdf';
 
@@ -103,10 +103,9 @@ export default function RelatoriosScreen() {
 
   const carregarGrafico = useCallback(async () => {
     setGrafico({ estado: 'carregando' });
-    const { periodo: seis, chaves } = ultimosSeisMeses();
     try {
-      const [recebimentos, saidas] = await Promise.all([recebimentosApi.listar(seis), saidasApi.listar(seis)]);
-      setGrafico({ estado: 'ok', meses: agruparPorMes(chaves, recebimentos, saidas) });
+      // Os totais de cada mês vêm prontos do servidor: o app não baixa entradas e saídas para somar.
+      setGrafico({ estado: 'ok', meses: mesesDoGrafico(await relatoriosApi.mensal(6)) });
     } catch {
       setGrafico({ estado: 'erro' });
     }

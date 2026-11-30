@@ -36,19 +36,20 @@ O GFinance (antes chamado ProFin) centraliza o controle financeiro do negócio n
 ## Capabilities and Constraints
 
 - **Módulos:**
-  - Clientes: cadastro, consulta, edição e valor pendente abaixo do nome; R$ 0,00 quando não há pendência.
+  - Clientes: cadastro, consulta e edição. O cadastro tem "Valor que deve" (opcional; vazio = 0 = sem dívida), enviado como `totalToReceive`. Pendente ("Falta pagar") = max(valor que deve − já pagou, 0): pagar a mais deixa 0, não existe crédito. O detalhe mostra "Valor que deve", "Já pagou" e "Falta pagar".
   - Recebimentos: vinculados a um cliente. O valor é livre, independente do quanto o cliente deve (pode passar do pendente, e cliente em dia também recebe). O formulário só mostra o pendente como informação; a dívida se consulta em Clientes.
   - Fornecedores: sem controle de pendências. Nas telas se chama **"Pagamentos"** ("Novo pagamento"); rotas, código e API continuam "fornecedores".
   - Saídas: registrar uma saída é registrar um **valor pago a um fornecedor cadastrado** (em Pagamentos). A saída guarda fornecedor, valor, data e observação opcional; cada fornecedor mostra o total já pago a ele. Não existe "a pagar" (não há valor devido a fornecedor). Depende dos campos `supplierId` na saída e `totalPaid` no fornecedor (pedido à equipe do backend).
-  - Relatórios por período: total de recebimentos, total de saídas e resultado, que pode ser negativo.
-  - Histórico: somente leitura, do mais recente para o mais antigo. Mostra quem, o que fez (tipo e nº do registro) e quando; o nome do registro, o valor e o "antes → depois" do canvas dependem de campos que a API ainda não tem.
+  - Relatórios por período: total de recebimentos, total de saídas e resultado, que pode ser negativo. O gráfico dos últimos 6 meses usa os totais mensais do servidor.
+  - Histórico: somente leitura, do mais recente para o mais antigo, carregado em páginas ao rolar. Mostra quem, o que fez, o nome do registro, o valor (+ R$ verde na entrada, − R$ vermelho na saída) e quando. O "antes → depois" do canvas não existe na API.
 - **Termos do produto** (usar sempre estes): responsável, entrada (nas telas; o código e a API ainda usam "recebimento"), pagamentos (nas telas; o código usa "fornecedores"), saída, valor pendente, resultado, histórico, "Quem vai fazer essa alteração?".
 - **Dinheiro:** valores em BRL ("R$ 1.234,56"), calculados pelo backend com DECIMAL. O app não recalcula totais oficiais. Datas aparecem como dd/mm/aaaa.
 - **Estados obrigatórios em toda tela:** carregando, lista vazia, erro com "Tentar novamente" e confirmação (RNF05).
 - **Salvar:** a pessoa toca em Salvar, escolhe o nome e o app envia na hora. Não existe Desfazer nem espera. "Registrado com sucesso" só aparece depois da resposta do servidor (RF14). Não existe estorno depois de gravado (a API não tem essa rota).
-- **Gravações:** nunca são repetidas automaticamente. Se a conexão cair durante o envio, a mensagem manda conferir a lista antes de tentar de novo.
+- **Gravações:** nunca são repetidas automaticamente. Entradas e saídas levam uma `Idempotency-Key` por operação: se a conexão cair e a pessoa tentar de novo com os mesmos dados, a chave é a mesma e o servidor não duplica. Erros de validação aparecem junto do campo certo.
+- **Acesso:** toda requisição leva o cabeçalho `X-API-Key`. Resposta 401 mostra "Acesso não autorizado. Fale com o responsável pelo sistema." e o app não tenta de novo sozinho.
 - **Stack fixa (RNF02):** React Native + Expo + TypeScript + Expo Router. Sem novas dependências sem decisão explícita.
-- **Ainda não decidido pela equipe:** campos extras de cliente e fornecedor, regra de cobrança do "total a receber" e adoção de PIN.
+- **Ainda não decidido pela equipe:** campos extras de cliente e fornecedor e adoção de PIN.
 
 ## Brand Commitments
 

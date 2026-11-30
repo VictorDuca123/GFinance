@@ -1,9 +1,10 @@
 import { Atividade, TipoRegistro } from '../types';
+import { formatCurrency } from './format';
 import { NOMES_MESES } from './relatorio';
 
 /*
- * Textos e agrupamento do histórico. A API de atividades traz quem, ação, tipo, nº do registro e data/hora;
- * nome do registro, valores e "antes → depois" do canvas não existem nela, então não aparecem aqui.
+ * Textos e agrupamento do histórico. A API de atividades traz quem, ação, tipo, nome do registro,
+ * valor (quando houver) e data/hora. O "antes → depois" do canvas não existe nela e não aparece aqui.
  */
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -31,6 +32,23 @@ export function seloAtividade(a: Atividade): { tom: TomSelo; texto: string } {
   if (a.tipoRegistro === 'RECEBIMENTO') return { tom: 'entrada', texto: 'Entrada' };
   if (a.tipoRegistro === 'SAIDA') return { tom: 'saida', texto: 'Saída' };
   return { tom: 'cadastro', texto: 'Novo cadastro' };
+}
+
+/** Nome do registro; registros antigos sem nome caem no nº ("nº 12"). */
+export function nomeDoRegistro(a: Atividade): string {
+  return a.nomeRegistro?.trim() || `nº ${a.idRegistro}`;
+}
+
+/**
+ * Valor da linha: "+ R$ 250,00" (entrada, verde), "− R$ 120,50" (saída, vermelho).
+ * Em cadastros (ex.: valor que o cliente deve) o valor aparece sem sinal. null quando não há valor.
+ */
+export function valorAtividade(a: Atividade): { texto: string; tom: 'entrada' | 'saida' | 'neutro'; falado: string } | null {
+  if (a.valor == null) return null;
+  const v = formatCurrency(Math.abs(a.valor));
+  if (a.tipoRegistro === 'RECEBIMENTO') return { texto: `+ ${v}`, tom: 'entrada', falado: `entrou ${v}` };
+  if (a.tipoRegistro === 'SAIDA') return { texto: `− ${v}`, tom: 'saida', falado: `saiu ${v}` };
+  return { texto: v, tom: 'neutro', falado: `valor ${v}` };
 }
 
 export interface GrupoHistorico { titulo: string; data: Atividade[] }
@@ -65,9 +83,11 @@ export function formatarHora(dataHora: string, grupo: string): string {
   return grupo === 'Hoje' || grupo === 'Ontem' ? hora : `${pad(d.getDate())}/${pad(d.getMonth() + 1)} · ${hora}`;
 }
 
-/** Texto usado pela busca: responsável, ação, tipo e nº, sem acentos e em minúsculas. */
+/** Texto usado pela busca: responsável, ação, tipo, nome e nº do registro, sem acentos e em minúsculas. */
 export function textoBusca(a: Atividade): string {
-  return normalizar(`${a.nomeResponsavel} ${descreverAtividade(a)} ${seloAtividade(a).texto} ${a.idRegistro}`);
+  return normalizar(
+    `${a.nomeResponsavel} ${descreverAtividade(a)} ${seloAtividade(a).texto} ${a.nomeRegistro ?? ''} ${a.idRegistro}`,
+  );
 }
 
 export const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
