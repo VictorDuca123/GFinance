@@ -43,18 +43,22 @@ const LARGURA_DUAS_COLUNAS = 600;
 /*
  * Transição em círculo (canvas, tela 1). Só acontece ao tocar num card; não é animação de abertura.
  *  0 ms    card escolhido: degradê, tudo branco, escala 1,03 (useCartaoAtivo)
- *  30 ms   círculo com o degradê da marca nasce do centro do card e cobre a tela em 550 ms
- *  480 ms  a tela do módulo aparece por cima, com fade (animation: 'fade' em app/_layout.tsx)
- *  volta   a tela some com fade; 200 ms depois o círculo encolhe até o card, e o card volta ao normal
+ *  20 ms   círculo com o degradê da marca nasce do centro do card e cobre a tela em 380 ms
+ *          (curva que sai rápida e desacelera suave até parar)
+ *  300 ms  a tela do módulo aparece por cima, com fade (animation: 'fade' em app/_layout.tsx)
+ *  volta   a tela some com fade; 150 ms depois o círculo encolhe até o card em 320 ms, e o card volta ao normal
  * Com "Remover animações": sem círculo e sem escala; só o fade da tela.
  */
-const CURVA = Easing.bezier(0.4, 0, 0.2, 1);
+// Crescer: sai rápido e assenta devagar (desaceleração longa = movimento mais suave ao olho).
+const CURVA_CRESCER = Easing.bezier(0.2, 0, 0, 1);
+// Encolher: acelera e desacelera de leve até o card.
+const CURVA_ENCOLHER = Easing.bezier(0.4, 0, 0.2, 1);
 const SEMPRE = { reduceMotion: ReduceMotion.Never };
-const ATRASO_CIRCULO_MS = 30;
-const CRESCER_MS = 550;
-const ABRIR_TELA_MS = 480;
-const ATRASO_VOLTA_MS = 200;
-const ENCOLHER_MS = 450;
+const ATRASO_CIRCULO_MS = 20;
+const CRESCER_MS = 380;
+const ABRIR_TELA_MS = 300;
+const ATRASO_VOLTA_MS = 150;
+const ENCOLHER_MS = 320;
 const CARD_VOLTA_MS = 300;
 
 export default function HomeScreen() {
@@ -95,7 +99,7 @@ export default function HomeScreen() {
       if (!c) return; // sem medida: segue sem o círculo (a tela abre com fade mesmo assim)
       progresso.set(0);
       setCirculo(c);
-      progresso.set(withDelay(ATRASO_CIRCULO_MS, withTiming(1, { duration: CRESCER_MS, easing: CURVA, ...SEMPRE })));
+      progresso.set(withDelay(ATRASO_CIRCULO_MS, withTiming(1, { duration: CRESCER_MS, easing: CURVA_CRESCER, ...SEMPRE })));
     });
     depois(ABRIR_TELA_MS, () => {
       abriuTela.current = true;
@@ -108,7 +112,7 @@ export default function HomeScreen() {
     useCallback(() => {
       if (!abriuTela.current) return;
       abriuTela.current = false;
-      progresso.set(withDelay(ATRASO_VOLTA_MS, withTiming(0, { duration: ENCOLHER_MS, easing: CURVA, ...SEMPRE })));
+      progresso.set(withDelay(ATRASO_VOLTA_MS, withTiming(0, { duration: ENCOLHER_MS, easing: CURVA_ENCOLHER, ...SEMPRE })));
       depois(ATRASO_VOLTA_MS + ENCOLHER_MS, () => {
         setCirculo(null);
         setAtivo(null);

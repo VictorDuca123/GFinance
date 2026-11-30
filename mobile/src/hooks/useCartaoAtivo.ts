@@ -9,7 +9,7 @@ const BRANCO_22 = 'rgba(255,255,255,0.22)';
 
 /**
  * Estado "escolhido" de um card da tela inicial (transição em círculo, canvas tela 1):
- * o degradê musgo aparece por cima do branco (fade de 500 ms), textos, ícone e seta ficam brancos,
+ * o degradê musgo aparece por cima do branco (fade de 300 ms, no ritmo do círculo), textos, ícone e seta ficam brancos,
  * o círculo do ícone vira branco a 22% e o card vai para escala 1,03. Ao desligar, tudo volta.
  *
  * `corCirculo`: cor normal do círculo do ícone (ex.: musgo claro, vermelho claro).
@@ -21,8 +21,8 @@ export function useCartaoAtivo(ativo: boolean, corCirculo: string) {
 
   useEffect(() => {
     const curva = Easing.out(Easing.quad);
-    progresso.set(withTiming(ativo ? 1 : 0, { duration: ativo ? 500 : 300, easing: curva, ...SEMPRE }));
-    escala.set(withTiming(ativo ? 1.03 : 1, { duration: ativo ? 300 : 250, easing: curva, ...SEMPRE }));
+    progresso.set(withTiming(ativo ? 1 : 0, { duration: 300, easing: curva, ...SEMPRE }));
+    escala.set(withTiming(ativo ? 1.03 : 1, { duration: ativo ? 220 : 250, easing: curva, ...SEMPRE }));
   }, [ativo, progresso, escala]);
 
   return {

@@ -22,6 +22,10 @@ export function TransicaoCirculo({ circulo, progresso }: { circulo: Circulo; pro
         { left: cx - raio, top: cy - raio, width: raio * 2, height: raio * 2, borderRadius: raio },
         estilo,
       ]}
+      // Desenha o círculo (degradê + recorte redondo) uma vez só, numa camada da GPU; a animação
+      // só amplia essa camada. Sem isso, o Android redesenha o recorte a cada quadro e a animação trava.
+      renderToHardwareTextureAndroid
+      shouldRasterizeIOS
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
