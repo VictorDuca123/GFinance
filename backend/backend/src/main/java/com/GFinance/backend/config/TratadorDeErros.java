@@ -1,9 +1,12 @@
 package com.GFinance.backend.config;
 
+import com.GFinance.backend.dto.ErroApiResponse;
 import com.GFinance.backend.dto.ErroResponse;
+import com.GFinance.backend.service.LoginInvalidoException;
 import com.GFinance.backend.service.RegistroNaoEncontradoException;
 import com.GFinance.backend.service.RegraDeNegocioException;
 import com.GFinance.backend.service.ResponsavelInvalidoException;
+import com.GFinance.backend.service.UsuarioBloqueadoException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -30,6 +33,20 @@ public class TratadorDeErros {
     private ResponseEntity<ErroResponse> resposta(HttpStatus status, String mensagem) {
         return ResponseEntity.status(status)
                 .body(new ErroResponse(status.value(), mensagem, LocalDateTime.now(FUSO)));
+    }
+
+    // ===== Erros do login (já no formato novo do contrato: {status, message}) =====
+
+    @ExceptionHandler(LoginInvalidoException.class)
+    public ResponseEntity<ErroApiResponse> loginInvalido(LoginInvalidoException e) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new ErroApiResponse(HttpStatus.UNAUTHORIZED.value(), e.getMessage()));
+    }
+
+    @ExceptionHandler(UsuarioBloqueadoException.class)
+    public ResponseEntity<ErroApiResponse> usuarioBloqueado(UsuarioBloqueadoException e) {
+        return ResponseEntity.status(HttpStatus.LOCKED)
+                .body(new ErroApiResponse(HttpStatus.LOCKED.value(), e.getMessage()));
     }
 
     // ===== Erros das nossas regras =====
