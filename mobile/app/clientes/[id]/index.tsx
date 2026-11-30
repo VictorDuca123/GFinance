@@ -9,7 +9,7 @@ import { useScreenData } from '../../../src/hooks/useScreenData';
 import { clientesApi, recebimentosApi } from '../../../src/services/api';
 import { formatCurrency } from '../../../src/utils/format';
 
-/** Detalhe do cliente: os três totais, as ações e as entradas dele. */
+/** Detalhe do cliente: valor que deve, já pagou e falta pagar; as ações; e as entradas dele. */
 export default function ClienteDetalheScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -48,10 +48,11 @@ export default function ClienteDetalheScreen() {
       )}
     >
       <View style={styles.totais}>
-        <Total rotulo="Total a receber" valor={cliente.totalAReceber} fundo={colors.surface} />
-        <Total rotulo="Recebido" valor={cliente.totalRecebido} fundo={colors.tint} cor={colors.action} />
+        {/* Falta pagar = max(valor que deve - já pagou, 0), vindo do servidor. Pagar a mais não vira crédito. */}
+        <Total rotulo="Valor que deve" valor={cliente.totalAReceber} fundo={colors.surface} />
+        <Total rotulo="Já pagou" valor={cliente.totalRecebido} fundo={colors.tint} cor={colors.action} />
         <Total
-          rotulo={cliente.valorPendente > 0 ? 'Pendente' : 'Pendente (em dia)'}
+          rotulo={cliente.valorPendente > 0 ? 'Falta pagar' : 'Falta pagar (em dia)'}
           valor={cliente.valorPendente}
           fundo={cliente.valorPendente > 0 ? colors.pendingBg : colors.surface}
         />

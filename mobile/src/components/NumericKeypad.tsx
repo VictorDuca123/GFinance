@@ -31,6 +31,24 @@ export function mostrarDigitado(texto: string): string {
   return decimal !== undefined ? `${comPontos},${decimal}` : comPontos;
 }
 
+/**
+ * Máscara de moeda para um campo de texto, com as MESMAS regras do teclado (aplicarTecla).
+ * Recebe o que está no campo (ex.: "1.234,5") e devolve o texto "cru" ("1234,5").
+ * Mostre no campo com mostrarDigitado(cru) e converta com parseMoney(cru).
+ * Um "." recém-digitado no fim (teclado com ponto decimal) vale como vírgula; os outros pontos são
+ * os separadores de milhar que a própria máscara pôs (ao apagar "1.234" → "1.23", vira "123").
+ */
+export function mascararMoeda(digitado: string): string {
+  let texto = digitado;
+  if (!texto.includes(',')) texto = texto.replace(/\.$/, ',');
+  let cru = '';
+  for (const ch of texto.replace(/\./g, '')) {
+    if (/\d/.test(ch)) cru = aplicarTecla(cru, ch as Tecla);
+    else if (ch === ',') cru = aplicarTecla(cru, ',');
+  }
+  return cru;
+}
+
 interface TecladoProps {
   onTecla: (t: Tecla) => void;
   /** Segurar "apagar" limpa tudo. */

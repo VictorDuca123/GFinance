@@ -9,6 +9,7 @@ export default function NovoClienteScreen() {
       acao="Adicionar cliente"
       rotuloNome="Nome do cliente"
       placeholderObservacao="Ex.: prefere pagar às sextas"
+      campoValor={{ rotulo: 'Valor que deve (opcional)', placeholder: '0,00 (sem dívida)' }}
       textoBotao="Salvar cliente"
       tituloOk="Cadastro de cliente concluído com sucesso"
       resumoOk={(nome) => `${nome} foi adicionado aos clientes`}

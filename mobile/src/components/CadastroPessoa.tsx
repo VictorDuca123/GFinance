@@ -7,12 +7,16 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, gutter, radius, shadow } from '../constants/theme';
 import { useResponsavelDaOperacao } from '../hooks/useResponsavelDaOperacao';
+import { CAMPOS_PESSOA, errosDoFormulario } from '../services/contrato';
+import { errosDeCampo } from '../services/http';
 import { PessoaDados, Responsavel } from '../types';
+import { parseMoney } from '../utils/format';
 import { BackButton, useVoltar } from './BackButton';
 import { Button } from './Button';
 import { EstadoErro } from './EstadosLista';
 import { FormField } from './FormField';
 import { GradientBackground } from './GradientBackground';
+import { mascararMoeda, mostrarDigitado } from './NumericKeypad';
 import { FaseEnvio, SaveConfirmation } from './SaveConfirmation';
 
 interface Props {
@@ -33,7 +37,14 @@ interface Props {
   carregando?: boolean;
   erro?: string | null;
   onTentarDeNovo?: () => void;
+  /** Só no cliente: campo "Valor que deve" (R$, opcional; vazio = 0 = sem dívida). */
+  campoValor?: { rotulo: string; placeholder?: string };
 }
+
+type CampoForm = 'nome' | 'observacao' | 'valor';
+
+/** 1500 → "1500,00" (texto cru da máscara); 0 ou vazio → "". */
+const valorParaTexto = (n?: number) => (n ? n.toFixed(2).replace('.', ',') : '');
 
 interface Envio { fase: FaseEnvio; nome: string; responsavel: Responsavel; erro?: string }
 
@@ -51,6 +62,9 @@ export function CadastroPessoa(p: Props) {
 
   const [nome, setNome] = useState(p.inicial?.nome ?? '');
   const [obs, setObs] = useState(p.inicial?.outrasInformacoes ?? '');
+  const [valorTxt, setValorTxt] = useState(valorParaTexto(p.inicial?.totalAReceber));
+  // Erros que o servidor apontou em cada campo; somem quando a pessoa mexe no campo.
+  const [errosServidor, setErrosServidor] = useState<Partial<Record<CampoForm, string>>>({});
   const [tocouNome, setTocouNome] = useState(false);
   const [identificando, setIdentificando] = useState(false);
   const [envio, setEnvio] = useState<Envio | null>(null);
@@ -59,15 +73,18 @@ export function CadastroPessoa(p: Props) {
   // Depende dos valores (não do objeto), para não apagar o que a pessoa digitou a cada nova renderização.
   const nomeInicial = p.inicial?.nome;
   const obsInicial = p.inicial?.outrasInformacoes;
+  const valorInicial = p.inicial?.totalAReceber;
   useEffect(() => {
     if (nomeInicial !== undefined) {
       setNome(nomeInicial);
       setObs(obsInicial ?? '');
+      setValorTxt(valorParaTexto(valorInicial));
     }
-  }, [nomeInicial, obsInicial]);
+  }, [nomeInicial, obsInicial, valorInicial]);
 
   const nomeLimpo = nome.trim();
-  const erroNome = tocouNome && !nomeLimpo ? 'Informe o nome.' : null; // RF01: sem aceitar só espaços
+  const erroNome = (tocouNome && !nomeLimpo ? 'Informe o nome.' : null) ?? errosServidor.nome ?? null; // RF01
+  const limparErro = (c: CampoForm) => errosServidor[c] && setErrosServidor((e) => ({ ...e, [c]: undefined }));
 
   async function salvar() {
     setTocouNome(true);
@@ -81,10 +98,20 @@ export function CadastroPessoa(p: Props) {
     const pedido: Envio = { fase: 'enviando', nome: nomeLimpo, responsavel };
     setEnvio(pedido);
     try {
-      const salvo = await p.enviar({ nome: nomeLimpo, outrasInformacoes: obs.trim() }, responsavel.id);
+      const dados: PessoaDados = { nome: nomeLimpo, outrasInformacoes: obs.trim() };
+      if (p.campoValor) dados.totalAReceber = parseMoney(valorTxt) ?? 0; // vazio = 0 = sem dívida
+      const salvo = await p.enviar(dados, responsavel.id);
       setEnvio({ ...pedido, nome: salvo.nome || nomeLimpo, fase: 'ok' });
       AccessibilityInfo.announceForAccessibility(p.tituloOk);
     } catch (e) {
+      // Erro de um campo específico: volta ao formulário e mostra a mensagem junto do campo.
+      const porCampo = errosDoFormulario(errosDeCampo(e), CAMPOS_PESSOA);
+      if (Object.keys(porCampo).length) {
+        setErrosServidor(porCampo);
+        setEnvio(null);
+        AccessibilityInfo.announceForAccessibility('Confira os campos destacados.');
+        return;
+      }
       setEnvio({
         ...pedido,
         fase: 'erro',
@@ -127,21 +154,34 @@ export function CadastroPessoa(p: Props) {
             <FormField
               label={p.rotuloNome}
               value={nome}
-              onChangeText={setNome}
+              onChangeText={(t) => { setNome(t); limparErro('nome'); }}
               onBlur={() => setTocouNome(true)}
               maxLength={150}
               autoCapitalize="words"
               minHeight={64}
               error={erroNome}
             />
+            {p.campoValor && (
+              <FormField
+                label={p.campoValor.rotulo}
+                prefix="R$"
+                value={valorTxt ? mostrarDigitado(valorTxt) : ''}
+                onChangeText={(t) => { setValorTxt(mascararMoeda(t)); limparErro('valor'); }}
+                placeholder={p.campoValor.placeholder ?? '0,00'}
+                keyboardType="decimal-pad"
+                minHeight={64}
+                error={errosServidor.valor}
+              />
+            )}
             <FormField
               label="Observação (opcional)"
               value={obs}
-              onChangeText={setObs}
+              onChangeText={(t) => { setObs(t); limparErro('observacao'); }}
               placeholder={p.placeholderObservacao}
               maxLength={255}
               multiline
               minHeight={84}
+              error={errosServidor.observacao}
             />
             <View style={[styles.botoes, !largo && styles.botoesEmPe]}>
               <View style={largo && styles.cancelar}>

@@ -15,11 +15,12 @@ export default function EditarClienteScreen() {
       acao="Editar cliente"
       rotuloNome="Nome do cliente"
       placeholderObservacao="Ex.: prefere pagar às sextas"
+      campoValor={{ rotulo: 'Valor que deve (opcional)', placeholder: '0,00 (sem dívida)' }}
       textoBotao="Salvar alterações"
       tituloOk="Alterações do cliente salvas com sucesso"
       resumoOk={(nome) => `Os dados de ${nome} foram atualizados`}
       enviar={(dados, responsavelId) => clientesApi.atualizar(clienteId, dados, responsavelId)}
-      inicial={data ? { nome: data.nome, outrasInformacoes: data.outrasInformacoes ?? '' } : undefined}
+      inicial={data ? { nome: data.nome, outrasInformacoes: data.outrasInformacoes ?? '', totalAReceber: data.totalAReceber } : undefined}
       carregando={loading && !data}
       erro={!data ? error : null}
       onTentarDeNovo={reload}
