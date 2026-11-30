@@ -16,6 +16,6 @@ public class OpenApiConfig {
                 .description("API do sistema financeiro GFinance. "
                         + "Datas no formato AAAA-MM-DD, valores com ponto decimal. "
                         + "Cadastros aceitam o cabeçalho opcional Idempotency-Key. "
-                        + "Erros seguem o formato {status, erro, dataHora}."));
+                        + "Erros seguem o formato {status, message, errors: [{field, message}]}."));
     }
 }

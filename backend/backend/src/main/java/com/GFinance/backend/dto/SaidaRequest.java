@@ -18,6 +18,7 @@ public record SaidaRequest(
         @NotNull(message = "A data da saída é obrigatória.")
         LocalDate dataSaida,
 
+        @NotNull(message = "O fornecedor é obrigatório.")
         Long fornecedorId,
 
         @NotNull(message = "O responsável é obrigatório.")
