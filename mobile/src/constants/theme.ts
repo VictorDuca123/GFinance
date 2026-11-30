@@ -83,12 +83,12 @@ export const colors = {
   summaryBorder: '#D6E3CF',
 };
 
-/** Degradê musgo das faixas e do fundo das telas (115°, do escuro para o claro). */
+/** Degradê musgo do fundo das telas (115°, do escuro para o claro). Use pelo <FundoMusgo />. */
 export const heroGradient = {
   colors: ['#0E2215', '#1A3A20', '#2A5530', '#3F6F3C'] as const,
   locations: [0, 0.35, 0.68, 1] as const,
-  start: { x: 0, y: 0.3 },
-  end: { x: 1, y: 0.7 },
+  start: { x: 0, y: 0.18 },
+  end: { x: 1, y: 0.82 },
 };
 
 /** Brilho suave por cima do degradê: claro no topo, sombra na base (dá profundidade sem chamar atenção). */

@@ -8,7 +8,7 @@ import { BackButton } from '../../src/components/BackButton';
 import { Button } from '../../src/components/Button';
 import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
 import { FilterChip } from '../../src/components/FilterChip';
-import { GradientBackground } from '../../src/components/GradientBackground';
+import { FundoMusgo } from '../../src/components/FundoMusgo';
 import { IconClose, IconHistory, IconSearch } from '../../src/components/icons';
 import { colors, fonts, gutter, radius, shadow, touch } from '../../src/constants/theme';
 import { useDebounce } from '../../src/hooks/useDebounce';
@@ -19,6 +19,7 @@ import {
   TomSelo, agruparPorDia, descreverAtividade, formatarHora, nomeDoRegistro, normalizar, seloAtividade, textoBusca,
   valorAtividade,
 } from '../../src/utils/historico';
+import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
 
 const LARGURA_LARGA = 900;
 
@@ -33,7 +34,7 @@ const CORES_SELO: Record<TomSelo, { fundo: string; texto: string; bolinha: strin
   edicao: { fundo: colors.neutralChip, texto: colors.ink, bolinha: colors.muted },
 };
 
-export default function HistoricoScreen() {
+function HistoricoScreenConteudo() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const largo = width >= LARGURA_LARGA;
@@ -76,7 +77,7 @@ export default function HistoricoScreen() {
   return (
     <View style={styles.tela}>
       <Stack.Screen options={{ headerShown: false, title: 'Histórico' }} />
-      <GradientBackground />
+      <FundoMusgo />
 
       <View style={[styles.conteudo, { paddingHorizontal: margem, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.linhaTitulo}>
@@ -282,3 +283,12 @@ const styles = StyleSheet.create({
   hora: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },
   horaLarga: { width: 112, textAlign: 'right' },
 });
+
+/** Aberta pela transição em círculo da tela inicial: fade de entrada e de saída por cima do fundo musgo. */
+export default function HistoricoScreen() {
+  return (
+    <EntradaPorCirculo>
+      <HistoricoScreenConteudo />
+    </EntradaPorCirculo>
+  );
+}

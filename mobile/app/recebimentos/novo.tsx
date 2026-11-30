@@ -11,7 +11,7 @@ import { Button } from '../../src/components/Button';
 import { ClientePicker } from '../../src/components/ClientePicker';
 import { FormField } from '../../src/components/FormField';
 import { CampoData, ontemISO } from '../../src/components/MiniCalendario';
-import { GradientBackground } from '../../src/components/GradientBackground';
+import { FundoMusgo } from '../../src/components/FundoMusgo';
 import { IconCheck, IconReceipt, IconWarning } from '../../src/components/icons';
 import { aplicarTecla, NumericKeypad, Tecla, ValueDisplay } from '../../src/components/NumericKeypad';
 import { FaseEnvio, SaveConfirmation } from '../../src/components/SaveConfirmation';
@@ -23,6 +23,7 @@ import { CAMPOS_RECEBIMENTO, errosDoFormulario } from '../../src/services/contra
 import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
 import { Cliente, Responsavel } from '../../src/types';
 import { formatCurrency, formatDate, parseMoney, todayISO } from '../../src/utils/format';
+import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
 
 type Campo = 'recebido' | 'pendente';
 type CampoForm = (typeof CAMPOS_RECEBIMENTO)[keyof typeof CAMPOS_RECEBIMENTO];
@@ -45,7 +46,7 @@ const paraTexto = (n: number) => n.toFixed(2).replace('.', ',');
 
 const LARGURA_DUAS_COLUNAS = 1000;
 
-export default function NovoRecebimentoScreen() {
+function NovoRecebimentoScreenConteudo() {
   const voltar = useVoltar();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -300,7 +301,7 @@ export default function NovoRecebimentoScreen() {
     // KeyboardAvoidingView: no Android de ponta a ponta o teclado não encolhe a tela sozinho.
     <KeyboardAvoidingView style={styles.tela} behavior="padding">
       <Stack.Screen options={{ headerShown: false, title: 'Registrar entrada' }} />
-      <GradientBackground />
+      <FundoMusgo />
       <ScrollView
         contentContainerStyle={[
           styles.conteudo,
@@ -399,3 +400,12 @@ const styles = StyleSheet.create({
   rotuloSaldo: { fontFamily: fonts.semibold, fontSize: 17, color: colors.action },
   valorSaldo: { fontFamily: fonts.heavy, fontSize: 22, color: colors.ink, fontVariant: ['tabular-nums'] },
 });
+
+/** Aberta pela transição em círculo da tela inicial: fade de entrada e de saída por cima do fundo musgo. */
+export default function NovoRecebimentoScreen() {
+  return (
+    <EntradaPorCirculo>
+      <NovoRecebimentoScreenConteudo />
+    </EntradaPorCirculo>
+  );
+}

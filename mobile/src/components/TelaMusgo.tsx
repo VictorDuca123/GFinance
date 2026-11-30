@@ -4,7 +4,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, gutter } from '../constants/theme';
 import { BackButton } from './BackButton';
-import { GradientBackground } from './GradientBackground';
+import { FundoMusgo } from './FundoMusgo';
 
 interface Props {
   titulo: string;
@@ -26,7 +26,7 @@ export function TelaMusgo({ titulo, subtitulo, acao, children }: Props) {
   return (
     <View style={styles.tela}>
       <Stack.Screen options={{ headerShown: false, title: titulo }} />
-      <GradientBackground />
+      <FundoMusgo />
       <View style={[styles.conteudo, { paddingHorizontal: margem, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.topo}>
           <View style={styles.linhaTitulo}>

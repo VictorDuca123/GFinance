@@ -15,7 +15,7 @@ import { BackButton, useVoltar } from './BackButton';
 import { Button } from './Button';
 import { EstadoErro } from './EstadosLista';
 import { FormField } from './FormField';
-import { GradientBackground } from './GradientBackground';
+import { FundoMusgo } from './FundoMusgo';
 import { mascararMoeda, mostrarDigitado } from './NumericKeypad';
 import { FaseEnvio, SaveConfirmation } from './SaveConfirmation';
 
@@ -126,7 +126,7 @@ export function CadastroPessoa(p: Props) {
   return (
     <KeyboardAvoidingView style={styles.tela} behavior="padding">
       <Stack.Screen options={{ headerShown: false, title: p.titulo }} />
-      <GradientBackground />
+      <FundoMusgo />
       <ScrollView
         contentContainerStyle={[
           styles.conteudo,

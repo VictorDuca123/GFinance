@@ -1,9 +1,9 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
-import { colors, heroGradient } from '../constants/theme';
+import { colors } from '../constants/theme';
 import { authApi } from '../services/api';
 import { ouvirSessaoExpirada } from '../services/sessao';
+import { FundoMusgo } from './FundoMusgo';
 import { TelaLogin } from './TelaLogin';
 
 /*
@@ -83,7 +83,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       </View>
       {estado.fase === 'verificando' && (
         <View style={StyleSheet.absoluteFill} accessible accessibilityLabel="Verificando o acesso" accessibilityLiveRegion="polite">
-          <LinearGradient {...heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <FundoMusgo />
           <View style={styles.centro}><ActivityIndicator size="large" color={colors.onDark} /></View>
         </View>
       )}

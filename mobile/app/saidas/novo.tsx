@@ -11,7 +11,7 @@ import { Button } from '../../src/components/Button';
 import { FormField } from '../../src/components/FormField';
 import { CampoData, ontemISO } from '../../src/components/MiniCalendario';
 import { FornecedorPicker } from '../../src/components/FornecedorPicker';
-import { GradientBackground } from '../../src/components/GradientBackground';
+import { FundoMusgo } from '../../src/components/FundoMusgo';
 import { IconWarning } from '../../src/components/icons';
 import { aplicarTecla, NumericKeypad, Tecla, ValueDisplay } from '../../src/components/NumericKeypad';
 import { FaseEnvio, SaveConfirmation } from '../../src/components/SaveConfirmation';
@@ -23,6 +23,7 @@ import { CAMPOS_SAIDA, errosDoFormulario } from '../../src/services/contrato';
 import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
 import { Fornecedor, Responsavel } from '../../src/types';
 import { formatCurrency, formatDate, parseMoney, todayISO } from '../../src/utils/format';
+import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
 
 /*
  * Registrar saída (canvas, tela 9) = registrar um valor pago a um fornecedor cadastrado em Pagamentos.
@@ -45,7 +46,7 @@ interface Envio {
 
 const LARGURA_DUAS_COLUNAS = 1000;
 
-export default function NovaSaidaScreen() {
+function NovaSaidaScreenConteudo() {
   const voltar = useVoltar();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -211,7 +212,7 @@ export default function NovaSaidaScreen() {
     // KeyboardAvoidingView: no Android de ponta a ponta o teclado não encolhe a tela sozinho.
     <KeyboardAvoidingView style={styles.tela} behavior="padding">
       <Stack.Screen options={{ headerShown: false, title: 'Registrar saída' }} />
-      <GradientBackground />
+      <FundoMusgo />
       <ScrollView
         contentContainerStyle={[
           styles.conteudo,
@@ -281,3 +282,12 @@ const styles = StyleSheet.create({
   salvar: { marginTop: 'auto', paddingTop: 4, gap: 8 },
   motivo: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted, textAlign: 'center' },
 });
+
+/** Aberta pela transição em círculo da tela inicial: fade de entrada e de saída por cima do fundo musgo. */
+export default function NovaSaidaScreen() {
+  return (
+    <EntradaPorCirculo>
+      <NovaSaidaScreenConteudo />
+    </EntradaPorCirculo>
+  );
+}

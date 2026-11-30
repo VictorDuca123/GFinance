@@ -19,6 +19,7 @@ import {
   variacao,
 } from '../../src/utils/relatorio';
 import { exportarRelatorioPdf } from '../../src/utils/relatorioPdf';
+import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
 
 type Opcao = AtalhoPeriodo | 'personalizado';
 
@@ -52,7 +53,7 @@ interface Totais {
 
 type Grafico = { estado: 'carregando' } | { estado: 'ok'; meses: MesGrafico[] } | { estado: 'erro' };
 
-export default function RelatoriosScreen() {
+function RelatoriosScreenConteudo() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const margem = width >= 900 ? 24 : 20;
@@ -333,3 +334,12 @@ const styles = StyleSheet.create({
   graficoErro: { alignItems: 'flex-start', gap: 12, paddingVertical: 24 },
   textoGraficoErro: { fontFamily: fonts.semibold, fontSize: 17, color: colors.muted, paddingVertical: 24 },
 });
+
+/** Aberta pela transição em círculo da tela inicial: fade de entrada e de saída por cima do fundo musgo. */
+export default function RelatoriosScreen() {
+  return (
+    <EntradaPorCirculo>
+      <RelatoriosScreenConteudo />
+    </EntradaPorCirculo>
+  );
+}
