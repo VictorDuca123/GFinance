@@ -24,6 +24,8 @@ interface Props {
   hint?: string;
   /** Vermelho nas telas de saída (canvas, tela 9). Padrão: verde musgo. */
   tom?: 'verde' | 'vermelho';
+  /** Botão de 64 dp (login). */
+  grande?: boolean;
 }
 
 /**
@@ -32,6 +34,7 @@ interface Props {
  */
 export function Button({
   label, onPress, variant = 'primary', disabled = false, loading = false, icon, elevated, compact, selected, hint, tom = 'verde',
+  grande,
 }: Props) {
   const inativo = disabled || loading;
   const vermelho = tom === 'vermelho';
@@ -58,6 +61,7 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         compact ? styles.compacto : styles.normal,
+        grande && styles.grande,
         styles[variant],
         vermelho && variant === 'primary' && styles.primaryVermelho,
         vermelho && variant === 'outline' && styles.outlineVermelho,
@@ -90,6 +94,7 @@ export function Button({
 const styles = StyleSheet.create({
   base: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
   normal: { minHeight: 60, borderRadius: radius.button },
+  grande: { minHeight: 64 },
   compacto: { minHeight: 52, borderRadius: 26, paddingHorizontal: 20 },
   primary: { backgroundColor: colors.action },
   outline: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.action },

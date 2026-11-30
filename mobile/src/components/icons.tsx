@@ -85,3 +85,17 @@ export const IconCalendar = (p: IconProps) => (
 export const IconReceipt = (p: IconProps) => (
   <Base {...p}><Path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z" /><Path d="M9 8.5h6M9 12h6" /></Base>
 );
+/** Olho aberto / cortado: mostrar ou ocultar a senha. */
+export const IconEye = (p: IconProps) => (
+  <Base {...p}><Path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><Circle cx={12} cy={12} r={3} /></Base>
+);
+export const IconEyeOff = (p: IconProps) => (
+  <Base {...p}>
+    <Path d="M9.9 5.8A9.8 9.8 0 0112 5.5c6 0 9.5 6.5 9.5 6.5a16.6 16.6 0 01-2.6 3.4M6.6 6.9C3.9 8.6 2.5 12 2.5 12S6 18.5 12 18.5a9.5 9.5 0 004.9-1.4" />
+    <Path d="M9.9 9.9a3 3 0 004.2 4.2M3.5 3.5l17 17" />
+  </Base>
+);
+/** Sair (porta com seta para fora). */
+export const IconLogout = (p: IconProps) => (
+  <Base {...p}><Path d="M14 4.5H7A2.5 2.5 0 004.5 7v10A2.5 2.5 0 007 19.5h7" /><Path d="M15.5 8l4 4-4 4M19.5 12H10" /></Base>
+);

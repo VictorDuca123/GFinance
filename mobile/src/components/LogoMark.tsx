@@ -3,11 +3,12 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 import { APP_NAME } from '../constants/config';
 import { colors, fonts } from '../constants/theme';
 
-/** Marca do canvas (carteira em degradê) + nome "GFinance" em Philosopher. */
-export function LogoMark() {
+/** Marca do canvas (carteira em degradê) + nome "GFinance" em Philosopher. `grande`: versão do login. */
+export function LogoMark({ grande = false }: { grande?: boolean }) {
+  const lado = grande ? 64 : 44;
   return (
-    <View style={styles.linha} accessible accessibilityRole="header" accessibilityLabel={APP_NAME}>
-      <Svg width={44} height={44} viewBox="0 0 48 48" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[styles.linha, grande && styles.linhaGrande]} accessible accessibilityRole="header" accessibilityLabel={APP_NAME}>
+      <Svg width={lado} height={lado} viewBox="0 0 48 48" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Defs>
           <LinearGradient id="gfMarca" x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={colors.forest} />
@@ -23,7 +24,7 @@ export function LogoMark() {
         <Rect x={23} y={20} width={17} height={9} rx={4.5} fill="#C5D9BC" />
         <Circle cx={28} cy={24.5} r={1.9} fill={colors.action} />
       </Svg>
-      <Text style={styles.nome}>{APP_NAME}</Text>
+      <Text style={[styles.nome, grande && styles.nomeGrande]}>{APP_NAME}</Text>
     </View>
   );
 }
@@ -31,4 +32,6 @@ export function LogoMark() {
 const styles = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   nome: { fontFamily: fonts.logo, fontSize: 28, color: colors.onDark },
+  linhaGrande: { gap: 16 },
+  nomeGrande: { fontSize: 42 },
 });

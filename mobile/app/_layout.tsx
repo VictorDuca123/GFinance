@@ -8,6 +8,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { IdentificacaoProvider } from '../src/components/IdentificacaoProvider';
+import { SessaoProvider } from '../src/components/SessaoProvider';
 import { colors } from '../src/constants/theme';
 
 // Segura a tela de abertura até as fontes carregarem, para o texto não "pular" de fonte.
@@ -27,6 +28,8 @@ export default function RootLayout() {
   if (!pronto) return null;
 
   return (
+    // Login (sessão por cookie) por fora de tudo: sem sessão, a tela de login cobre o app.
+    <SessaoProvider>
     <IdentificacaoProvider>
       <StatusBar style="light" />
       <Stack
@@ -49,5 +52,6 @@ export default function RootLayout() {
         <Stack.Screen name="saidas/novo" options={{ animation: 'fade' }} />
       </Stack>
     </IdentificacaoProvider>
+    </SessaoProvider>
   );
 }

@@ -53,6 +53,7 @@ export const colors = {
   red: '#C0392B', // saídas e seta de saídas
   redSoft: '#E0735F', // ícone de saídas
   redTint: '#FDE8E6',
+  errorFieldBg: '#FDF1EF', // fundo do campo com erro no login (canvas, tela 15)
   redTintSoft: '#FDF1EF',
   redBorder: '#F4CBC6',
   error: '#B3261E',

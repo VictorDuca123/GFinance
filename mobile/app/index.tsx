@@ -6,9 +6,10 @@ import Animated, { Easing, ReduceMotion, useSharedValue, withDelay, withTiming }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GradientBackground } from '../src/components/GradientBackground';
 import {
-  IconArrowIn, IconArrowOut, IconChart, IconChevronRight, IconHistory, IconPackage, IconProps, IconUsers,
+  IconArrowIn, IconArrowOut, IconChart, IconChevronRight, IconHistory, IconLogout, IconPackage, IconProps, IconUsers,
 } from '../src/components/icons';
 import { LogoMark } from '../src/components/LogoMark';
+import { useSessao } from '../src/components/SessaoProvider';
 import { ModuleCard } from '../src/components/ModuleCard';
 import { Circulo, TransicaoCirculo } from '../src/components/TransicaoCirculo';
 import { APP_NAME } from '../src/constants/config';
@@ -127,7 +128,10 @@ export default function HomeScreen() {
           { paddingHorizontal: margem, paddingTop: largo ? Math.max(insets.top + 24, 70) : insets.top + 24, paddingBottom: insets.bottom + 40 },
         ]}
       >
-        <LogoMark />
+        <View style={styles.topo}>
+          <LogoMark />
+          <BotaoSair />
+        </View>
 
         <Text style={[styles.titulo, !largo && styles.tituloEstreito]} accessibilityRole="header">
           Olá! O que vamos fazer hoje?
@@ -208,6 +212,30 @@ function medirCentro(card: ElementoView | null | undefined, raiz: RefObject<Elem
   });
 }
 
+/** "Sair" discreto (ícone + texto): encerra a sessão e volta ao login. */
+function BotaoSair() {
+  const { sair } = useSessao();
+  const [saindo, setSaindo] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Sair"
+      accessibilityHint="Encerra a sessão neste aparelho e volta para a tela de entrar"
+      accessibilityState={{ busy: saindo, disabled: saindo }}
+      disabled={saindo}
+      onPress={async () => {
+        setSaindo(true);
+        await sair();
+        setSaindo(false);
+      }}
+      style={({ pressed }) => [styles.sair, pressed && styles.sairPressionado]}
+    >
+      <IconLogout size={22} color="rgba(255,255,255,0.82)" strokeWidth={2.2} />
+      <Text style={styles.textoSair}>Sair</Text>
+    </Pressable>
+  );
+}
+
 interface AtalhoProps {
   titulo: string;
   descricao: string;
@@ -280,6 +308,13 @@ const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: colors.forest },
   conteudo: { width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 28 },
 
+  topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
+  sair: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    minHeight: 48, paddingHorizontal: 16, borderRadius: 24,
+  },
+  sairPressionado: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  textoSair: { fontFamily: fonts.semibold, fontSize: 17, color: 'rgba(255,255,255,0.82)' },
   titulo: { fontFamily: fonts.heavy, fontSize: 40, lineHeight: 46, color: colors.onDark, marginTop: 2 },
   tituloEstreito: { fontSize: 34, lineHeight: 40 },
 
