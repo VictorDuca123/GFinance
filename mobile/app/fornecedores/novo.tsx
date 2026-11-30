@@ -7,7 +7,7 @@ export default function NovoFornecedorScreen() {
     <CadastroPessoa
       titulo="Novo pagamento"
       acao="Adicionar pagamento"
-      rotuloNome="Nome do pagamento"
+      rotuloNome="Nome do fornecedor"
       placeholderObservacao="Ex.: entrega às terças"
       textoBotao="Salvar pagamento"
       tituloOk="Cadastro de pagamento concluído com sucesso"

@@ -13,7 +13,7 @@ export default function EditarFornecedorScreen() {
     <CadastroPessoa
       titulo="Editar pagamento"
       acao="Editar pagamento"
-      rotuloNome="Nome do pagamento"
+      rotuloNome="Nome do fornecedor"
       placeholderObservacao="Ex.: entrega às terças"
       textoBotao="Salvar alterações"
       tituloOk="Alterações do pagamento salvas com sucesso"

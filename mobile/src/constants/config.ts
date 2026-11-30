@@ -1,7 +1,12 @@
-export const APP_NAME = 'GFianance';
+export const APP_NAME = 'GFinance';
 
-// Lida do arquivo .env (que NÃO vai para o GitHub). Só a URL, nunca segredos.
+// Lidas do arquivo .env (que NÃO vai para o GitHub).
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+/**
+ * Chave enviada no cabeçalho X-API-Key. Atenção: toda variável EXPO_PUBLIC_ fica embutida no APK,
+ * então a chave identifica o app, mas não é um segredo forte (quem tiver o APK consegue lê-la).
+ */
+export const API_KEY = process.env.EXPO_PUBLIC_API_KEY ?? '';
 
 export type Modulo =
   | 'responsaveis' | 'clientes' | 'fornecedores'
