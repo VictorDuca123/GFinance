@@ -18,7 +18,6 @@ export const colors = {
   action: '#2A5530', // botões, chips ativos, setas, círculos de número
   moss: '#3F6F3C', // fim do degradê; borda de campo em foco
   mossLight: '#4E7F47',
-  primary: '#2A5530',
   black: '#0B0B0B',
 
   // Tons claros de musgo (fundos de selo, ícone e estados de toque)
@@ -73,15 +72,6 @@ export const colors = {
   // Caixa "Depois de salvar" do formulário de entrada (canvas).
   summaryBg: '#F1F5EE',
   summaryBorder: '#D6E3CF',
-
-  // Nomes antigos, ainda usados por telas que não foram redesenhadas.
-  secondary: '#F5E6A6',
-  background: '#F7F8F6',
-  text: '#111111',
-  textMuted: '#2A2D31',
-  success: '#2A5530',
-  danger: '#B3261E',
-  lime: '#3F6F3C', // descontinuado: o degradê novo não tem lima
 };
 
 /** Degradê musgo das faixas e do fundo das telas (115°, do escuro para o claro). */
@@ -177,72 +167,5 @@ export const motion = {
   ripple: 400,
 };
 
-export const spacing = {
-  xs: 4,
-  sm: 8,
-  md: 16,
-  lg: 24,
-  xl: 32,
-} as const;
-
 /** Margem lateral das telas no tablet deitado (o canvas usa 90 dp em 1280). */
 export const gutter = { wide: 90, medium: 48, narrow: 24 };
-
-export const fontSize = {
-  small: 16,
-  body: 18,
-  subtitle: 22,
-  title: 28,
-} as const;
-
-export const typography = {
-  title: fontSize.title,
-  subtitle: fontSize.subtitle,
-};
-
-export const layout = {
-  touchTarget: touch,
-  maxContentWidth: 1100,
-  radius: 12,
-};
-
-export const Colors = {
-  light: {
-    text: colors.text,
-    textSecondary: colors.textMuted,
-    background: colors.background,
-    backgroundElement: colors.surface,
-    backgroundSelected: colors.tint,
-    tint: colors.primary,
-    icon: colors.textMuted,
-    tabIconDefault: colors.textMuted,
-    tabIconSelected: colors.primary,
-  },
-  dark: {
-    text: '#ffffff',
-    textSecondary: '#bdbdbd',
-    background: '#121212',
-    backgroundElement: '#242424',
-    backgroundSelected: '#1A3A20',
-    tint: '#4E7F47',
-    icon: '#bdbdbd',
-    tabIconDefault: '#bdbdbd',
-    tabIconSelected: '#4E7F47',
-  },
-};
-
-export type ThemeColor = keyof typeof Colors.light;
-
-export const Spacing = {
-  one: 4,
-  two: 8,
-  three: 12,
-  four: 16,
-  five: 24,
-};
-
-export const MaxContentWidth = layout.maxContentWidth;
-
-export const Fonts = {
-  mono: 'monospace',
-};
