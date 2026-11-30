@@ -27,9 +27,6 @@ export const IconChevronDown = (p: IconProps) => <Base {...p}><Path d="M6 9l6 6 
 export const IconWarning = (p: IconProps) => (
   <Base {...p}><Path d="M12 3l10 18H2L12 3z" /><Path d="M12 10v5M12 18h.01" /></Base>
 );
-export const IconUndo = (p: IconProps) => (
-  <Base {...p}><Path d="M9 14l-5-5 5-5" /><Path d="M4 9h10a6 6 0 010 12h-3" /></Base>
-);
 export const IconBackspace = (p: IconProps) => (
   <Base {...p}><Path d="M21 5H9l-6 7 6 7h12a1 1 0 001-1V6a1 1 0 00-1-1z" /><Path d="M16 9.5l-5 5M11 9.5l5 5" /></Base>
 );

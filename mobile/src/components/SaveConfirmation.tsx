@@ -4,44 +4,35 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, useWindowDimensions, V
 import { colors, fonts, heroGradient, radius } from '../constants/theme';
 import { Button } from './Button';
 import { ErrorBanner } from './ErrorBanner';
-import { IconCheck, IconClock, IconWarning } from './icons';
-import { UndoNotice } from './UndoNotice';
+import { IconCheck, IconWarning } from './icons';
 
 /**
- * Etapas depois de "Salvar" + identificação (regra do Desfazer no PRODUCT.md):
- * aguardando → (fim do tempo ou Concluir) → enviando → ok | erro. Desfazer volta ao formulário sem enviar.
+ * Etapas depois de "Salvar" + identificação: enviando → ok | erro.
+ * O sucesso só aparece depois que o servidor confirma a gravação (RF14).
  */
-export type FaseEnvio = 'aguardando' | 'enviando' | 'ok' | 'erro';
+export type FaseEnvio = 'enviando' | 'ok' | 'erro';
 
 interface Props {
   fase: FaseEnvio;
   /** Título depois que o servidor confirmou, ex.: "Registro de entrada concluído com sucesso". */
   tituloOk: string;
-  /** Título enquanto espera o Desfazer, ex.: "Confira a entrada". Nunca diz que já foi salvo (RF14). */
-  tituloAguardando: string;
   /** Linha principal, ex.: "R$ 800,00 de Ana Teste". */
   resumo: string;
-  /** Linha menor, ex.: "Feito por Responsável 2 · 26/11/2026". */
+  /** Linha menor, ex.: "Registrado por Responsável 2 · 26/11/2026". */
   detalhe?: string;
   /** Conteúdo extra só no sucesso (ex.: caixa "Saldo restante"). */
   extraOk?: ReactNode;
   erro?: string | null;
-  segundos?: number;
-  onDesfazer: () => void;
-  onConfirmar: () => void;
   /** Sucesso: fecha e sai da tela. */
   onConcluir: () => void;
   /** Erro: volta ao formulário com tudo preenchido. */
   onVoltar: () => void;
 }
 
-/** Janela sobre o formulário (canvas, telas 4 e 6): círculo em degradê, resumo, Desfazer e Concluir. */
+/** Janela sobre o formulário (canvas, telas 4 e 6): círculo em degradê, resumo e Concluir. */
 export function SaveConfirmation(p: Props) {
   const { height } = useWindowDimensions();
-  const titulo = p.fase === 'ok' ? p.tituloOk
-    : p.fase === 'enviando' ? 'Salvando…'
-    : p.fase === 'erro' ? 'Não foi salvo'
-    : p.tituloAguardando;
+  const titulo = p.fase === 'ok' ? p.tituloOk : p.fase === 'enviando' ? 'Salvando…' : 'Não foi salvo';
 
   return (
     <View style={styles.fundo} accessibilityViewIsModal>
@@ -54,7 +45,6 @@ export function SaveConfirmation(p: Props) {
               <LinearGradient {...heroGradient} style={StyleSheet.absoluteFill} />
             )}
             {p.fase === 'ok' && <IconCheck size={52} color={colors.onDark} strokeWidth={3} />}
-            {p.fase === 'aguardando' && <IconClock size={48} color={colors.onDark} strokeWidth={2.4} />}
             {p.fase === 'enviando' && <ActivityIndicator size="large" color={colors.onDark} />}
             {p.fase === 'erro' && <IconWarning size={48} color={colors.error} strokeWidth={2.4} />}
           </View>
@@ -64,17 +54,6 @@ export function SaveConfirmation(p: Props) {
           {!!p.detalhe && <Text style={styles.detalhe}>{p.detalhe}</Text>}
 
           {p.fase === 'ok' && p.extraOk}
-
-          {p.fase === 'aguardando' && (
-            <View style={styles.acoes}>
-              <UndoNotice
-                segundos={p.segundos}
-                onDesfazer={p.onDesfazer}
-                onConfirmar={p.onConfirmar}
-                legenda={`Será salvo quando o tempo acabar. Você pode desfazer por ${p.segundos ?? 8} segundos.`}
-              />
-            </View>
-          )}
 
           {p.fase === 'ok' && (
             <View style={styles.acoes}>

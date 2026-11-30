@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AccessibilityInfo, KeyboardAvoidingView, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
@@ -45,7 +45,6 @@ const arred = (n: number) => Math.round(n * 100) / 100;
 const paraTexto = (n: number) => n.toFixed(2).replace('.', ',');
 
 const LARGURA_DUAS_COLUNAS = 1000;
-const SEGUNDOS_DESFAZER = 8;
 
 export default function NovoRecebimentoScreen() {
   const voltar = useVoltar();
@@ -66,7 +65,6 @@ export default function NovoRecebimentoScreen() {
   const [erroData, setErroData] = useState<string | null>(null);
   const [identificando, setIdentificando] = useState(false);
   const [envio, setEnvio] = useState<Envio | null>(null);
-  const enviado = useRef(false);
 
   useEffect(() => {
     if (clienteId) {
@@ -145,16 +143,9 @@ export default function NovoRecebimentoScreen() {
     setIdentificando(false);
     if (!responsavel) return; // cancelou: nada foi enviado e o formulário continua preenchido
 
-    enviado.current = false;
-    setEnvio({ fase: 'aguardando', cliente, valor, data, info: info.trim(), responsavel });
-  }
-
-  async function enviar() {
-    // O aviso, o "Concluir" e a tentativa de sair podem chegar juntos: envia uma vez só (RF14).
-    if (enviado.current || !envio) return;
-    enviado.current = true;
-    const pedido = envio;
-    setEnvio({ ...pedido, fase: 'enviando' });
+    // Escolheu o nome: envia na hora. Gravações nunca são repetidas automaticamente (RF14).
+    const pedido: Envio = { fase: 'enviando', cliente, valor, data, info: info.trim(), responsavel };
+    setEnvio(pedido);
     try {
       const salvo = await recebimentosApi.criar(
         { clienteId: pedido.cliente.id, valor: pedido.valor, data: pedido.data, informacoesAdicionais: pedido.info },
@@ -173,16 +164,8 @@ export default function NovoRecebimentoScreen() {
     }
   }
 
-  function desfazer() {
-    setEnvio(null);
-    AccessibilityInfo.announceForAccessibility('Desfeito. Nada foi salvo.');
-  }
-
-  // Sair da tela durante a contagem envia na hora (regra do Desfazer) e mostra o resultado antes de sair.
-  // Enquanto envia, a saída espera a resposta do servidor.
-  usePreventRemove(envio?.fase === 'aguardando' || envio?.fase === 'enviando', () => {
-    if (envio?.fase === 'aguardando') enviar();
-  });
+  // Enquanto envia, a saída espera a resposta do servidor: ninguém sai sem saber se foi gravado.
+  usePreventRemove(envio?.fase === 'enviando', () => undefined);
 
   const nomeCliente = cliente?.nome ?? 'o cliente';
 
@@ -332,7 +315,6 @@ export default function NovoRecebimentoScreen() {
       {envio && (
         <SaveConfirmation
           fase={envio.fase}
-          tituloAguardando="Confira a entrada"
           tituloOk="Registro de entrada concluído com sucesso"
           resumo={`${formatCurrency(envio.valor)} de ${envio.cliente.nome}`}
           detalhe={`${envio.fase === 'ok' ? 'Registrado' : 'Feito'} por ${envio.responsavel.nome} · ${formatDate(envio.data)}`}
@@ -343,9 +325,6 @@ export default function NovoRecebimentoScreen() {
             </View>
           )}
           erro={envio.erro}
-          segundos={SEGUNDOS_DESFAZER}
-          onDesfazer={desfazer}
-          onConfirmar={enviar}
           onConcluir={voltar}
           onVoltar={() => setEnvio(null)}
         />
