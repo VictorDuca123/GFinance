@@ -19,6 +19,14 @@ import { LogoMark } from './LogoMark';
 
 const BLOQUEIO_MS = 15 * 60 * 1000;
 const LARGURA_COM_PAINEL = 900; // abaixo disso (celular em pé), só o formulário, com o logo no topo
+const PAINEL_MAX = 728; // 57% de 1280 (tablet deitado)
+const MARGEM_PAINEL = 16;
+const ESPACO_FORMULARIO = 400 + 2 * 24; // formulário + margens laterais da área branca
+
+/** 728 no tablet deitado; em telas menores, 57% da largura, sem apertar o formulário de 400. */
+function larguraDoPainel(tela: number): number {
+  return Math.min(PAINEL_MAX, Math.round(tela * 0.57), tela - 2 * MARGEM_PAINEL - ESPACO_FORMULARIO);
+}
 type RefEntrada = ComponentRef<typeof TextInput>;
 
 type Aviso =
@@ -168,7 +176,7 @@ export function TelaLogin({ usuarioInicial = '', avisoInicial = null, onEntrou }
     <KeyboardAvoidingView style={styles.tela} behavior="padding">
       <View style={[styles.linha, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         {comPainel && (
-          <PainelIlustrado largura={Math.min(640, (width - 48) / 2)} altura={Math.min(768, height - insets.top - insets.bottom - 32)} />
+          <PainelIlustrado largura={larguraDoPainel(width)} altura={Math.min(768, height - insets.top - insets.bottom - 32)} />
         )}
         <ScrollView
           style={styles.rolagem}
@@ -385,9 +393,10 @@ const styles = StyleSheet.create({
   protegido: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 'auto', paddingTop: 32 },
   textoProtegido: { fontFamily: fonts.semibold, fontSize: 16, color: colors.textFaint },
 
-  painel: { margin: 16, borderRadius: 28, overflow: 'hidden' },
-  painelConteudo: { flex: 1, padding: 44 },
-  painelTitulo: { fontFamily: fonts.heavy, fontSize: 48, lineHeight: 54, color: colors.onDark, marginTop: 64, maxWidth: 520 },
+  painel: { margin: MARGEM_PAINEL, borderRadius: 28, overflow: 'hidden' },
+  // Margem interna de 56; o logo fica a 48 do topo. O cartão de lucro termina a 56 da esquerda e de baixo.
+  painelConteudo: { flex: 1, paddingTop: 48, paddingHorizontal: 56, paddingBottom: 56 },
+  painelTitulo: { fontFamily: fonts.heavy, fontSize: 48, lineHeight: 54, color: colors.onDark, marginTop: 64, maxWidth: 600 },
   painelTexto: { fontFamily: fonts.medium, fontSize: 19, lineHeight: 27, color: colors.onDarkSoft, marginTop: 14, maxWidth: 420 },
   ilustracao: { marginTop: 'auto', paddingTop: 48 },
   vidro: {
