@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius, shadow, touchMin } from '../constants/theme';
+import { usePressMotion } from '../hooks/usePressMotion';
 
 export type ButtonVariant = 'primary' | 'outline' | 'ghost';
 
@@ -33,6 +34,7 @@ export function Button({
 }: Props) {
   const inativo = disabled || loading;
   const vermelho = tom === 'vermelho';
+  const toque = usePressMotion();
   const corTexto = inativo && variant === 'primary'
     ? colors.disabledText
     : variant === 'primary' ? colors.onDark
@@ -40,12 +42,16 @@ export function Button({
     : colors.muted;
 
   return (
+    // A mola (escala 0,96) fica num invólucro: o Pressable continua com o próprio estilo de pressionado.
+    <Animated.View style={{ transform: [{ scale: toque.escala(0.96) }] }}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityState={{ disabled: inativo, busy: loading, ...(selected !== undefined && { selected }) }}
       onPress={onPress}
+      onPressIn={toque.onPressIn}
+      onPressOut={toque.onPressOut}
       disabled={inativo}
       style={({ pressed }) => [
         styles.base,
@@ -75,6 +81,7 @@ export function Button({
         </View>
       )}
     </Pressable>
+    </Animated.View>
   );
 }
 
@@ -85,7 +92,7 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.action },
   outline: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.action },
   ghost: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.border },
-  // Retorno básico ao toque; a "mola" entra na Etapa 4.
+  // Cor ao apertar; a "mola" (escala) vem de usePressMotion e some com "Remover animações".
   primaryPressionado: { backgroundColor: colors.deep },
   outlinePressionado: { backgroundColor: colors.tintSoft },
   ghostPressionado: { backgroundColor: colors.bg },

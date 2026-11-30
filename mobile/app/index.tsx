@@ -1,6 +1,6 @@
 import { Href, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GradientBackground } from '../src/components/GradientBackground';
 import {
@@ -10,6 +10,7 @@ import { LogoMark } from '../src/components/LogoMark';
 import { ModuleCard } from '../src/components/ModuleCard';
 import { APP_NAME } from '../src/constants/config';
 import { colors, fonts, gutter, radius } from '../src/constants/theme';
+import { usePressMotion } from '../src/hooks/usePressMotion';
 import { useReduceMotion } from '../src/hooks/useReduceMotion';
 import { clientesApi } from '../src/services/api';
 import { formatCurrency } from '../src/utils/format';
@@ -109,6 +110,7 @@ export default function HomeScreen() {
             circulo={colors.tint}
             icone={<IconArrowIn size={38} color={colors.action} strokeWidth={2} />}
             onPress={() => registrar('/recebimentos/novo')}
+            empilhado={!largo}
           />
           <Atalho
             titulo="Registrar saída"
@@ -116,6 +118,7 @@ export default function HomeScreen() {
             circulo={colors.redTint}
             icone={<IconArrowOut size={38} color={colors.red} strokeWidth={2} />}
             onPress={() => registrar('/saidas/novo')}
+            empilhado={!largo}
           />
         </View>
 
@@ -137,26 +140,36 @@ export default function HomeScreen() {
   );
 }
 
-interface AtalhoProps { titulo: string; descricao: string; circulo: string; icone: ReactNode; onPress: () => void }
+interface AtalhoProps {
+  titulo: string; descricao: string; circulo: string; icone: ReactNode; onPress: () => void; empilhado: boolean;
+}
 
 /** Atalho grande e branco do canvas (112 dp): leva direto ao formulário. */
-function Atalho({ titulo, descricao, circulo, icone, onPress }: AtalhoProps) {
+function Atalho({ titulo, descricao, circulo, icone, onPress, empilhado }: AtalhoProps) {
+  const toque = usePressMotion();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${titulo}. ${descricao}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.atalho, pressed && styles.atalhoPressionado]}
+    // Botão grande: mesma mola dos botões (afunda para 97%) e a seta avança 6 dp.
+    <Animated.View
+      style={[styles.celulaAtalho, empilhado && styles.celulaAtalhoEmPe, { transform: [{ scale: toque.escala(0.97) }] }]}
     >
-      <View style={[styles.circuloAtalho, { backgroundColor: circulo }]}>{icone}</View>
-      <View style={styles.textosAtalho}>
-        <Text style={styles.tituloAtalho}>{titulo}</Text>
-        <Text style={styles.descricaoAtalho}>{descricao}</Text>
-      </View>
-      <View style={styles.setaAtalho}>
-        <IconChevronRight size={36} color={colors.action} strokeWidth={3} />
-      </View>
-    </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${titulo}. ${descricao}`}
+        onPress={onPress}
+        onPressIn={toque.onPressIn}
+        onPressOut={toque.onPressOut}
+        style={({ pressed }) => [styles.atalho, pressed && styles.atalhoPressionado]}
+      >
+        <View style={[styles.circuloAtalho, { backgroundColor: circulo }]}>{icone}</View>
+        <View style={styles.textosAtalho}>
+          <Text style={styles.tituloAtalho}>{titulo}</Text>
+          <Text style={styles.descricaoAtalho}>{descricao}</Text>
+        </View>
+        <Animated.View style={[styles.setaAtalho, { transform: [{ translateX: toque.desloca(6) }] }]}>
+          <IconChevronRight size={36} color={colors.action} strokeWidth={3} />
+        </Animated.View>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -199,8 +212,11 @@ const styles = StyleSheet.create({
 
   atalhos: { flexDirection: 'row', gap: 20, marginTop: 4 },
   atalhosEmPe: { flexDirection: 'column', gap: 16 },
+  // Lado a lado (deitado), as duas células dividem a largura por igual; empilhadas, cada uma tem a própria altura.
+  celulaAtalho: { flexGrow: 1, flexBasis: 0 },
+  celulaAtalhoEmPe: { flexGrow: 0, flexBasis: 'auto' },
   atalho: {
-    flex: 1,
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 20,

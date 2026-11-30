@@ -1,7 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, heroGradient, radius, shadow } from '../constants/theme';
+import { usePressMotion } from '../hooks/usePressMotion';
 import { IconChevronRight, IconProps } from './icons';
 
 export type TomModulo = 'verde' | 'vermelho';
@@ -25,12 +26,17 @@ const TONS: Record<TomModulo, { circulo: string; traco: string; seta: string }> 
 /** Card de módulo da tela inicial: ícone em círculo, título, descrição e seta no canto. */
 export function ModuleCard({ titulo, descricao, Icone, tom = 'verde', destacado = false, onPress }: Props) {
   const t = TONS[tom];
+  const toque = usePressMotion();
   return (
+    // "Sombra que abaixa" do canvas: o card desce 3 dp e encolhe um pouco; a sombra fica curta.
+    <Animated.View style={{ transform: [{ translateY: toque.desloca(3) }, { scale: toque.escala(0.985) }] }}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${titulo}. ${descricao}`}
       accessibilityHint={`Abre ${titulo}`}
       onPress={onPress}
+      onPressIn={toque.onPressIn}
+      onPressOut={toque.onPressOut}
       style={({ pressed }) => [styles.card, destacado ? styles.cardDestacado : pressed ? shadow.modulePressed : shadow.module]}
     >
       {destacado && (
@@ -41,10 +47,12 @@ export function ModuleCard({ titulo, descricao, Icone, tom = 'verde', destacado 
       </View>
       <Text style={[styles.titulo, destacado && styles.claro]}>{titulo}</Text>
       <Text style={[styles.descricao, destacado && styles.claro]}>{descricao}</Text>
-      <View style={styles.seta}>
+      {/* "Seta que avança": anda 6 dp para a direita enquanto o card está apertado. */}
+      <Animated.View style={[styles.seta, { transform: [{ translateX: toque.desloca(6) }] }]}>
         <IconChevronRight size={36} color={destacado ? colors.onDark : t.seta} strokeWidth={3} />
-      </View>
+      </Animated.View>
     </Pressable>
+    </Animated.View>
   );
 }
 

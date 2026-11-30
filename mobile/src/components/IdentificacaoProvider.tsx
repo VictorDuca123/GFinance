@@ -1,9 +1,10 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
+  ActivityIndicator, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, fonts, heroGradient, radius, touch } from '../constants/theme';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { responsaveisApi } from '../services/api';
 import { Responsavel } from '../types';
 import { Button } from './Button';
@@ -186,9 +187,7 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
                         marcado && styles.botaoNomeEscolhido,
                       ]}
                     >
-                      {marcado && (
-                        <LinearGradient {...heroGradient} style={StyleSheet.absoluteFill} pointerEvents="none" />
-                      )}
+                      {marcado && <Varredura />}
                       <NumberCircle numero={i + 1} invertido={marcado} />
                       <Text style={[styles.textoNome, marcado && styles.textoNomeEscolhido]} numberOfLines={2}>
                         {r.nome}
@@ -220,7 +219,34 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
   );
 }
 
+/**
+ * "Varredura" do canvas ao escolher o nome: o degradê enche a pílula da esquerda para a direita (0,5 s).
+ * Com "Remover animações" ligado, a pílula aparece cheia de uma vez.
+ */
+function Varredura() {
+  const reduzir = useReduceMotion();
+  const avanco = useRef(new Animated.Value(reduzir ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduzir) {
+      avanco.setValue(1);
+      return;
+    }
+    Animated.timing(avanco, {
+      toValue: 1, duration: 500, easing: Easing.bezier(0.35, 0.1, 0.2, 1), useNativeDriver: false,
+    }).start();
+  }, [reduzir, avanco]);
+  const largura = avanco.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+  return (
+    <Animated.View style={[styles.varredura, { width: largura }]} pointerEvents="none">
+      <LinearGradient {...heroGradient} style={styles.degradeVarredura} />
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  // O degradê tem a largura da pílula inteira; só a parte já "varrida" aparece.
+  varredura: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
+  degradeVarredura: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 600 },
   fundo: {
     flex: 1,
     backgroundColor: colors.scrimMoss,
