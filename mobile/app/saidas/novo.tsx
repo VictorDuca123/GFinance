@@ -15,8 +15,11 @@ import { IconWarning } from '../../src/components/icons';
 import { aplicarTecla, NumericKeypad, Tecla, ValueDisplay } from '../../src/components/NumericKeypad';
 import { FaseEnvio, SaveConfirmation } from '../../src/components/SaveConfirmation';
 import { colors, fonts, gutter, radius, shadow } from '../../src/constants/theme';
+import { useChaveIdempotencia } from '../../src/hooks/useChaveIdempotencia';
 import { useResponsavelDaOperacao } from '../../src/hooks/useResponsavelDaOperacao';
 import { fornecedoresApi, saidasApi } from '../../src/services/api';
+import { CAMPOS_SAIDA, errosDoFormulario } from '../../src/services/contrato';
+import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
 import { Fornecedor, Responsavel } from '../../src/types';
 import { dateBRToISO, formatCurrency, formatDate, maskDate, parseMoney, todayISO } from '../../src/utils/format';
 
@@ -25,6 +28,8 @@ import { dateBRToISO, formatCurrency, formatDate, maskDate, parseMoney, todayISO
  * Envia supplierId (campo novo, pedido à Pessoa A). "A pagar" do canvas fica de fora: não existe valor
  * devido a fornecedor na API.
  */
+
+type CampoForm = (typeof CAMPOS_SAIDA)[keyof typeof CAMPOS_SAIDA];
 
 interface Envio {
   fase: FaseEnvio;
@@ -52,6 +57,7 @@ export default function NovaSaidaScreen() {
   const largo = width >= LARGURA_DUAS_COLUNAS;
   const margem = largo ? gutter.wide : width >= 600 ? gutter.medium : gutter.narrow;
   const { consumirResponsavel } = useResponsavelDaOperacao('Registrar saída');
+  const idempotencia = useChaveIdempotencia();
 
   const [fornecedor, setFornecedor] = useState<Fornecedor | null>(null);
   // Aberta pelo detalhe do fornecedor: já vem com ele escolhido. Se falhar, a pessoa escolhe na lista.
@@ -66,6 +72,9 @@ export default function NovaSaidaScreen() {
   const [erroData, setErroData] = useState<string | null>(null);
   const [identificando, setIdentificando] = useState(false);
   const [envio, setEnvio] = useState<Envio | null>(null);
+  // Erros que o servidor apontou em cada campo; somem quando a pessoa mexe no campo.
+  const [errosServidor, setErrosServidor] = useState<Partial<Record<CampoForm, string>>>({});
+  const limparErro = (c: CampoForm) => errosServidor[c] && setErrosServidor((e) => ({ ...e, [c]: undefined }));
 
   const hoje = formatDate(todayISO());
   const ontem = ontemBR();
@@ -83,6 +92,7 @@ export default function NovaSaidaScreen() {
 
   function tecla(t: Tecla) {
     setTocouValor(true);
+    limparErro('valor');
     setValorTxt((v) => aplicarTecla(v, t));
   }
 
@@ -99,14 +109,26 @@ export default function NovaSaidaScreen() {
     // Escolheu o nome: envia na hora. Gravações nunca são repetidas automaticamente (RF14).
     const pedido: Envio = { fase: 'enviando', fornecedor, descricao: descricao.trim(), valor, data, responsavel };
     setEnvio(pedido);
+    // Mesmos dados depois de falha de rede = mesma operação = mesma Idempotency-Key (o servidor não duplica).
+    const chave = idempotencia.chavePara(JSON.stringify([fornecedor.id, valor, data, pedido.descricao]));
     try {
       const salvo = await saidasApi.criar(
         { fornecedorId: fornecedor.id, descricao: pedido.descricao, valor: pedido.valor, data: pedido.data },
         responsavel.id,
+        chave,
       );
       setEnvio({ ...pedido, valor: salvo.valor, data: salvo.data, fase: 'ok' });
       AccessibilityInfo.announceForAccessibility('Saída registrada com sucesso');
     } catch (e) {
+      if (foiFalhaDeRede(e)) idempotencia.falhouPorRede();
+      // Erro de um campo específico: volta ao formulário e mostra a mensagem junto do campo.
+      const porCampo = errosDoFormulario(errosDeCampo(e), CAMPOS_SAIDA);
+      if (Object.keys(porCampo).length) {
+        setErrosServidor(porCampo);
+        setEnvio(null);
+        AccessibilityInfo.announceForAccessibility('Confira os campos destacados.');
+        return;
+      }
       setEnvio({
         ...pedido,
         fase: 'erro',
@@ -121,7 +143,11 @@ export default function NovaSaidaScreen() {
   const folhaDados = (
     <View style={[styles.folha, largo && styles.folhaDados]}>
       <View style={styles.grupo}>
-        <FornecedorPicker selecionado={fornecedor} onSelect={setFornecedor} />
+        <FornecedorPicker
+          selecionado={fornecedor}
+          onSelect={(f) => { setFornecedor(f); limparErro('fornecedor'); }}
+          erro={errosServidor.fornecedor}
+        />
         {fornecedor && (
           <View style={styles.linhaPago} accessible accessibilityLabel={`Já pago a este fornecedor: ${formatCurrency(fornecedor.totalPago)}`}>
             <Text style={styles.rotuloPago}>Já pago a este fornecedor</Text>
@@ -140,11 +166,12 @@ export default function NovaSaidaScreen() {
             onChangeText={(t) => {
               setDataTxt(maskDate(t));
               if (erroData) setErroData(null);
+              limparErro('data');
             }}
             placeholder="dd/mm/aaaa"
             keyboardType="numeric"
             maxLength={10}
-            error={erroData}
+            error={erroData ?? errosServidor.data}
           />
         </View>
         <View style={styles.atalhosData}>
@@ -156,11 +183,12 @@ export default function NovaSaidaScreen() {
       <FormField
         label="Observação (opcional)"
         value={descricao}
-        onChangeText={setDescricao}
+        onChangeText={(t) => { setDescricao(t); limparErro('observacao'); }}
         placeholder="Ex.: pagamento parcial"
         maxLength={255}
         multiline
         minHeight={72}
+        error={errosServidor.observacao}
       />
 
       {largo && <View style={styles.espaco} />}
@@ -170,15 +198,15 @@ export default function NovaSaidaScreen() {
 
   const folhaValor = (
     <View style={[styles.folha, styles.folhaValor, largo && styles.folhaValorLarga]}>
-      <ValueDisplay rotulo="Valor pago" valor={valorTxt} ativo erro={faltaValor} />
-      {faltaValor && (
+      <ValueDisplay rotulo="Valor pago" valor={valorTxt} ativo erro={faltaValor || !!errosServidor.valor} />
+      {(faltaValor || !!errosServidor.valor) && (
         <View style={styles.erroValor} accessibilityRole="alert" accessibilityLiveRegion="polite">
           <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
-          <Text style={styles.textoErroValor}>Informe o valor pago.</Text>
+          <Text style={styles.textoErroValor}>{faltaValor ? 'Informe o valor pago.' : errosServidor.valor}</Text>
         </View>
       )}
 
-      <NumericKeypad onTecla={tecla} onLimpar={() => setValorTxt('')} />
+      <NumericKeypad onTecla={tecla} onLimpar={() => { setValorTxt(''); limparErro('valor'); }} />
 
       <View style={styles.salvar}>
         <Button

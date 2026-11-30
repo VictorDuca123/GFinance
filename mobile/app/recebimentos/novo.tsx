@@ -15,12 +15,16 @@ import { IconCheck, IconReceipt, IconWarning } from '../../src/components/icons'
 import { aplicarTecla, NumericKeypad, Tecla, ValueDisplay } from '../../src/components/NumericKeypad';
 import { FaseEnvio, SaveConfirmation } from '../../src/components/SaveConfirmation';
 import { colors, fonts, gutter, radius, shadow } from '../../src/constants/theme';
+import { useChaveIdempotencia } from '../../src/hooks/useChaveIdempotencia';
 import { useResponsavelDaOperacao } from '../../src/hooks/useResponsavelDaOperacao';
 import { clientesApi, recebimentosApi } from '../../src/services/api';
+import { CAMPOS_RECEBIMENTO, errosDoFormulario } from '../../src/services/contrato';
+import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
 import { Cliente, Responsavel } from '../../src/types';
 import { dateBRToISO, formatCurrency, formatDate, maskDate, parseMoney, todayISO } from '../../src/utils/format';
 
 type Campo = 'recebido' | 'pendente';
+type CampoForm = (typeof CAMPOS_RECEBIMENTO)[keyof typeof CAMPOS_RECEBIMENTO];
 
 interface Envio {
   fase: FaseEnvio;
@@ -53,6 +57,7 @@ export default function NovoRecebimentoScreen() {
   const largo = width >= LARGURA_DUAS_COLUNAS;
   const margem = largo ? gutter.wide : width >= 600 ? gutter.medium : gutter.narrow;
   const { consumirResponsavel } = useResponsavelDaOperacao('Registrar entrada');
+  const idempotencia = useChaveIdempotencia();
   const { clienteId } = useLocalSearchParams<{ clienteId?: string }>();
 
   const [cliente, setCliente] = useState<Cliente | null>(null);
@@ -65,6 +70,9 @@ export default function NovoRecebimentoScreen() {
   const [erroData, setErroData] = useState<string | null>(null);
   const [identificando, setIdentificando] = useState(false);
   const [envio, setEnvio] = useState<Envio | null>(null);
+  // Erros que o servidor apontou em cada campo; somem quando a pessoa mexe no campo.
+  const [errosServidor, setErrosServidor] = useState<Partial<Record<CampoForm, string>>>({});
+  const limparErro = (c: CampoForm) => errosServidor[c] && setErrosServidor((e) => ({ ...e, [c]: undefined }));
 
   useEffect(() => {
     if (clienteId) {
@@ -107,11 +115,13 @@ export default function NovoRecebimentoScreen() {
 
   function tecla(t: Tecla) {
     setTocouValor(true);
+    limparErro('valor');
     if (campo === 'recebido') setValorTxt((v) => aplicarTecla(v, t));
     else setPendenteTxt((v) => aplicarTecla(v, t));
   }
 
   function limpar() {
+    limparErro('valor');
     if (campo === 'recebido') setValorTxt('');
     else setPendenteTxt('');
   }
@@ -127,6 +137,7 @@ export default function NovoRecebimentoScreen() {
 
   function trocarCliente(c: Cliente) {
     setCliente(c);
+    limparErro('cliente');
     setCampo('recebido');
     setValorTxt('');
     setPendenteTxt('');
@@ -146,16 +157,28 @@ export default function NovoRecebimentoScreen() {
     // Escolheu o nome: envia na hora. Gravações nunca são repetidas automaticamente (RF14).
     const pedido: Envio = { fase: 'enviando', cliente, valor, data, info: info.trim(), responsavel };
     setEnvio(pedido);
+    // Mesmos dados depois de falha de rede = mesma operação = mesma Idempotency-Key (o servidor não duplica).
+    const chave = idempotencia.chavePara(JSON.stringify([cliente.id, valor, data, pedido.info]));
     try {
       const salvo = await recebimentosApi.criar(
         { clienteId: pedido.cliente.id, valor: pedido.valor, data: pedido.data, informacoesAdicionais: pedido.info },
         pedido.responsavel.id,
+        chave,
       );
       // O saldo vem do servidor; se a consulta falhar, não mostramos número.
       const saldo = await clientesApi.obter(pedido.cliente.id).then((c) => c.valorPendente).catch(() => null);
       setEnvio({ ...pedido, valor: salvo.valor, data: salvo.data, saldo, fase: 'ok' });
       AccessibilityInfo.announceForAccessibility('Entrada registrada com sucesso');
     } catch (e) {
+      if (foiFalhaDeRede(e)) idempotencia.falhouPorRede();
+      // Erro de um campo específico: volta ao formulário e mostra a mensagem junto do campo.
+      const porCampo = errosDoFormulario(errosDeCampo(e), CAMPOS_RECEBIMENTO);
+      if (Object.keys(porCampo).length) {
+        setErrosServidor(porCampo);
+        setEnvio(null);
+        AccessibilityInfo.announceForAccessibility('Confira os campos destacados.');
+        return;
+      }
       setEnvio({
         ...pedido,
         fase: 'erro',
@@ -172,7 +195,7 @@ export default function NovoRecebimentoScreen() {
   const folhaDados = (
     <View style={[styles.folha, largo && styles.folhaDados]}>
       <View style={styles.grupo}>
-        <ClientePicker selecionado={cliente} onSelect={trocarCliente} />
+        <ClientePicker selecionado={cliente} onSelect={trocarCliente} erro={errosServidor.cliente} />
         {cliente && (
           <View style={styles.linhaPendente} accessible accessibilityLabel={`Total pendente do cliente: ${formatCurrency(pendenteAtual)}`}>
             <Text style={styles.rotuloPendente}>Total pendente do cliente</Text>
@@ -189,11 +212,12 @@ export default function NovoRecebimentoScreen() {
             onChangeText={(t) => {
               setDataTxt(maskDate(t));
               if (erroData) setErroData(null);
+              limparErro('data');
             }}
             placeholder="dd/mm/aaaa"
             keyboardType="numeric"
             maxLength={10}
-            error={erroData}
+            error={erroData ?? errosServidor.data}
           />
         </View>
         <View style={styles.atalhosData}>
@@ -205,11 +229,12 @@ export default function NovoRecebimentoScreen() {
       <FormField
         label="Observação (opcional)"
         value={info}
-        onChangeText={setInfo}
+        onChangeText={(t) => { setInfo(t); limparErro('observacao'); }}
         placeholder="Ex.: pagamento parcial"
         maxLength={255}
         multiline
         minHeight={72}
+        error={errosServidor.observacao}
       />
 
       {largo && <View style={styles.espaco} />}
@@ -244,7 +269,7 @@ export default function NovoRecebimentoScreen() {
         rotulo="Valor recebido"
         valor={textoRecebido}
         ativo={campo === 'recebido'}
-        erro={faltaValor && campo === 'recebido'}
+        erro={(faltaValor || !!errosServidor.valor) && campo === 'recebido'}
         onPress={() => editar('recebido')}
       />
       <ValueDisplay
@@ -256,11 +281,12 @@ export default function NovoRecebimentoScreen() {
         onPress={cliente && !semPendencia ? () => editar('pendente') : undefined}
       />
 
-      {faltaValor && (
+      {(faltaValor || !!errosServidor.valor) && (
         <View style={styles.erroValor} accessibilityRole="alert" accessibilityLiveRegion="polite">
           <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
           <Text style={styles.textoErroValor}>
-            {campo === 'recebido'
+            {!faltaValor ? errosServidor.valor
+              : campo === 'recebido'
               ? 'Informe o valor recebido.'
               : textoAtivo === ''
                 ? 'Digite quanto fica pendente.'

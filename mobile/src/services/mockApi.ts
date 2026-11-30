@@ -1,10 +1,11 @@
 import {
-  Atividade, Cliente, FiltroRecebimento, Fornecedor, ID, PessoaDados,
-  Recebimento, RecebimentoForm, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro,
+  Atividade, Cliente, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados,
+  Recebimento, RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro,
 } from '../types';
+import { ApiError } from './http';
 
-/* CAMADA DE DADOS FICTÍCIA */
-export const MOCK_FORCAR_ERRO = false; 
+/* CAMADA DE DADOS FICTÍCIA: imita o formato e as regras da API real (httpApi.ts). */
+export const MOCK_FORCAR_ERRO = false;
 export const MOCK_FORCAR_ERRO_RESPONSAVEIS = false;
 const LATENCIA_MS = 400;
 
@@ -14,13 +15,19 @@ async function simularLatencia(): Promise<void> {
 
 async function simularRede(): Promise<void> {
   await simularLatencia();
-  if (MOCK_FORCAR_ERRO) throw new Error('Falha de conexão simulada.');
+  if (MOCK_FORCAR_ERRO) throw new ApiError('Falha de conexão simulada.', 'conexao');
 }
 
-const normalizar = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+/** Imita o erro 422 da API: { status, message, errors: [{ field, message }] }. */
+function erroDeCampo(campo: string, mensagem: string): ApiError {
+  return new ApiError(mensagem, 'validacao', 422, { [campo]: mensagem });
+}
+
+const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const arred = (n: number) => Math.round(n * 100) / 100;
 const noPeriodo = (data: string, ini?: string | null, fim?: string | null) =>
   (!ini || data >= ini) && (!fim || data <= fim);
+const pad = (n: number) => String(n).padStart(2, '0');
 
 interface ClienteRegistro { id: ID; nome: string; outrasInformacoes?: string; totalAReceber: number }
 type RecebimentoRegistro = Omit<Recebimento, 'clienteNome'>;
@@ -40,17 +47,16 @@ const recebimentos: RecebimentoRegistro[] = [
   { id: 1, clienteId: 1, valor: 500, data: '2026-11-10', informacoesAdicionais: 'Pagamento parcial' },
   { id: 2, clienteId: 2, valor: 800, data: '2026-11-12' },
   { id: 3, clienteId: 1, valor: 250.5, data: '2026-11-18' },
+  { id: 4, clienteId: 2, valor: 300, data: '2026-10-07' },
+  { id: 5, clienteId: 1, valor: 420, data: '2026-09-15' },
 ];
 const saidas: SaidaRegistro[] = [
   { id: 1, fornecedorId: 1, descricao: 'Material de escritório', valor: 120.5, data: '2026-11-05' },
   { id: 2, fornecedorId: 2, valor: 99.9, data: '2026-11-08' },
+  { id: 3, fornecedorId: 1, valor: 510, data: '2026-10-20' },
+  { id: 4, fornecedorId: 2, valor: 180, data: '2026-09-03' },
 ];
-const atividades: Atividade[] = [
-  { id: 1, nomeResponsavel: 'Responsável 1', acao: 'INCLUSAO', tipoRegistro: 'CLIENTE', idRegistro: 1, dataHora: '2026-11-01T09:00:00-03:00' },
-  { id: 2, nomeResponsavel: 'Responsável 1', acao: 'INCLUSAO', tipoRegistro: 'RECEBIMENTO', idRegistro: 1, dataHora: '2026-11-10T14:30:00-03:00' },
-  { id: 3, nomeResponsavel: 'Responsável 2', acao: 'EDICAO', tipoRegistro: 'CLIENTE', idRegistro: 1, dataHora: '2026-11-11T10:15:00-03:00' },
-];
-const proximo = { cliente: 4, fornecedor: 3, recebimento: 4, saida: 3, atividade: 4 };
+const proximo = { cliente: 4, fornecedor: 3, recebimento: 6, saida: 5, atividade: 1 };
 
 // Responsáveis ATIVOS (fictícios). Na API real vêm de GET /api/responsibles,
 // com os nomes reais cadastrados no banco. Nunca coloque nomes reais no código.
@@ -60,8 +66,34 @@ const responsaveis: Responsavel[] = [
   { id: 3, nome: 'Responsável 3' },
 ];
 
+/*
+ * Histórico fictício: alguns lançamentos recentes e várias edições antigas, para dar mais de uma
+ * página (30 itens) e testar o "carregar mais ao rolar".
+ */
+const atividades: Atividade[] = [];
+function semear(a: Omit<Atividade, 'id'>) {
+  atividades.push({ id: proximo.atividade++, ...a });
+}
+for (let i = 0; i < 36; i++) {
+  const dia = 1 + (i % 28);
+  semear({
+    nomeResponsavel: responsaveis[i % 3].nome, acao: 'EDICAO', tipoRegistro: i % 2 ? 'FORNECEDOR' : 'CLIENTE',
+    idRegistro: 1, nomeRegistro: i % 2 ? 'Fornecedor Exemplo X' : 'Cliente Exemplo B',
+    dataHora: `2026-08-${pad(dia)}T${pad(8 + (i % 9))}:${pad((i * 7) % 60)}:00-03:00`,
+  });
+}
+semear({ nomeResponsavel: 'Responsável 1', acao: 'INCLUSAO', tipoRegistro: 'CLIENTE', idRegistro: 1, nomeRegistro: 'Cliente Exemplo A', valor: 1500, dataHora: '2026-11-01T09:00:00-03:00' });
+semear({ nomeResponsavel: 'Responsável 1', acao: 'INCLUSAO', tipoRegistro: 'RECEBIMENTO', idRegistro: 1, nomeRegistro: 'Cliente Exemplo A', valor: 500, dataHora: '2026-11-10T14:30:00-03:00' });
+semear({ nomeResponsavel: 'Responsável 2', acao: 'EDICAO', tipoRegistro: 'CLIENTE', idRegistro: 1, nomeRegistro: 'Cliente Exemplo A', valor: 1500, dataHora: '2026-11-11T10:15:00-03:00' });
+semear({ nomeResponsavel: 'Responsável 3', acao: 'INCLUSAO', tipoRegistro: 'SAIDA', idRegistro: 1, nomeRegistro: 'Fornecedor Exemplo X', valor: 120.5, dataHora: '2026-11-05T16:40:00-03:00' });
+
+// Idempotency-Key já processadas: repetir a mesma chave devolve o registro já gravado, sem duplicar.
+const chavesRecebimento = new Map<string, ID>();
+const chavesSaida = new Map<string, ID>();
+
 function paraCliente(r: ClienteRegistro): Cliente {
   const totalRecebido = arred(recebimentos.filter((x) => x.clienteId === r.id).reduce((s, x) => s + x.valor, 0));
+  // Pendente = max(valor que deve - já pagou, 0). Sem crédito: pagar a mais deixa o pendente em 0.
   return { ...r, totalRecebido, valorPendente: Math.max(arred(r.totalAReceber - totalRecebido), 0) };
 }
 function paraRecebimento(r: RecebimentoRegistro): Recebimento {
@@ -79,14 +111,29 @@ function paraSaida(s: SaidaRegistro): Saida {
 // Imita o backend (RF08, RNF04): o id precisa existir e estar ativo; senão rejeita ANTES de gravar.
 function exigirResponsavel(id: ID): Responsavel {
   const r = responsaveis.find((x) => x.id === id);
-  if (!r) throw new Error('Responsável inexistente ou inativo.');
+  if (!r) throw new ApiError('Responsável inexistente ou inativo.', 'validacao', 422);
   return r;
 }
 
-function registrar(acao: 'INCLUSAO' | 'EDICAO', tipoRegistro: TipoRegistro, idRegistro: ID, responsavel: Responsavel) {
+function validarPessoa(d: PessoaDados) {
+  if (!d.nome.trim()) throw erroDeCampo('name', 'Informe o nome.');
+  if (d.totalAReceber !== undefined && d.totalAReceber < 0) {
+    throw erroDeCampo('totalToReceive', 'O valor que deve não pode ser negativo.');
+  }
+}
+
+function validarLancamento(valor: number, data: string) {
+  if (!(valor > 0)) throw erroDeCampo('amount', 'O valor deve ser maior que zero.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw erroDeCampo('date', 'Informe uma data válida.');
+}
+
+function registrar(
+  acao: 'INCLUSAO' | 'EDICAO', tipoRegistro: TipoRegistro, idRegistro: ID, responsavel: Responsavel,
+  nomeRegistro?: string, valor?: number,
+) {
   atividades.push({
     id: proximo.atividade++, nomeResponsavel: responsavel.nome, acao, tipoRegistro, idRegistro,
-    dataHora: new Date().toISOString(),
+    nomeRegistro, valor, dataHora: new Date().toISOString(),
   });
 }
 
@@ -94,7 +141,7 @@ export const responsaveisApi = {
   // Devolve cópias para nenhuma tela conseguir alterar a lista original.
   async listar(): Promise<Responsavel[]> {
     await simularLatencia();
-    if (MOCK_FORCAR_ERRO_RESPONSAVEIS) throw new Error('Falha de conexão simulada.');
+    if (MOCK_FORCAR_ERRO_RESPONSAVEIS) throw new ApiError('Falha de conexão simulada.', 'conexao');
     return responsaveis.map((r) => ({ ...r }));
   },
 };
@@ -113,26 +160,32 @@ export const clientesApi = {
   async obter(id: ID): Promise<Cliente> {
     await simularRede();
     const r = clientes.find((c) => c.id === id);
-    if (!r) throw new Error('Cliente não encontrado.');
+    if (!r) throw new ApiError('Cliente não encontrado.', 'nao_encontrado', 404);
     return paraCliente(r);
   },
   async criar(d: PessoaDados, responsavelId: ID): Promise<Cliente> {
     await simularRede();
     const responsavel = exigirResponsavel(responsavelId);
-    // Regra de cobrança ainda "a definir pela equipe": cliente novo começa com 0.
-    const r: ClienteRegistro = { id: proximo.cliente++, nome: d.nome, outrasInformacoes: d.outrasInformacoes || undefined, totalAReceber: 0 };
+    validarPessoa(d);
+    // Cliente novo nasce com o "Valor que deve" informado (vazio = 0, sem dívida).
+    const r: ClienteRegistro = {
+      id: proximo.cliente++, nome: d.nome, outrasInformacoes: d.outrasInformacoes || undefined,
+      totalAReceber: arred(d.totalAReceber ?? 0),
+    };
     clientes.push(r);
-    registrar('INCLUSAO', 'CLIENTE', r.id, responsavel);
+    registrar('INCLUSAO', 'CLIENTE', r.id, responsavel, r.nome, r.totalAReceber || undefined);
     return paraCliente(r);
   },
   async atualizar(id: ID, d: PessoaDados, responsavelId: ID): Promise<Cliente> {
     await simularRede();
     const responsavel = exigirResponsavel(responsavelId);
+    validarPessoa(d);
     const r = clientes.find((c) => c.id === id);
-    if (!r) throw new Error('Cliente não encontrado.');
+    if (!r) throw new ApiError('Cliente não encontrado.', 'nao_encontrado', 404);
     r.nome = d.nome;
     r.outrasInformacoes = d.outrasInformacoes || undefined;
-    registrar('EDICAO', 'CLIENTE', id, responsavel);
+    r.totalAReceber = arred(d.totalAReceber ?? 0);
+    registrar('EDICAO', 'CLIENTE', id, responsavel, r.nome, r.totalAReceber || undefined);
     return paraCliente(r);
   },
 };
@@ -149,25 +202,27 @@ export const fornecedoresApi = {
   async obter(id: ID): Promise<Fornecedor> {
     await simularRede();
     const f = fornecedores.find((x) => x.id === id);
-    if (!f) throw new Error('Fornecedor não encontrado.');
+    if (!f) throw new ApiError('Fornecedor não encontrado.', 'nao_encontrado', 404);
     return paraFornecedor(f);
   },
   async criar(d: PessoaDados, responsavelId: ID): Promise<Fornecedor> {
     await simularRede();
     const responsavel = exigirResponsavel(responsavelId);
+    validarPessoa(d);
     const f: FornecedorRegistro = { id: proximo.fornecedor++, nome: d.nome, outrasInformacoes: d.outrasInformacoes || undefined };
     fornecedores.push(f);
-    registrar('INCLUSAO', 'FORNECEDOR', f.id, responsavel);
+    registrar('INCLUSAO', 'FORNECEDOR', f.id, responsavel, f.nome);
     return paraFornecedor(f);
   },
   async atualizar(id: ID, d: PessoaDados, responsavelId: ID): Promise<Fornecedor> {
     await simularRede();
     const responsavel = exigirResponsavel(responsavelId);
+    validarPessoa(d);
     const f = fornecedores.find((x) => x.id === id);
-    if (!f) throw new Error('Fornecedor não encontrado.');
+    if (!f) throw new ApiError('Fornecedor não encontrado.', 'nao_encontrado', 404);
     f.nome = d.nome;
     f.outrasInformacoes = d.outrasInformacoes || undefined;
-    registrar('EDICAO', 'FORNECEDOR', id, responsavel);
+    registrar('EDICAO', 'FORNECEDOR', id, responsavel, f.nome);
     return paraFornecedor(f);
   },
 };
@@ -180,17 +235,23 @@ export const recebimentosApi = {
       .sort((a, b) => (a.data === b.data ? b.id - a.id : b.data.localeCompare(a.data)))
       .map(paraRecebimento);
   },
-  async criar(f: RecebimentoForm, responsavelId: ID): Promise<Recebimento> {
+  async criar(f: RecebimentoForm, responsavelId: ID, chave: string): Promise<Recebimento> {
     await simularRede();
+    const repetido = chavesRecebimento.get(chave);
+    const ja = repetido !== undefined && recebimentos.find((r) => r.id === repetido);
+    if (ja) return paraRecebimento(ja); // mesma chave: não grava de novo
     const responsavel = exigirResponsavel(responsavelId);
-    if (!clientes.some((c) => c.id === f.clienteId)) throw new Error('Cliente não encontrado.');
-    if (f.valor <= 0) throw new Error('O valor deve ser maior que zero.');
+    const cliente = clientes.find((c) => c.id === f.clienteId);
+    if (!cliente) throw erroDeCampo('clientId', 'Cliente não encontrado.');
+    // Valor livre: qualquer valor maior que zero, mesmo acima do pendente.
+    validarLancamento(f.valor, f.data);
     const r: RecebimentoRegistro = {
       id: proximo.recebimento++, clienteId: f.clienteId, valor: f.valor, data: f.data,
       informacoesAdicionais: f.informacoesAdicionais || undefined,
     };
     recebimentos.push(r);
-    registrar('INCLUSAO', 'RECEBIMENTO', r.id, responsavel);
+    chavesRecebimento.set(chave, r.id);
+    registrar('INCLUSAO', 'RECEBIMENTO', r.id, responsavel, cliente.nome, r.valor);
     return paraRecebimento(r);
   },
 };
@@ -203,33 +264,60 @@ export const saidasApi = {
       .sort((a, b) => (a.data === b.data ? b.id - a.id : b.data.localeCompare(a.data)))
       .map(paraSaida);
   },
-  async criar(f: SaidaForm, responsavelId: ID): Promise<Saida> {
+  async criar(f: SaidaForm, responsavelId: ID, chave: string): Promise<Saida> {
     await simularRede();
+    const repetido = chavesSaida.get(chave);
+    const ja = repetido !== undefined && saidas.find((s) => s.id === repetido);
+    if (ja) return paraSaida(ja); // mesma chave: não grava de novo
     const responsavel = exigirResponsavel(responsavelId);
-    if (!fornecedores.some((x) => x.id === f.fornecedorId)) throw new Error('Fornecedor não encontrado.');
-    if (f.valor <= 0) throw new Error('O valor deve ser maior que zero.');
+    const fornecedor = fornecedores.find((x) => x.id === f.fornecedorId);
+    if (!fornecedor) throw erroDeCampo('supplierId', 'Fornecedor não encontrado.');
+    validarLancamento(f.valor, f.data);
     const s: SaidaRegistro = {
       id: proximo.saida++, fornecedorId: f.fornecedorId, descricao: f.descricao || undefined, valor: f.valor, data: f.data,
     };
     saidas.push(s);
-    registrar('INCLUSAO', 'SAIDA', s.id, responsavel);
+    chavesSaida.set(chave, s.id);
+    registrar('INCLUSAO', 'SAIDA', s.id, responsavel, fornecedor.nome, s.valor);
     return paraSaida(s);
   },
 };
 
+const somaNoPeriodo = (lista: { data: string; valor: number }[], ini: string, fim: string) =>
+  arred(lista.filter((x) => noPeriodo(x.data, ini, fim)).reduce((t, x) => t + x.valor, 0));
+
 export const relatoriosApi = {
   async periodo(dataInicio: string, dataFim: string): Promise<RelatorioPeriodo> {
     await simularRede();
-    if (dataFim < dataInicio) throw new Error('A data final não pode ser anterior à data inicial.');
-    const totalRecebimentos = arred(recebimentos.filter((r) => noPeriodo(r.data, dataInicio, dataFim)).reduce((s, r) => s + r.valor, 0));
-    const totalSaidas = arred(saidas.filter((s) => noPeriodo(s.data, dataInicio, dataFim)).reduce((t, s) => t + s.valor, 0));
+    if (dataFim < dataInicio) throw erroDeCampo('endDate', 'A data final não pode ser anterior à data inicial.');
+    const totalRecebimentos = somaNoPeriodo(recebimentos, dataInicio, dataFim);
+    const totalSaidas = somaNoPeriodo(saidas, dataInicio, dataFim);
     return { dataInicio, dataFim, totalRecebimentos, totalSaidas, resultado: arred(totalRecebimentos - totalSaidas) };
+  },
+  /** Imita GET /api/reports/monthly?months=6: os N meses que terminam no mês atual, do mais antigo ao atual. */
+  async mensal(meses = 6): Promise<RelatorioMes[]> {
+    await simularRede();
+    const hoje = new Date();
+    return Array.from({ length: meses }, (_, i) => {
+      const d = new Date(hoje.getFullYear(), hoje.getMonth() - (meses - 1) + i, 1);
+      const mes = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+      const ini = `${mes}-01`;
+      const fim = `${mes}-31`; // comparação de texto: cobre qualquer último dia do mês
+      const totalRecebimentos = somaNoPeriodo(recebimentos, ini, fim);
+      const totalSaidas = somaNoPeriodo(saidas, ini, fim);
+      return { mes, totalRecebimentos, totalSaidas, resultado: arred(totalRecebimentos - totalSaidas) };
+    });
   },
 };
 
 export const historicoApi = {
-  async listar(): Promise<Atividade[]> {
+  /** Imita GET /api/activities?startDate=&endDate=&page=&size= (page começa em 0). */
+  async listar({ dataInicio, dataFim, pagina = 0, tamanho = 30 }: FiltroHistorico = {}): Promise<PaginaHistorico> {
     await simularRede();
-    return [...atividades].sort((a, b) => b.dataHora.localeCompare(a.dataHora));
+    const filtradas = atividades
+      .filter((a) => noPeriodo(a.dataHora.slice(0, 10), dataInicio, dataFim))
+      .sort((a, b) => new Date(b.dataHora).getTime() - new Date(a.dataHora).getTime());
+    const itens = filtradas.slice(pagina * tamanho, (pagina + 1) * tamanho).map((a) => ({ ...a }));
+    return { itens, pagina, tamanho, totalItens: filtradas.length };
   },
 };

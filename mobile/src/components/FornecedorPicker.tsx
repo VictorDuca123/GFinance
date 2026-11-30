@@ -10,18 +10,20 @@ import { formatCurrency } from '../utils/format';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { EstadoErro, EstadoVazio, Esqueleto } from './EstadosLista';
-import { IconChevronDown, IconSearch } from './icons';
+import { IconChevronDown, IconSearch, IconWarning } from './icons';
 
 interface Props {
   selecionado: Fornecedor | null;
   onSelect: (fornecedor: Fornecedor) => void;
+  /** Erro do campo (ex.: vindo do servidor); aparece abaixo, com ícone. */
+  erro?: string | null;
 }
 
 /**
  * Campo "Fornecedor" da saída (canvas, tela 9): abre a lista dos fornecedores cadastrados em Pagamentos,
  * com busca. Mesmo formato do campo "Cliente" da entrada.
  */
-export function FornecedorPicker({ selecionado, onSelect }: Props) {
+export function FornecedorPicker({ selecionado, onSelect, erro }: Props) {
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState('');
   const termo = useDebounce(busca);
@@ -42,14 +44,21 @@ export function FornecedorPicker({ selecionado, onSelect }: Props) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={selecionado ? `Fornecedor: ${selecionado.nome}. Toque para trocar` : 'Selecionar fornecedor'}
+        accessibilityHint={erro ?? undefined}
         onPress={() => setAberto(true)}
-        style={({ pressed }) => [styles.campo, pressed && styles.campoPressionado]}
+        style={({ pressed }) => [styles.campo, !!erro && styles.campoErro, pressed && styles.campoPressionado]}
       >
         <Text style={[styles.valor, !selecionado && styles.valorVazio]} numberOfLines={1}>
           {selecionado ? selecionado.nome : 'Toque para escolher o fornecedor'}
         </Text>
         <IconChevronDown size={26} color={colors.red} strokeWidth={2.6} />
       </Pressable>
+      {!!erro && (
+        <View style={styles.erro} accessibilityRole="alert">
+          <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
+          <Text style={styles.textoErro}>{erro}</Text>
+        </View>
+      )}
 
       <Modal visible={aberto} animationType="slide" onRequestClose={() => setAberto(false)}>
         <SafeAreaView style={styles.modal}>
@@ -116,6 +125,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.field, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface,
   },
   campoPressionado: { borderColor: colors.red, backgroundColor: colors.redTintSoft },
+  campoErro: { borderWidth: 3, borderColor: colors.error, paddingLeft: 21 },
+  erro: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  textoErro: { flex: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.error },
   valor: { flex: 1, fontFamily: fonts.semibold, fontSize: 20, color: colors.ink },
   valorVazio: { color: colors.muted },
 

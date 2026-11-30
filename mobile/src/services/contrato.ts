@@ -1,6 +1,6 @@
 import {
-  AcaoHistorico, Atividade, Cliente, Fornecedor, ID, PessoaDados, Recebimento,
-  RecebimentoForm, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro,
+  AcaoHistorico, Atividade, Cliente, Fornecedor, ID, PaginaHistorico, PessoaDados, Recebimento,
+  RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro,
 } from '../types';
 
 /**
@@ -25,8 +25,13 @@ export interface SaidaDTO {
   id: ID; supplierId: ID; supplierName: string; description?: string | null; amount: Dinheiro; date: string;
 }
 export interface AtividadeDTO {
-  id: ID; responsibleName: string; action: AcaoHistorico; recordType: TipoRegistro; recordId: ID; dateTime: string;
+  id: ID; responsibleName: string; action: AcaoHistorico; recordType: TipoRegistro; recordId: ID;
+  recordName?: string | null; amount?: Dinheiro | null; dateTime: string;
 }
+/** GET /api/activities: página do histórico (page começa em 0). */
+export interface PaginaAtividadesDTO { items: AtividadeDTO[]; page: number; size: number; totalItems: number }
+/** GET /api/reports/monthly?months=6: um item por mês ("aaaa-mm"). */
+export interface RelatorioMesDTO { month: string; totalReceipts: Dinheiro; totalOutflows: Dinheiro; result: Dinheiro }
 export interface RelatorioDTO {
   startDate: string; endDate: string; totalReceipts: Dinheiro; totalOutflows: Dinheiro; result: Dinheiro;
 }
@@ -42,7 +47,8 @@ export const paraCliente = (d: ClienteDTO): Cliente => ({
   outrasInformacoes: opt(d.otherInfo),
   totalAReceber: num(d.totalToReceive),
   totalRecebido: num(d.totalReceived),
-  valorPendente: Math.max(num(d.pendingAmount), 0), // nunca negativo (RF02)
+  // Pendente = max(totalToReceive - totalReceived, 0), calculado pelo servidor. Sem crédito: nunca negativo.
+  valorPendente: Math.max(num(d.pendingAmount), 0),
 });
 
 export const paraFornecedor = (d: FornecedorDTO): Fornecedor => ({
@@ -77,7 +83,23 @@ export const paraAtividade = (d: AtividadeDTO): Atividade => ({
   acao: d.action,
   tipoRegistro: d.recordType,
   idRegistro: d.recordId,
+  nomeRegistro: opt(d.recordName),
+  valor: d.amount == null ? undefined : num(d.amount),
   dataHora: d.dateTime,
+});
+
+export const paraPaginaHistorico = (d: PaginaAtividadesDTO): PaginaHistorico => ({
+  itens: d.items.map(paraAtividade),
+  pagina: d.page,
+  tamanho: d.size,
+  totalItens: d.totalItems,
+});
+
+export const paraRelatorioMes = (d: RelatorioMesDTO): RelatorioMes => ({
+  mes: d.month.slice(0, 7),
+  totalRecebimentos: num(d.totalReceipts),
+  totalSaidas: num(d.totalOutflows),
+  resultado: num(d.result),
 });
 
 export const paraRelatorio = (d: RelatorioDTO): RelatorioPeriodo => ({
@@ -95,6 +117,12 @@ export const corpoPessoa = (d: PessoaDados, responsavelId: ID) => ({
   responsibleId: responsavelId,
 });
 
+// Cliente: o mesmo corpo + "Valor que deve" (vazio = 0, sem dívida).
+export const corpoCliente = (d: PessoaDados, responsavelId: ID) => ({
+  ...corpoPessoa(d, responsavelId),
+  totalToReceive: d.totalAReceber ?? 0,
+});
+
 export const corpoRecebimento = (f: RecebimentoForm, responsavelId: ID) => ({
   clientId: f.clienteId,
   amount: f.valor,
@@ -110,3 +138,28 @@ export const corpoSaida = (f: SaidaForm, responsavelId: ID) => ({
   date: f.data,
   responsibleId: responsavelId,
 });
+
+/*
+ * Erros de campo: a API devolve o nome do campo em inglês ({ field: "amount" }).
+ * Estes mapas dizem em qual campo de cada formulário o erro deve aparecer.
+ */
+export const CAMPOS_PESSOA = { name: 'nome', otherInfo: 'observacao', totalToReceive: 'valor' } as const;
+export const CAMPOS_RECEBIMENTO = {
+  clientId: 'cliente', amount: 'valor', date: 'data', additionalInfo: 'observacao',
+} as const;
+export const CAMPOS_SAIDA = {
+  supplierId: 'fornecedor', amount: 'valor', date: 'data', description: 'observacao',
+} as const;
+
+/** { amount: "…" } → { valor: "…" }. Campos que o formulário não conhece ficam de fora (a mensagem geral já os cita). */
+export function errosDoFormulario<M extends Record<string, string>>(
+  campos: Record<string, string>,
+  mapa: M,
+): Partial<Record<M[keyof M], string>> {
+  const saida: Partial<Record<M[keyof M], string>> = {};
+  Object.entries(campos).forEach(([campoApi, msg]) => {
+    const local = mapa[campoApi] as M[keyof M] | undefined;
+    if (local && !saida[local]) saida[local] = msg;
+  });
+  return saida;
+}
