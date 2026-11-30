@@ -1,7 +1,8 @@
 import { ReactNode } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { colors, radius, shadow } from '../constants/theme';
-import { usePressMotion } from '../hooks/usePressMotion';
+import { useEstiloDesloca, usePressColor, usePressMotion } from '../hooks/usePressMotion';
 import { IconChevronRight } from './icons';
 
 interface Props {
@@ -17,20 +18,23 @@ interface Props {
 /** Linha de lista do canvas: cartão branco de 90 dp, conteúdo livre e seta à direita. Ao tocar, o fundo escurece. */
 export function ListRow({ label, hint, onPress, tom = 'verde', children }: Props) {
   const toque = usePressMotion();
+  const seta = useEstiloDesloca(toque.progresso, 'x', 6);
+  const fundo = usePressColor(250);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
       onPress={onPress}
-      onPressIn={toque.onPressIn}
-      onPressOut={toque.onPressOut}
-      // "Escurecer o fundo" do canvas: troca de cor imediata (vale também com "Remover animações").
-      style={({ pressed }) => [styles.linha, pressed && styles.pressionada]}
+      onPressIn={() => { toque.onPressIn(); fundo.onPressIn(); }}
+      onPressOut={() => { toque.onPressOut(); fundo.onPressOut(); }}
+      style={styles.linha}
     >
+      {/* "Escurecer o fundo": #DCE7D6 na hora do toque, volta em 250 ms. A linha não encolhe. */}
+      <Animated.View style={[styles.pressionada, fundo.estilo]} pointerEvents="none" />
       <View style={styles.conteudo}>{children}</View>
-      {/* A seta avança 6 dp enquanto a linha está apertada. */}
-      <Animated.View style={[styles.seta, { transform: [{ translateX: toque.desloca(6) }] }]}>
+      {/* A seta avança 6 dp enquanto a linha está apertada e volta com mola. */}
+      <Animated.View style={[styles.seta, seta]}>
         <IconChevronRight size={34} color={tom === 'vermelho' ? colors.red : colors.action} strokeWidth={3} />
       </Animated.View>
     </Pressable>
@@ -52,7 +56,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     ...shadow.card,
   },
-  pressionada: { backgroundColor: colors.pressedRow },
+  pressionada: { ...StyleSheet.absoluteFill, borderRadius: radius.row, backgroundColor: colors.pressedRow },
   conteudo: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 24, flexWrap: 'wrap' },
   seta: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
 });

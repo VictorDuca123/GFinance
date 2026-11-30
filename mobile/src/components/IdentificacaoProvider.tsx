@@ -1,8 +1,11 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
+  ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import Animated, {
+  Easing, interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming,
+} from 'react-native-reanimated';
 import { colors, fonts, heroGradient, radius, touch } from '../constants/theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { responsaveisApi } from '../services/api';
@@ -68,7 +71,8 @@ interface JanelaProps {
 }
 
 // Tempo para a pessoa ver o nome escolhido preenchido antes de a janela fechar.
-const ATRASO_ESCOLHA_MS = 450;
+// A varredura leva 500 ms; a janela espera ela terminar e mais um instante.
+const ATRASO_ESCOLHA_MS = 600;
 
 function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaProps) {
   const { height, width } = useWindowDimensions();
@@ -173,26 +177,14 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
                 {lista.map((r, i) => {
                   const marcado = escolhido?.id === r.id;
                   return (
-                    <Pressable
+                    <BotaoResponsavel
                       key={r.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={r.nome}
-                      accessibilityHint="Confirma que é você quem faz esta alteração"
-                      accessibilityState={{ selected: marcado, disabled: !!escolhido && !marcado }}
+                      nome={r.nome}
+                      numero={i + 1}
+                      marcado={marcado}
+                      bloqueado={!!escolhido}
                       onPress={() => escolher(r)}
-                      android_ripple={{ color: colors.ripple }}
-                      style={({ pressed }) => [
-                        styles.botaoNome,
-                        pressed && !escolhido && styles.botaoNomePressionado,
-                        marcado && styles.botaoNomeEscolhido,
-                      ]}
-                    >
-                      {marcado && <Varredura />}
-                      <NumberCircle numero={i + 1} invertido={marcado} />
-                      <Text style={[styles.textoNome, marcado && styles.textoNomeEscolhido]} numberOfLines={2}>
-                        {r.nome}
-                      </Text>
-                    </Pressable>
+                    />
                   );
                 })}
               </View>
@@ -219,27 +211,63 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
   );
 }
 
+interface BotaoResponsavelProps {
+  nome: string; numero: number; marcado: boolean; bloqueado: boolean; onPress: () => void;
+}
+
 /**
- * "Varredura" do canvas ao escolher o nome: o degradê enche a pílula da esquerda para a direita (0,5 s).
- * Com "Remover animações" ligado, a pílula aparece cheia de uma vez.
+ * Botão com o nome do responsável. Toque: onda verde (android_ripple) a partir do ponto tocado.
+ * Escolhido: "varredura" do canvas, o degradê enche a pílula da esquerda para a direita em 500 ms,
+ * e o texto passa a branco junto com o fundo (nunca fica branco sobre branco).
+ * Com "Remover animações": o fundo aparece cheio com um fade de 150 ms.
  */
-function Varredura() {
+function BotaoResponsavel({ nome, numero, marcado, bloqueado, onPress }: BotaoResponsavelProps) {
   const reduzir = useReduceMotion();
-  const avanco = useRef(new Animated.Value(reduzir ? 1 : 0)).current;
+  const avanco = useSharedValue(0); // largura do degradê: 0 → 1
+  const opacidade = useSharedValue(0);
+
   useEffect(() => {
-    if (reduzir) {
-      avanco.setValue(1);
+    if (!marcado) {
+      avanco.set(0);
+      opacidade.set(0);
       return;
     }
-    Animated.timing(avanco, {
-      toValue: 1, duration: 500, easing: Easing.bezier(0.35, 0.1, 0.2, 1), useNativeDriver: false,
-    }).start();
-  }, [reduzir, avanco]);
-  const largura = avanco.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+    const sempre = { reduceMotion: ReduceMotion.Never };
+    if (reduzir) {
+      avanco.set(1);
+      opacidade.set(withTiming(1, { duration: 150, ...sempre }));
+    } else {
+      opacidade.set(1);
+      avanco.set(withTiming(1, { duration: 500, easing: Easing.bezier(0.35, 0.1, 0.2, 1), ...sempre }));
+    }
+  }, [marcado, reduzir, avanco, opacidade]);
+
+  const estiloFundo = useAnimatedStyle(() => ({ width: `${avanco.get() * 100}%`, opacity: opacidade.get() }));
+  // O texto troca de cor acompanhando o fundo: escuro → branco.
+  const estiloTexto = useAnimatedStyle(() => ({
+    color: interpolateColor(avanco.get() * opacidade.get(), [0, 0.45, 1], [colors.ink, colors.ink, colors.onDark]),
+  }));
+
   return (
-    <Animated.View style={[styles.varredura, { width: largura }]} pointerEvents="none">
-      <LinearGradient {...heroGradient} style={styles.degradeVarredura} />
-    </Animated.View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={nome}
+      accessibilityHint="Confirma que é você quem faz esta alteração"
+      accessibilityState={{ selected: marcado, disabled: bloqueado && !marcado }}
+      onPress={onPress}
+      android_ripple={{ color: colors.ripple }}
+      style={({ pressed }) => [
+        styles.botaoNome,
+        pressed && !bloqueado && styles.botaoNomePressionado,
+        marcado && styles.botaoNomeEscolhido,
+      ]}
+    >
+      <Animated.View style={[styles.varredura, estiloFundo]} pointerEvents="none">
+        <LinearGradient {...heroGradient} style={styles.degradeVarredura} />
+      </Animated.View>
+      <NumberCircle numero={numero} invertido={marcado} />
+      <Animated.Text style={[styles.textoNome, estiloTexto]} numberOfLines={2}>{nome}</Animated.Text>
+    </Pressable>
   );
 }
 
@@ -293,7 +321,6 @@ const styles = StyleSheet.create({
   botaoNomePressionado: { borderColor: colors.pressedBorder, backgroundColor: colors.tintSoft },
   botaoNomeEscolhido: { borderColor: colors.moss },
   textoNome: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 21, color: colors.ink, textAlign: 'center' },
-  textoNomeEscolhido: { color: colors.onDark },
   alerta: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: colors.warnBg, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 16,

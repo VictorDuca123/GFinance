@@ -1,7 +1,8 @@
 import { ReactNode } from 'react';
-import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { colors, fonts, radius, shadow, touchMin } from '../constants/theme';
-import { usePressMotion } from '../hooks/usePressMotion';
+import { useEstiloEscala, usePressMotion } from '../hooks/usePressMotion';
 
 export type ButtonVariant = 'primary' | 'outline' | 'ghost';
 
@@ -35,6 +36,7 @@ export function Button({
   const inativo = disabled || loading;
   const vermelho = tom === 'vermelho';
   const toque = usePressMotion();
+  const escala = useEstiloEscala(toque.progresso, 0.96); // 0,96 em 100 ms; volta com mola
   const corTexto = inativo && variant === 'primary'
     ? colors.disabledText
     : variant === 'primary' ? colors.onDark
@@ -43,7 +45,7 @@ export function Button({
 
   return (
     // A mola (escala 0,96) fica num invólucro: o Pressable continua com o próprio estilo de pressionado.
-    <Animated.View style={{ transform: [{ scale: toque.escala(0.96) }] }}>
+    <Animated.View style={escala}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}

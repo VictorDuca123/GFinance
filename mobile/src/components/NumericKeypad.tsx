@@ -1,4 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { usePressColor } from '../hooks/usePressMotion';
 import { colors, fonts, radius } from '../constants/theme';
 import { IconBackspace } from './icons';
 
@@ -61,22 +63,33 @@ export function NumericKeypad({ onTecla, onLimpar, desabilitado }: TecladoProps)
   return (
     <View style={styles.grade}>
       {TECLAS.map((t) => (
-        <View key={t} style={styles.celula}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t === 'apagar' ? 'Apagar' : t === ',' ? 'Vírgula' : t}
-            accessibilityHint={t === 'apagar' && onLimpar ? 'Segure para apagar tudo' : undefined}
-            disabled={desabilitado}
-            onPress={() => onTecla(t)}
-            onLongPress={t === 'apagar' ? onLimpar : undefined}
-            style={({ pressed }) => [styles.tecla, pressed && styles.teclaPressionada]}
-          >
-            {t === 'apagar'
-              ? <IconBackspace size={30} color={colors.ink} strokeWidth={2.2} />
-              : <Text style={styles.texto}>{t}</Text>}
-          </Pressable>
-        </View>
+        <TeclaBotao key={t} tecla={t} onTecla={onTecla} onLimpar={onLimpar} desabilitado={desabilitado} />
       ))}
+    </View>
+  );
+}
+
+/** Uma tecla: escurece para #C9D8C2 na hora do toque e volta em 150 ms, sem quique e sem encolher. */
+function TeclaBotao({ tecla: t, onTecla, onLimpar, desabilitado }: TecladoProps & { tecla: Tecla }) {
+  const fundo = usePressColor(150);
+  return (
+    <View style={styles.celula}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t === 'apagar' ? 'Apagar' : t === ',' ? 'Vírgula' : t}
+        accessibilityHint={t === 'apagar' && onLimpar ? 'Segure para apagar tudo' : undefined}
+        disabled={desabilitado}
+        onPress={() => onTecla(t)}
+        onLongPress={t === 'apagar' ? onLimpar : undefined}
+        onPressIn={fundo.onPressIn}
+        onPressOut={fundo.onPressOut}
+        style={styles.tecla}
+      >
+        <Animated.View style={[styles.teclaPressionada, fundo.estilo]} pointerEvents="none" />
+        {t === 'apagar'
+          ? <IconBackspace size={30} color={colors.ink} strokeWidth={2.2} />
+          : <Text style={styles.texto}>{t}</Text>}
+      </Pressable>
     </View>
   );
 }
@@ -124,7 +137,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  teclaPressionada: { backgroundColor: colors.pressedKey },
+  teclaPressionada: { ...StyleSheet.absoluteFill, borderRadius: radius.key, backgroundColor: colors.pressedKey },
   texto: { fontFamily: fonts.bold, fontSize: 26, color: colors.ink },
 
   mostrador: {

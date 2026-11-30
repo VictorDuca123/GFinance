@@ -1,6 +1,7 @@
 import { Href, Stack, useRouter } from 'expo-router';
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GradientBackground } from '../src/components/GradientBackground';
 import {
@@ -10,7 +11,7 @@ import { LogoMark } from '../src/components/LogoMark';
 import { ModuleCard } from '../src/components/ModuleCard';
 import { APP_NAME } from '../src/constants/config';
 import { colors, fonts, gutter, radius } from '../src/constants/theme';
-import { usePressMotion } from '../src/hooks/usePressMotion';
+import { useEstiloDesloca, useEstiloEscala, usePressMotion } from '../src/hooks/usePressMotion';
 import { useReduceMotion } from '../src/hooks/useReduceMotion';
 
 interface Modulo {
@@ -121,11 +122,11 @@ interface AtalhoProps {
 /** Atalho grande e branco do canvas (112 dp): leva direto ao formulário. */
 function Atalho({ titulo, descricao, circulo, icone, onPress, empilhado }: AtalhoProps) {
   const toque = usePressMotion();
+  const escala = useEstiloEscala(toque.progresso, 0.96);
+  const seta = useEstiloDesloca(toque.progresso, 'x', 6);
   return (
-    // Botão grande: mesma mola dos botões (afunda para 97%) e a seta avança 6 dp.
-    <Animated.View
-      style={[styles.celulaAtalho, empilhado && styles.celulaAtalhoEmPe, { transform: [{ scale: toque.escala(0.97) }] }]}
-    >
+    // Botão grande: mesma mola dos botões (afunda para 96%) e a seta avança 6 dp.
+    <Animated.View style={[styles.celulaAtalho, empilhado && styles.celulaAtalhoEmPe, escala]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${titulo}. ${descricao}`}
@@ -139,7 +140,7 @@ function Atalho({ titulo, descricao, circulo, icone, onPress, empilhado }: Atalh
           <Text style={styles.tituloAtalho}>{titulo}</Text>
           <Text style={styles.descricaoAtalho}>{descricao}</Text>
         </View>
-        <Animated.View style={[styles.setaAtalho, { transform: [{ translateX: toque.desloca(6) }] }]}>
+        <Animated.View style={[styles.setaAtalho, seta]}>
           <IconChevronRight size={36} color={colors.action} strokeWidth={3} />
         </Animated.View>
       </Pressable>

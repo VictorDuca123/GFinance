@@ -1,8 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { ReactNode } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { colors, fonts, heroGradient, radius, shadow } from '../constants/theme';
-import { usePressMotion } from '../hooks/usePressMotion';
+import { useEstiloDesloca, usePressMotion } from '../hooks/usePressMotion';
 import { IconChevronRight, IconProps } from './icons';
 
 export type TomModulo = 'verde' | 'vermelho';
@@ -27,9 +28,11 @@ const TONS: Record<TomModulo, { circulo: string; traco: string; seta: string }> 
 export function ModuleCard({ titulo, descricao, Icone, tom = 'verde', destacado = false, onPress }: Props) {
   const t = TONS[tom];
   const toque = usePressMotion();
+  const desce = useEstiloDesloca(toque.progresso, 'y', 3);
+  const seta = useEstiloDesloca(toque.progresso, 'x', 6);
   return (
-    // "Sombra que abaixa" do canvas: o card desce 3 dp e encolhe um pouco; a sombra fica curta.
-    <Animated.View style={{ transform: [{ translateY: toque.desloca(3) }, { scale: toque.escala(0.985) }] }}>
+    // "Sombra que abaixa" do canvas: o card desce 3 dp e a sombra fica curta; ao soltar, volta com mola.
+    <Animated.View style={desce}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${titulo}. ${descricao}`}
@@ -48,7 +51,7 @@ export function ModuleCard({ titulo, descricao, Icone, tom = 'verde', destacado 
       <Text style={[styles.titulo, destacado && styles.claro]}>{titulo}</Text>
       <Text style={[styles.descricao, destacado && styles.claro]}>{descricao}</Text>
       {/* "Seta que avança": anda 6 dp para a direita enquanto o card está apertado. */}
-      <Animated.View style={[styles.seta, { transform: [{ translateX: toque.desloca(6) }] }]}>
+      <Animated.View style={[styles.seta, seta]}>
         <IconChevronRight size={36} color={destacado ? colors.onDark : t.seta} strokeWidth={3} />
       </Animated.View>
     </Pressable>
