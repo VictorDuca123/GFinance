@@ -1,10 +1,10 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { ComponentRef, ReactNode, Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { colors, fonts, heroGradient, radius, shadow } from '../constants/theme';
+import { colors, fonts, radius, shadow } from '../constants/theme';
 import { useCartaoAtivo } from '../hooks/useCartaoAtivo';
 import { useEstiloDesloca, usePressMotion } from '../hooks/usePressMotion';
+import { FundoMusgo } from './FundoMusgo';
 import { IconChevronRight, IconProps } from './icons';
 
 type ElementoView = ComponentRef<typeof View>;
@@ -51,9 +51,9 @@ export function ModuleCard({ titulo, descricao, Icone, tom = 'verde', ativo = fa
             onPressOut={toque.onPressOut}
             style={({ pressed }) => [styles.card, ativo ? styles.cardAtivo : pressed ? shadow.modulePressed : shadow.module]}
           >
-            {/* Degradê musgo por cima do branco (fade de 500 ms). */}
+            {/* O mesmo fundo musgo do app aparece por cima do branco (fade de 300 ms). */}
             <Animated.View style={[StyleSheet.absoluteFill, a.estiloDegrade]} pointerEvents="none">
-              <LinearGradient {...heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+              <FundoMusgo />
             </Animated.View>
             <Animated.View style={[styles.circulo, a.estiloCirculo]}>
               <Animated.View style={a.estiloColorido}>

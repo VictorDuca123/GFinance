@@ -4,7 +4,7 @@ import { ComponentRef, ReactNode, Ref, RefObject, useCallback, useEffect, useRef
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GradientBackground } from '../src/components/GradientBackground';
+import { FundoMusgo } from '../src/components/FundoMusgo';
 import {
   IconArrowIn, IconArrowOut, IconChart, IconChevronRight, IconHistory, IconLogout, IconPackage, IconProps, IconUsers,
 } from '../src/components/icons';
@@ -12,8 +12,9 @@ import { LogoMark } from '../src/components/LogoMark';
 import { useSessao } from '../src/components/SessaoProvider';
 import { ModuleCard } from '../src/components/ModuleCard';
 import { Circulo, TransicaoCirculo } from '../src/components/TransicaoCirculo';
+import { marcarChegadaPorCirculo } from '../src/components/EntradaPorCirculo';
 import { APP_NAME } from '../src/constants/config';
-import { colors, fonts, gutter, heroGradient, radius } from '../src/constants/theme';
+import { colors, fonts, gutter, radius } from '../src/constants/theme';
 import { useCartaoAtivo } from '../src/hooks/useCartaoAtivo';
 import { useEstiloDesloca, useEstiloEscala, usePressMotion } from '../src/hooks/usePressMotion';
 import { useReduceMotion } from '../src/hooks/useReduceMotion';
@@ -42,23 +43,20 @@ const LARGURA_DUAS_COLUNAS = 600;
 
 /*
  * Transição em círculo (canvas, tela 1). Só acontece ao tocar num card; não é animação de abertura.
- *  0 ms    card escolhido: degradê, tudo branco, escala 1,03 (useCartaoAtivo)
- *  20 ms   círculo com o degradê da marca nasce do centro do card e cobre a tela em 380 ms
- *          (curva que sai rápida e desacelera suave até parar)
- *  300 ms  a tela do módulo aparece por cima, com fade (animation: 'fade' em app/_layout.tsx)
- *  volta   a tela some com fade; 150 ms depois o círculo encolhe até o card em 320 ms, e o card volta ao normal
- * Com "Remover animações": sem círculo e sem escala; só o fade da tela.
+ *  0 ms    card escolhido: o <FundoMusgo /> aparece por cima (fade 300 ms), tudo branco, escala 1,03 (useCartaoAtivo)
+ *  30 ms   o círculo (o próprio <FundoMusgo /> recortado) nasce do centro do card e cobre a tela em 380 ms,
+ *          com uma curva que sai rápida e desacelera sem tranco
+ *  300 ms  a tela do módulo aparece por cima com fade de 200 ms (EntradaPorCirculo)
+ *  volta   a tela some com fade; o círculo encolhe até o card em 300 ms (mesma curva) e o card volta ao normal
+ * Com "Remover animações": sem círculo e sem escala; a tela aparece com fade de 150 ms.
  */
-// Crescer: sai rápido e assenta devagar (desaceleração longa = movimento mais suave ao olho).
-const CURVA_CRESCER = Easing.bezier(0.2, 0, 0, 1);
-// Encolher: acelera e desacelera de leve até o card.
-const CURVA_ENCOLHER = Easing.bezier(0.4, 0, 0.2, 1);
+// Sai rápido e desacelera até parar, sem tranco (vale para crescer e para encolher).
+const CURVA = Easing.bezier(0.22, 1, 0.36, 1);
 const SEMPRE = { reduceMotion: ReduceMotion.Never };
-const ATRASO_CIRCULO_MS = 20;
+const ATRASO_CIRCULO_MS = 30;
 const CRESCER_MS = 380;
 const ABRIR_TELA_MS = 300;
-const ATRASO_VOLTA_MS = 150;
-const ENCOLHER_MS = 320;
+const ENCOLHER_MS = 300;
 const CARD_VOLTA_MS = 300;
 
 export default function HomeScreen() {
@@ -89,7 +87,8 @@ export default function HomeScreen() {
     if (ocupado.current) return;
     ocupado.current = true;
     if (reduzir) {
-      router.push(rota as Href); // sem círculo e sem escala: só o fade da tela
+      marcarChegadaPorCirculo(true); // sem círculo e sem escala: a tela aparece com fade de 150 ms
+      router.push(rota as Href);
       depois(600, () => { ocupado.current = false; }); // ignora o segundo toque de um toque duplo
       return;
     }
@@ -99,10 +98,11 @@ export default function HomeScreen() {
       if (!c) return; // sem medida: segue sem o círculo (a tela abre com fade mesmo assim)
       progresso.set(0);
       setCirculo(c);
-      progresso.set(withDelay(ATRASO_CIRCULO_MS, withTiming(1, { duration: CRESCER_MS, easing: CURVA_CRESCER, ...SEMPRE })));
+      progresso.set(withDelay(ATRASO_CIRCULO_MS, withTiming(1, { duration: CRESCER_MS, easing: CURVA, ...SEMPRE })));
     });
     depois(ABRIR_TELA_MS, () => {
       abriuTela.current = true;
+      marcarChegadaPorCirculo(false);
       router.push(rota as Href);
     });
   }
@@ -112,12 +112,13 @@ export default function HomeScreen() {
     useCallback(() => {
       if (!abriuTela.current) return;
       abriuTela.current = false;
-      progresso.set(withDelay(ATRASO_VOLTA_MS, withTiming(0, { duration: ENCOLHER_MS, easing: CURVA_ENCOLHER, ...SEMPRE })));
-      depois(ATRASO_VOLTA_MS + ENCOLHER_MS, () => {
+      // A tela do módulo já sumiu com fade (EntradaPorCirculo); agora o círculo encolhe até o card.
+      progresso.set(withTiming(0, { duration: ENCOLHER_MS, easing: CURVA, ...SEMPRE }));
+      depois(ENCOLHER_MS, () => {
         setCirculo(null);
         setAtivo(null);
       });
-      depois(ATRASO_VOLTA_MS + ENCOLHER_MS + CARD_VOLTA_MS, () => { ocupado.current = false; });
+      depois(ENCOLHER_MS + CARD_VOLTA_MS, () => { ocupado.current = false; });
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
@@ -125,7 +126,7 @@ export default function HomeScreen() {
   return (
     <View style={styles.tela} ref={raiz} collapsable={false}>
       <Stack.Screen options={{ headerShown: false, title: APP_NAME }} />
-      <GradientBackground brilho={false} />
+      <FundoMusgo />
       <ScrollView
         contentContainerStyle={[
           styles.conteudo,
@@ -210,7 +211,7 @@ function medirCentro(card: ElementoView | null | undefined, raiz: RefObject<Elem
         const raio = Math.ceil(Math.max(
           Math.hypot(cx, cy), Math.hypot(tw - cx, cy), Math.hypot(cx, th - cy), Math.hypot(tw - cx, th - cy),
         )) + 2;
-        resolver({ cx, cy, raio });
+        resolver({ cx, cy, raio, largura: tw, altura: th });
       });
     });
   });
@@ -283,7 +284,7 @@ function Atalho({ titulo, descricao, circulo, Icone, corIcone, vermelho, ativo, 
             <Animated.View style={[StyleSheet.absoluteFill, a.estiloDegrade]} pointerEvents="none">
               {vermelho
                 ? <LinearGradient colors={DEGRADE_SAIDA} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-                : <LinearGradient {...heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+                : <FundoMusgo />}
             </Animated.View>
             <Animated.View style={[styles.circuloAtalho, a.estiloCirculo]}>
               <Animated.View style={a.estiloColorido}><Icone size={38} color={corIcone} strokeWidth={2} /></Animated.View>
