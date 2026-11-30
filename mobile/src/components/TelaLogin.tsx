@@ -50,7 +50,7 @@ interface Props {
  */
 export function TelaLogin({ usuarioInicial = '', avisoInicial = null, onEntrou }: Props) {
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const comPainel = width >= LARGURA_COM_PAINEL;
 
   const [usuario, setUsuario] = useState(usuarioInicial);
@@ -176,7 +176,7 @@ export function TelaLogin({ usuarioInicial = '', avisoInicial = null, onEntrou }
     <KeyboardAvoidingView style={styles.tela} behavior="padding">
       <View style={[styles.linha, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         {comPainel && (
-          <PainelIlustrado largura={larguraDoPainel(width)} altura={Math.min(768, height - insets.top - insets.bottom - 32)} />
+          <PainelIlustrado largura={larguraDoPainel(width)} />
         )}
         <ScrollView
           style={styles.rolagem}
@@ -281,11 +281,11 @@ const DEGRADE_PAINEL = [colors.deep, colors.action, colors.moss, colors.deep] as
 // Mini gráfico do cartão de vidro (forma fixa, fictícia).
 const PONTOS = [[0, 52], [60, 40], [120, 46], [180, 26], [240, 34], [300, 10]] as const;
 
-function PainelIlustrado({ largura, altura }: { largura: number; altura: number }) {
+function PainelIlustrado({ largura }: { largura: number }) {
   const linha = PONTOS.map(([x, y]) => `${x},${y}`).join(' L');
   return (
     <View
-      style={[styles.painel, { width: largura, height: altura }]}
+      style={[styles.painel, { width: largura }]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -314,7 +314,7 @@ function PainelIlustrado({ largura, altura }: { largura: number; altura: number 
 
       <View style={styles.painelConteudo}>
         <LogoMark />
-        <Text style={styles.painelTitulo}>O que entra, o que sai e o que falta receber.</Text>
+        <Text style={styles.painelTitulo}>{'O que entra, o que sai\ne o que falta receber.'}</Text>
         <Text style={styles.painelTexto}>Registre e consulte as finanças da empresa de qualquer lugar.</Text>
 
         <View style={styles.ilustracao}>
@@ -363,8 +363,9 @@ const styles = StyleSheet.create({
   formulario: { flex: 1, width: '100%', maxWidth: 400, gap: 16 },
   logoTopo: { marginBottom: 16 },
   titulo: { fontFamily: fonts.heavy, fontSize: 36, color: colors.ink },
-  subtitulo: { fontFamily: fonts.medium, fontSize: 17, color: colors.textSoft, marginTop: -10 },
-  campos: { gap: 18, marginTop: 14 },
+  subtitulo: { fontFamily: fonts.medium, fontSize: 17, color: colors.textSoft, marginTop: -4 },
+  // Respiro maior antes do botão (28 entre o campo de senha e o botão, como no canvas).
+  campos: { gap: 18, marginTop: 8, marginBottom: 12 },
 
   blocoCampo: { gap: 8 },
   rotulo: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
@@ -393,11 +394,12 @@ const styles = StyleSheet.create({
   protegido: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 'auto', paddingTop: 32 },
   textoProtegido: { fontFamily: fonts.semibold, fontSize: 16, color: colors.textFaint },
 
+  // Altura: a tela toda, menos 16 em cima e embaixo (estica na linha).
   painel: { margin: MARGEM_PAINEL, borderRadius: 28, overflow: 'hidden' },
   // Margem interna de 56; o logo fica a 48 do topo. O cartão de lucro termina a 56 da esquerda e de baixo.
   painelConteudo: { flex: 1, paddingTop: 48, paddingHorizontal: 56, paddingBottom: 56 },
   painelTitulo: { fontFamily: fonts.heavy, fontSize: 48, lineHeight: 54, color: colors.onDark, marginTop: 64, maxWidth: 600 },
-  painelTexto: { fontFamily: fonts.medium, fontSize: 19, lineHeight: 27, color: colors.onDarkSoft, marginTop: 14, maxWidth: 420 },
+  painelTexto: { fontFamily: fonts.medium, fontSize: 19, lineHeight: 27, color: colors.onDarkSoft, marginTop: 14, maxWidth: 400 },
   ilustracao: { marginTop: 'auto', paddingTop: 48 },
   vidro: {
     width: 372, padding: 24, gap: 6, borderRadius: 22,
@@ -408,7 +410,8 @@ const styles = StyleSheet.create({
   vidroValor: { fontFamily: fonts.heavy, fontSize: 34, color: colors.onDark, fontVariant: ['tabular-nums'] },
   vidroVariacao: { fontFamily: fonts.bold, fontSize: 17, color: colors.lucroClaro },
   flutuante: {
-    position: 'absolute', top: 14, left: 286,
+    // Sobe 20 acima do cartão de lucro e passa 36 da borda direita dele.
+    position: 'absolute', top: 28, left: 336,
     flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: colors.surface, borderRadius: 18, paddingVertical: 12, paddingLeft: 12, paddingRight: 18,
     ...shadow.floating,
