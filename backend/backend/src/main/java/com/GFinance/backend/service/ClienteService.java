@@ -56,7 +56,7 @@ public class ClienteService {
         return paraResponse(repository.save(cliente));
     }
 
-    private Cliente buscarEntidade(Long id) {
+    public Cliente buscarEntidade(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RegistroNaoEncontradoException("Cliente não encontrado."));
     }
