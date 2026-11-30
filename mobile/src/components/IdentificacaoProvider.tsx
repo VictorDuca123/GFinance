@@ -12,7 +12,7 @@ import { responsaveisApi } from '../services/api';
 import { Responsavel } from '../types';
 import { Button } from './Button';
 import { ErrorBanner } from './ErrorBanner';
-import { IconAlert, IconCheck, IconUsers } from './icons';
+import { IconAlert, IconUsers } from './icons';
 import { NumberCircle } from './NumberCircle';
 
 const TEXTO_PERGUNTA = 'Quem vai fazer essa alteração?'; // texto fixo definido no RF07
@@ -133,8 +133,13 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
             <Text style={styles.titulo} accessibilityRole="header" accessibilityLabel={TEXTO_PERGUNTA}>
               {estreita ? TEXTO_PERGUNTA : 'Quem vai fazer\nessa alteração?'}
             </Text>
-            <Text style={styles.subtitulo}>Toque no seu nome para confirmar.</Text>
-            {!!acao && <Text style={styles.acao}>Alteração: {acao}</Text>}
+            {/* A ação ("Registrar entrada"…) não aparece na tela; só o leitor de tela a fala. */}
+            <Text
+              style={styles.subtitulo}
+              accessibilityLabel={`Toque no seu nome para confirmar.${acao ? ` Alteração: ${acao}.` : ''}`}
+            >
+              Toque no seu nome para confirmar.
+            </Text>
 
             {carregando && (
               // Três vagas do tamanho dos nomes: a janela não "pula" quando a lista chega.
@@ -189,11 +194,6 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
                 })}
               </View>
             )}
-
-            <View style={styles.aviso}>
-              <IconCheck size={20} color={colors.action} strokeWidth={2.6} />
-              <Text style={styles.textoAviso}>A escolha vale só para esta alteração.</Text>
-            </View>
 
             <Pressable
               accessibilityRole="button"
@@ -326,11 +326,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.warnBg, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 16,
   },
   textoAlerta: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.ink },
-  aviso: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-    backgroundColor: colors.tint, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 16,
-  },
-  textoAviso: { fontFamily: fonts.semibold, fontSize: 16, color: colors.action },
   cancelar: { minHeight: touch, alignItems: 'center', justifyContent: 'center', borderRadius: touch / 2 },
   cancelarPressionado: { backgroundColor: colors.bg },
   textoCancelar: { fontFamily: fonts.semibold, fontSize: 19, color: colors.muted },
