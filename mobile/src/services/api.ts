@@ -13,3 +13,4 @@ export const recebimentosApi = MODULOS_REAIS.recebimentos ? real.recebimentosApi
 export const saidasApi = MODULOS_REAIS.saidas ? real.saidasApi : mock.saidasApi;
 export const relatoriosApi = MODULOS_REAIS.relatorios ? real.relatoriosApi : mock.relatoriosApi;
 export const historicoApi = MODULOS_REAIS.historico ? real.historicoApi : mock.historicoApi;
+export const authApi = MODULOS_REAIS.auth ? real.authApi : mock.authApi;

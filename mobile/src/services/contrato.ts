@@ -10,6 +10,8 @@ import {
 type Dinheiro = number | string; // o Spring pode serializar decimais como número ou texto
 
 export interface ResponsavelDTO { id: ID; name: string }
+/** GET /api/auth/me */
+export interface UsuarioDTO { username: string }
 export interface ClienteDTO {
   id: ID; name: string; otherInfo?: string | null;
   totalToReceive: Dinheiro; totalReceived: Dinheiro; pendingAmount: Dinheiro;

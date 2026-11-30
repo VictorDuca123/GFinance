@@ -1,17 +1,43 @@
 import {
   Cliente, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados, Recebimento,
-  RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm,
+  RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, Usuario,
 } from '../types';
 import {
   ClienteDTO, FornecedorDTO, ListaClientesDTO, PaginaAtividadesDTO, RecebimentoDTO, RelatorioDTO,
-  RelatorioMesDTO, ResponsavelDTO, SaidaDTO,
+  RelatorioMesDTO, ResponsavelDTO, SaidaDTO, UsuarioDTO,
   corpoCliente, corpoPessoa, corpoRecebimento, corpoSaida,
   paraCliente, paraFornecedor, paraPaginaHistorico, paraRecebimento, paraRelatorio, paraRelatorioMes,
   paraResponsavel, paraSaida,
 } from './contrato';
-import { http } from './http';
+import { ApiError, http } from './http';
+import { limparCsrf } from './sessao';
 
 /** Implementação REAL (HTTP). Mesmos nomes, parâmetros e retornos do mockApi.ts. */
+
+/** Login com sessão por cookie (HttpOnly). A senha só passa por aqui, nunca é guardada. */
+export const authApi = {
+  /** POST /api/auth/login → 204 + cookie de sessão. 401 = usuário ou senha incorretos; 423 = bloqueado. */
+  async entrar(usuario: string, senha: string): Promise<void> {
+    await http.post<void>('/api/auth/login', { username: usuario, password: senha }, { rotaDeAcesso: true });
+  },
+  async sair(): Promise<void> {
+    try {
+      await http.post<void>('/api/auth/logout', undefined, { rotaDeAcesso: true });
+    } finally {
+      limparCsrf();
+    }
+  },
+  /** GET /api/auth/me → { username }; null quando não há sessão (401). */
+  async quemSouEu(): Promise<Usuario | null> {
+    try {
+      const d = await http.get<UsuarioDTO>('/api/auth/me', undefined, { rotaDeAcesso: true });
+      return { usuario: d.username };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return null;
+      throw e;
+    }
+  },
+};
 
 export const responsaveisApi = {
   async listar(): Promise<Responsavel[]> {
@@ -67,7 +93,7 @@ export const recebimentosApi = {
   /** chave: Idempotency-Key da operação (a mesma ao tentar de novo depois de falha de rede). */
   async criar(f: RecebimentoForm, responsavelId: ID, chave: string): Promise<Recebimento> {
     return paraRecebimento(await http.post<RecebimentoDTO>(
-      '/api/receipts', corpoRecebimento(f, responsavelId), { 'Idempotency-Key': chave },
+      '/api/receipts', corpoRecebimento(f, responsavelId), { cabecalhos: { 'Idempotency-Key': chave } },
     ));
   },
 };
@@ -80,7 +106,7 @@ export const saidasApi = {
   /** chave: Idempotency-Key da operação (a mesma ao tentar de novo depois de falha de rede). */
   async criar(f: SaidaForm, responsavelId: ID, chave: string): Promise<Saida> {
     return paraSaida(await http.post<SaidaDTO>(
-      '/api/outflows', corpoSaida(f, responsavelId), { 'Idempotency-Key': chave },
+      '/api/outflows', corpoSaida(f, responsavelId), { cabecalhos: { 'Idempotency-Key': chave } },
     ));
   },
 };
