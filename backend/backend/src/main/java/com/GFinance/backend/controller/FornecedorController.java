@@ -21,14 +21,14 @@ public class FornecedorController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public FornecedorResponse criar(@RequestHeader(value = "Idempotency-Key", required = false) String chave,
-                                    @Valid @RequestBody FornecedorRequest dados) {
-        return service.criar(dados, chave);
+    public FornecedorResponse criar(@Valid @RequestBody FornecedorRequest dados) {
+        return service.criar(dados);
     }
 
+    /** GET /api/suppliers?search=maria (opcional) */
     @GetMapping
-    public List<FornecedorResponse> listar() {
-        return service.listar();
+    public List<FornecedorResponse> listar(@RequestParam(required = false) String search) {
+        return service.listar(search);
     }
 
     @GetMapping("/{id}")

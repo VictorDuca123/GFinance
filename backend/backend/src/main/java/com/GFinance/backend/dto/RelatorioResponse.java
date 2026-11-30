@@ -3,11 +3,12 @@ package com.GFinance.backend.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+/** GET /api/reports/period → { startDate, endDate, totalReceipts, totalOutflows, result } */
 public record RelatorioResponse(
-        LocalDate inicio,
-        LocalDate fim,
-        BigDecimal totalRecebimentos,
-        BigDecimal totalSaidas,
-        BigDecimal resultado
+        LocalDate startDate,
+        LocalDate endDate,
+        BigDecimal totalReceipts,
+        BigDecimal totalOutflows,
+        BigDecimal result
 ) {
 }

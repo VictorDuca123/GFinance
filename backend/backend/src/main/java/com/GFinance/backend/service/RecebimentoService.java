@@ -9,56 +9,47 @@ import com.GFinance.backend.repository.RecebimentoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class RecebimentoService {
 
     private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
-    private static final String TIPO = "RECEBIMENTO";
 
     private final RecebimentoRepository repository;
     private final ClienteService clienteService;
     private final ResponsavelService responsavelService;
-    private final IdempotenciaService idempotenciaService;
 
     public RecebimentoService(RecebimentoRepository repository, ClienteService clienteService,
-                              ResponsavelService responsavelService, IdempotenciaService idempotenciaService) {
+                              ResponsavelService responsavelService) {
         this.repository = repository;
         this.clienteService = clienteService;
         this.responsavelService = responsavelService;
-        this.idempotenciaService = idempotenciaService;
     }
 
+    /** Aceita qualquer valor maior que zero, mesmo acima do pendente (não existe crédito). */
     @Transactional
-    public RecebimentoResponse criar(RecebimentoRequest dados, String chave) {
-        Optional<Long> jaCriado = idempotenciaService.buscar(chave, TIPO);
-        if (jaCriado.isPresent()) {
-            return buscar(jaCriado.get());
-        }
+    public RecebimentoResponse criar(RecebimentoRequest dados) {
         Responsavel responsavel = responsavelService.buscarAtivo(dados.responsibleId());
-        Cliente cliente = clienteService.buscarEntidade(dados.clienteId());
+        Cliente cliente = clienteService.buscarEntidade(dados.clientId());
         Recebimento recebimento = new Recebimento();
         recebimento.setCliente(cliente);
-        recebimento.setValor(dados.valor());
-        recebimento.setDataRecebimento(dados.dataRecebimento());
-        recebimento.setInformacoesAdicionais(dados.informacoesAdicionais());
+        recebimento.setValor(dados.amount());
+        recebimento.setDataRecebimento(dados.date());
+        recebimento.setInformacoesAdicionais(dados.additionalInfo());
         recebimento.setResponsavel(responsavel);
         recebimento.setDataHoraRegistro(LocalDateTime.now(FUSO));
-        Recebimento salvo = repository.save(recebimento);
-        idempotenciaService.registrar(chave, TIPO, salvo.getId());
-        return paraResponse(salvo);
+        return paraResponse(repository.save(recebimento));
     }
 
+    /** GET /api/receipts?clientId=&startDate=&endDate= (todos opcionais) */
     @Transactional(readOnly = true)
-    public List<RecebimentoResponse> listar(Long clienteId) {
-        List<Recebimento> lista = (clienteId == null)
-                ? repository.findAllByOrderByDataRecebimentoDescIdDesc()
-                : repository.findByClienteIdOrderByDataRecebimentoDescIdDesc(clienteId);
-        return lista.stream().map(this::paraResponse).toList();
+    public List<RecebimentoResponse> listar(Long clienteId, LocalDate inicio, LocalDate fim) {
+        Periodo.validar(inicio, fim);
+        return repository.filtrar(clienteId, inicio, fim).stream().map(this::paraResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -73,12 +64,9 @@ public class RecebimentoService {
                 r.getId(),
                 r.getCliente().getId(),
                 r.getCliente().getNome(),
-                r.getValor(),
+                Dinheiro.duasCasas(r.getValor()),
                 r.getDataRecebimento(),
-                r.getInformacoesAdicionais(),
-                r.getDataHoraRegistro(),
-                r.getResponsavel().getId(),
-                r.getResponsavel().getNome()
+                r.getInformacoesAdicionais()
         );
     }
 }

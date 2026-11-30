@@ -1,13 +1,12 @@
 package com.GFinance.backend.controller;
 
+import com.GFinance.backend.dto.ClienteListaResponse;
 import com.GFinance.backend.dto.ClienteRequest;
 import com.GFinance.backend.dto.ClienteResponse;
 import com.GFinance.backend.service.ClienteService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/clients")
@@ -21,14 +20,15 @@ public class ClienteController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ClienteResponse criar(@RequestHeader(value = "Idempotency-Key", required = false) String chave,
-                                 @Valid @RequestBody ClienteRequest dados) {
-        return service.criar(dados, chave);
+    public ClienteResponse criar(@Valid @RequestBody ClienteRequest dados) {
+        return service.criar(dados);
     }
 
+    /** GET /api/clients?search=ana&onlyPending=true (os dois são opcionais) */
     @GetMapping
-    public List<ClienteResponse> listar() {
-        return service.listar();
+    public ClienteListaResponse listar(@RequestParam(required = false) String search,
+                                       @RequestParam(defaultValue = "false") boolean onlyPending) {
+        return service.listar(search, onlyPending);
     }
 
     @GetMapping("/{id}")

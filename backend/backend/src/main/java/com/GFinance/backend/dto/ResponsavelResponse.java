@@ -1,4 +1,5 @@
 package com.GFinance.backend.dto;
 
-public record ResponsavelResponse(Long id, String nome) {
+/** GET /api/responsibles → [{ id, name }] */
+public record ResponsavelResponse(Long id, String name) {
 }

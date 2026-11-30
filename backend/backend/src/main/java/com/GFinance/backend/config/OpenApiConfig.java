@@ -15,7 +15,7 @@ public class OpenApiConfig {
                 .version("1.0")
                 .description("API do sistema financeiro GFinance. "
                         + "Datas no formato AAAA-MM-DD, valores com ponto decimal. "
-                        + "Cadastros aceitam o cabeçalho opcional Idempotency-Key. "
+                        + "Todas as rotas /api exigem login (POST /api/auth/login). "
                         + "Erros seguem o formato {status, message, errors: [{field, message}]}."));
     }
 }

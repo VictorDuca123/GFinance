@@ -1,15 +1,14 @@
 package com.GFinance.backend.dto;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 
+/** ClientDTO = { id, name, otherInfo, totalToReceive, totalReceived, pendingAmount } */
 public record ClienteResponse(
         Long id,
-        String nome,
-        String outrasInformacoes,
-        BigDecimal totalAReceber,
-        LocalDateTime dataHoraRegistro,
-        Long responsavelId,
-        String responsavelNome
+        String name,
+        String otherInfo,
+        BigDecimal totalToReceive,
+        BigDecimal totalReceived,
+        BigDecimal pendingAmount
 ) {
 }

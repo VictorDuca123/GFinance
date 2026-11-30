@@ -20,7 +20,7 @@ public class Cliente {
     @Column(name = "outras_informacoes", length = 255)
     private String outrasInformacoes;
 
-    @Column(name = "total_a_receber", insertable = false, updatable = false)
+    @Column(name = "total_a_receber", nullable = false, precision = 12, scale = 2)
     private BigDecimal totalAReceber;
 
     @Column(name = "data_hora_registro", nullable = false, updatable = false)
@@ -36,6 +36,7 @@ public class Cliente {
     public String getOutrasInformacoes() { return outrasInformacoes; }
     public void setOutrasInformacoes(String outrasInformacoes) { this.outrasInformacoes = outrasInformacoes; }
     public BigDecimal getTotalAReceber() { return totalAReceber; }
+    public void setTotalAReceber(BigDecimal totalAReceber) { this.totalAReceber = totalAReceber; }
     public LocalDateTime getDataHoraRegistro() { return dataHoraRegistro; }
     public void setDataHoraRegistro(LocalDateTime dataHoraRegistro) { this.dataHoraRegistro = dataHoraRegistro; }
     public Responsavel getResponsavel() { return responsavel; }
