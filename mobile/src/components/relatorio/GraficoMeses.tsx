@@ -1,8 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Animated, {
+  Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming,
+} from 'react-native-reanimated';
 import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { colors, fonts } from '../../constants/theme';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { formatCurrency } from '../../utils/format';
 import { MesGrafico, valorCompacto } from '../../utils/relatorio';
 
@@ -33,6 +37,28 @@ export function GraficoMeses({ meses }: { meses: MesGrafico[] }) {
   const barra = Math.min(40, coluna * 0.24);
   const centro = (i: number) => coluna * i + coluna / 2;
   const pontosLucro = meses.map((m, i) => `${centro(i)},${y(m.lucro)}`).join(' ');
+
+  // Tocar num mês: o balão do lucro aparece com um pequeno "pop" (220 ms, passa um pouco de 1 e assenta).
+  // Com "Remover animações": só fade de 150 ms. No primeiro desenho não anima.
+  const reduzir = useReduceMotion();
+  const pop = useSharedValue(1);
+  const primeiro = useRef(true);
+  useEffect(() => {
+    if (primeiro.current) {
+      primeiro.current = false;
+      return;
+    }
+    pop.set(0);
+    pop.set(withTiming(1, {
+      duration: reduzir ? 150 : 220,
+      easing: reduzir ? Easing.linear : Easing.out(Easing.back(2.2)),
+      reduceMotion: ReduceMotion.Never,
+    }));
+  }, [selecionado, reduzir, pop]);
+  const estiloPop = useAnimatedStyle(() => ({
+    opacity: Math.min(1, 0.35 + pop.get() * 0.65),
+    transform: [{ scale: reduzir ? 1 : 0.86 + pop.get() * 0.14 }],
+  }));
 
   const atual = meses[selecionado];
   const prejuizo = atual && atual.lucro < 0;
@@ -81,14 +107,14 @@ export function GraficoMeses({ meses }: { meses: MesGrafico[] }) {
 
         {/* Destaque do mês escolhido, no alto da coluna (canvas: pílula em degradê). */}
         {largura > 0 && atual && (
-          <View
-            style={[styles.destaque, { left: Math.min(Math.max(centro(selecionado) - 120, 0), Math.max(largura - 240, 0)) }]}
+          <Animated.View
+            style={[styles.destaque, { left: Math.min(Math.max(centro(selecionado) - 120, 0), Math.max(largura - 240, 0)) }, estiloPop]}
             pointerEvents="none"
           >
             <LinearGradient colors={[colors.forest, colors.action]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
             <Text style={styles.destaqueRotulo}>{prejuizo ? 'Prejuízo' : 'Lucro'} de {atual.nome}</Text>
             <Text style={styles.destaqueValor}>{formatCurrency(Math.abs(atual.lucro))}</Text>
-          </View>
+          </Animated.View>
         )}
 
         {/* Uma área de toque por mês, por cima do desenho. */}
