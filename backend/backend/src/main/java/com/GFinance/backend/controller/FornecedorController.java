@@ -21,8 +21,9 @@ public class FornecedorController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public FornecedorResponse criar(@Valid @RequestBody FornecedorRequest dados) {
-        return service.criar(dados);
+    public FornecedorResponse criar(@RequestHeader(value = "Idempotency-Key", required = false) String chave,
+                                    @Valid @RequestBody FornecedorRequest dados) {
+        return service.criar(dados, chave);
     }
 
     @GetMapping

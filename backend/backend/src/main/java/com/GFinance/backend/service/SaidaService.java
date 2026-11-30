@@ -11,25 +11,33 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class SaidaService {
 
     private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
+    private static final String TIPO = "SAIDA";
 
     private final SaidaRepository repository;
     private final FornecedorService fornecedorService;
     private final ResponsavelService responsavelService;
+    private final IdempotenciaService idempotenciaService;
 
     public SaidaService(SaidaRepository repository, FornecedorService fornecedorService,
-                        ResponsavelService responsavelService) {
+                        ResponsavelService responsavelService, IdempotenciaService idempotenciaService) {
         this.repository = repository;
         this.fornecedorService = fornecedorService;
         this.responsavelService = responsavelService;
+        this.idempotenciaService = idempotenciaService;
     }
 
     @Transactional
-    public SaidaResponse criar(SaidaRequest dados) {
+    public SaidaResponse criar(SaidaRequest dados, String chave) {
+        Optional<Long> jaCriado = idempotenciaService.buscar(chave, TIPO);
+        if (jaCriado.isPresent()) {
+            return buscar(jaCriado.get());
+        }
         Responsavel responsavel = responsavelService.buscarAtivo(dados.responsibleId());
         Saida saida = new Saida();
         saida.setDescricao(dados.descricao().trim());
@@ -40,7 +48,9 @@ public class SaidaService {
         }
         saida.setResponsavel(responsavel);
         saida.setDataHoraRegistro(LocalDateTime.now(FUSO));
-        return paraResponse(repository.save(saida));
+        Saida salva = repository.save(saida);
+        idempotenciaService.registrar(chave, TIPO, salva.getId());
+        return paraResponse(salva);
     }
 
     @Transactional(readOnly = true)

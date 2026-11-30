@@ -21,8 +21,9 @@ public class RecebimentoController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public RecebimentoResponse criar(@Valid @RequestBody RecebimentoRequest dados) {
-        return service.criar(dados);
+    public RecebimentoResponse criar(@RequestHeader(value = "Idempotency-Key", required = false) String chave,
+                                     @Valid @RequestBody RecebimentoRequest dados) {
+        return service.criar(dados, chave);
     }
 
     @GetMapping

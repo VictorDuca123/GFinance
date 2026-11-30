@@ -21,8 +21,9 @@ public class SaidaController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public SaidaResponse criar(@Valid @RequestBody SaidaRequest dados) {
-        return service.criar(dados);
+    public SaidaResponse criar(@RequestHeader(value = "Idempotency-Key", required = false) String chave,
+                               @Valid @RequestBody SaidaRequest dados) {
+        return service.criar(dados, chave);
     }
 
     @GetMapping

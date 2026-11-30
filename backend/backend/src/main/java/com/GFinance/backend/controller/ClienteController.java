@@ -21,8 +21,9 @@ public class ClienteController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ClienteResponse criar(@Valid @RequestBody ClienteRequest dados) {
-        return service.criar(dados);
+    public ClienteResponse criar(@RequestHeader(value = "Idempotency-Key", required = false) String chave,
+                                 @Valid @RequestBody ClienteRequest dados) {
+        return service.criar(dados, chave);
     }
 
     @GetMapping
