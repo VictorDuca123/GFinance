@@ -99,3 +99,13 @@ export const IconEyeOff = (p: IconProps) => (
 export const IconLogout = (p: IconProps) => (
   <Base {...p}><Path d="M14 4.5H7A2.5 2.5 0 004.5 7v10A2.5 2.5 0 007 19.5h7" /><Path d="M15.5 8l4 4-4 4M19.5 12H10" /></Base>
 );
+/** Pessoa (campo Usuário), cadeado (campo Senha) e escudo (rodapé do login). */
+export const IconUser = (p: IconProps) => (
+  <Base {...p}><Circle cx={12} cy={8.5} r={3.8} /><Path d="M4.5 20a7.5 7.5 0 0115 0" /></Base>
+);
+export const IconLock = (p: IconProps) => (
+  <Base {...p}><Rect x={5} y={10.5} width={14} height={10} rx={2.5} /><Path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5" /></Base>
+);
+export const IconShield = (p: IconProps) => (
+  <Base {...p}><Path d="M12 3.5l7 2.6v5.4c0 4.4-3 7.8-7 9-4-1.2-7-4.6-7-9V6.1l7-2.6z" /><Path d="M9 12l2.2 2.2L15.2 10" /></Base>
+);

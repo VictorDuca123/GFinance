@@ -54,6 +54,14 @@ export const colors = {
   redSoft: '#E0735F', // ícone de saídas
   redTint: '#FDE8E6',
   errorFieldBg: '#FDF1EF', // fundo do campo com erro no login (canvas, tela 15)
+  // Login e mini calendário (canvas, telas 14 a 16)
+  textSoft: '#4A4F47', // subtítulos sobre branco
+  textFaint: '#6A7066', // rodapés, dias da semana
+  fieldBg: '#F5F7F4', // campo do login sem foco
+  fieldBorder: '#E3E8DF',
+  lucroClaro: '#D6EBC8', // "+30%" no cartão de vidro do login
+  outroMes: '#B5BAB2', // dias de outro mês no calendário
+  linhaSuave: '#EEF1EB',
   redTintSoft: '#FDF1EF',
   redBorder: '#F4CBC6',
   error: '#B3261E',
