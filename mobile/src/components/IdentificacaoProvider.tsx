@@ -110,7 +110,7 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
     responsaveisApi
       .listar()
       .then((r) => ativo && setLista(r))
-      .catch(() => ativo && setErro('Não foi possível carregar os nomes. Confira a conexão com a internet e toque em "Tentar novamente".'))
+      .catch(() => ativo && setErro('Não foi possível carregar os nomes. Confira a conexão com a internet e toque em "Tentar de novo".'))
       .finally(() => ativo && setCarregando(false));
     return () => {
       ativo = false;
@@ -152,7 +152,7 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
               <View style={styles.bloco}>
                 <ErrorBanner message={erro} />
                 <Text style={styles.acao}>Sem escolher um nome, nada é salvo. O que você preencheu continua na tela.</Text>
-                <Button label="Tentar novamente" onPress={() => setTentativa((t) => t + 1)} />
+                <Button label="Tentar de novo" onPress={() => setTentativa((t) => t + 1)} />
               </View>
             )}
 

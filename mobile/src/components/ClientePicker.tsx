@@ -6,11 +6,11 @@ import { useDebounce } from '../hooks/useDebounce';
 import { useScreenData } from '../hooks/useScreenData';
 import { clientesApi } from '../services/api';
 import { Cliente } from '../types';
+import { formatCurrency } from '../utils/format';
 import { Badge } from './Badge';
 import { Button } from './Button';
+import { EstadoErro, EstadoVazio, Esqueleto } from './EstadosLista';
 import { IconChevronDown, IconSearch, IconWarning } from './icons';
-import { Avatar } from './NumberCircle';
-import { StateView } from './StateView';
 
 interface Props {
   selecionado: Cliente | null;
@@ -73,13 +73,16 @@ export function ClientePicker({ selecionado, onSelect, erro }: Props) {
               />
             </View>
             <View style={styles.lista}>
-              <StateView
-                loading={loading && !data}
-                error={error}
-                empty={!!data && data.itens.length === 0}
-                emptyMessage="Nenhum cliente encontrado."
-                onRetry={reload}
-              >
+              {loading && !data ? (
+                <Esqueleto linhas={4} />
+              ) : error ? (
+                <EstadoErro mensagem={error} onRetry={reload} />
+              ) : data && data.itens.length === 0 ? (
+                <EstadoVazio
+                  titulo={busca.trim() ? 'Nenhum cliente encontrado' : 'Nenhum cliente ainda'}
+                  texto={busca.trim() ? 'Confira o nome digitado na busca.' : 'Cadastre o cliente em Clientes antes de registrar a entrada.'}
+                />
+              ) : (
                 <FlatList
                   data={data?.itens ?? []}
                   keyExtractor={(c) => String(c.id)}
@@ -88,17 +91,18 @@ export function ClientePicker({ selecionado, onSelect, erro }: Props) {
                   renderItem={({ item }) => (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`${item.nome}. ${item.valorPendente > 0 ? 'Com valor pendente' : 'Em dia'}`}
+                      accessibilityLabel={`${item.nome}. ${item.valorPendente > 0 ? `Pendente: ${formatCurrency(item.valorPendente)}` : 'Em dia'}`}
                       onPress={() => escolher(item)}
                       style={({ pressed }) => [styles.linha, pressed && styles.linhaPressionada]}
                     >
-                      <Avatar nome={item.nome} />
                       <Text style={styles.nome} numberOfLines={2}>{item.nome}</Text>
-                      {item.valorPendente > 0 ? <Badge tipo="pending" valor={item.valorPendente} /> : <Badge tipo="ok" />}
+                      {item.valorPendente > 0
+                        ? <Badge tipo="pendente" valor={item.valorPendente} />
+                        : <Badge tipo="neutro" texto="Em dia" />}
                     </Pressable>
                   )}
                 />
-              </StateView>
+              )}
             </View>
             <Button label="Cancelar" variant="ghost" onPress={() => setAberto(false)} />
           </View>
@@ -136,9 +140,10 @@ const styles = StyleSheet.create({
   itens: { gap: 12, paddingVertical: 4 },
   linha: {
     flexDirection: 'row', alignItems: 'center', gap: 16,
-    minHeight: 76, borderRadius: radius.field, paddingHorizontal: 16, paddingVertical: 12,
+    minHeight: 76, borderRadius: radius.row, paddingHorizontal: 22, paddingVertical: 12,
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderSoft,
   },
-  linhaPressionada: { borderColor: colors.action, backgroundColor: colors.tint },
-  nome: { flex: 1, fontFamily: fonts.bold, fontSize: 19, color: colors.ink },
+  // Mesmo "escurecer o fundo" das linhas de lista.
+  linhaPressionada: { backgroundColor: colors.pressedRow },
+  nome: { flex: 1, fontFamily: fonts.bold, fontSize: 20, color: colors.ink },
 });

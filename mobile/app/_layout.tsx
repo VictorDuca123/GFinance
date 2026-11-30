@@ -31,11 +31,10 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: colors.primary },
-          headerTintColor: colors.text,
-          headerTitleStyle: { fontSize: 22, fontWeight: '700' },
-          headerBackTitle: 'Voltar',
-          contentStyle: { backgroundColor: colors.background },
+          // Cada tela desenha o próprio topo (voltar + título), como no canvas.
+          headerShown: false,
+          // Fundo musgo por trás das telas: na troca de tela nada pisca em branco.
+          contentStyle: { backgroundColor: colors.forest },
         }}
       />
     </IdentificacaoProvider>

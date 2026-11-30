@@ -1,18 +1,17 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
-import { AppButton } from '../../../src/components/AppButton';
-import { Card } from '../../../src/components/Card';
-import { Screen } from '../../../src/components/Screen';
-import { StateView } from '../../../src/components/StateView';
-import { Body, Muted, Strong, Subtitle, Title } from '../../../src/components/Typography';
-import { spacing } from '../../../src/constants/theme';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { Button } from '../../../src/components/Button';
+import { EstadoErro, Esqueleto } from '../../../src/components/EstadosLista';
+import { LinhaMovimento } from '../../../src/components/LinhaMovimento';
+import { TelaMusgo } from '../../../src/components/TelaMusgo';
+import { colors, fonts, radius, shadow } from '../../../src/constants/theme';
 import { useScreenData } from '../../../src/hooks/useScreenData';
 import { clientesApi, recebimentosApi } from '../../../src/services/api';
-import { formatCurrency, formatDate } from '../../../src/utils/format';
-import { useIniciarOperacao } from '../../../src/hooks/useIniciarOperacao';
+import { formatCurrency } from '../../../src/utils/format';
 
+/** Detalhe do cliente: os três totais, as ações e as entradas dele. */
 export default function ClienteDetalheScreen() {
-  const iniciar = useIniciarOperacao();
+  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const clienteId = Number(id);
 
@@ -24,41 +23,81 @@ export default function ClienteDetalheScreen() {
     return { cliente, recebimentos };
   }, [clienteId]);
 
+  // As duas ações perguntam "Quem vai fazer essa alteração?" só ao salvar.
+  const editar = () => router.push({ pathname: '/clientes/[id]/editar', params: { id: String(clienteId) } });
+  const registrar = () => router.push({ pathname: '/recebimentos/novo', params: { clienteId: String(clienteId) } });
+
+  if (!data) {
+    return (
+      <TelaMusgo titulo="Cliente">
+        {error ? <EstadoErro mensagem={error} onRetry={reload} /> : loading ? <Esqueleto linhas={3} /> : null}
+      </TelaMusgo>
+    );
+  }
+
+  const { cliente, recebimentos } = data;
   return (
-    <Screen>
-      <Stack.Screen options={{ title: 'Cliente' }} />
-      <StateView loading={loading && !data} error={error} onRetry={reload}>
-        {data && (
-          <>
-            <Title>{data.cliente.nome}</Title>
-            {!!data.cliente.outrasInformacoes && <Body>{data.cliente.outrasInformacoes}</Body>}
+    <TelaMusgo
+      titulo={cliente.nome}
+      subtitulo={cliente.outrasInformacoes || undefined}
+      acao={(
+        <View style={styles.acoes}>
+          <Button label="Editar cliente" variant="outline" onPress={editar} />
+          <Button label="Registrar entrada" onPress={registrar} elevated />
+        </View>
+      )}
+    >
+      <View style={styles.totais}>
+        <Total rotulo="Total a receber" valor={cliente.totalAReceber} fundo={colors.surface} />
+        <Total rotulo="Recebido" valor={cliente.totalRecebido} fundo={colors.tint} cor={colors.action} />
+        <Total
+          rotulo={cliente.valorPendente > 0 ? 'Pendente' : 'Pendente (em dia)'}
+          valor={cliente.valorPendente}
+          fundo={cliente.valorPendente > 0 ? colors.pendingBg : colors.surface}
+        />
+      </View>
 
-            <Card>
-              <View style={styles.linha}><Muted>Total a receber</Muted><Strong>{formatCurrency(data.cliente.totalAReceber)}</Strong></View>
-              <View style={styles.linha}><Muted>Total recebido</Muted><Strong>{formatCurrency(data.cliente.totalRecebido)}</Strong></View>
-              <View style={styles.linha}><Muted>Valor pendente</Muted><Strong>{formatCurrency(data.cliente.valorPendente)}</Strong></View>
-            </Card>
-
-            <AppButton label="Editar cliente" variant="secondary" onPress={() => iniciar('Editar cliente', { pathname: '/clientes/[id]/editar', params: { id: String(clienteId) } })} />
-            <AppButton label="Registrar entrada" onPress={() => iniciar('Registrar entrada', { pathname: '/recebimentos/novo', params: { clienteId: String(clienteId) } })} />
-            <Subtitle>Entradas</Subtitle>
-            {data.recebimentos.length === 0 ? (
-              <Muted>Nenhuma entrada registrada para este cliente.</Muted>
-            ) : (
-              data.recebimentos.map((r) => (
-                <Card key={r.id}>
-                  <Strong>{formatCurrency(r.valor)}</Strong>
-                  <Muted>{formatDate(r.data)}{r.informacoesAdicionais ? ` · ${r.informacoesAdicionais}` : ''}</Muted>
-                </Card>
-              ))
+      <View style={[styles.cartao, styles.cartaoLista]}>
+        <Text style={styles.tituloLista} accessibilityRole="header">Entradas deste cliente</Text>
+        {recebimentos.length === 0 ? (
+          <Text style={styles.vazio}>Nenhuma entrada registrada para este cliente.</Text>
+        ) : (
+          <FlatList
+            data={recebimentos}
+            keyExtractor={(r) => String(r.id)}
+            refreshing={loading}
+            onRefresh={reload}
+            renderItem={({ item }) => (
+              <LinhaMovimento tipo="entrada" valor={item.valor} data={item.data} detalhe={item.informacoesAdicionais} />
             )}
-          </>
+          />
         )}
-      </StateView>
-    </Screen>
+      </View>
+    </TelaMusgo>
+  );
+}
+
+/** Cartão de um total: rótulo pequeno e valor grande (cor de fundo + palavra, nunca só a cor). */
+function Total({ rotulo, valor, fundo, cor = colors.ink }: { rotulo: string; valor: number; fundo: string; cor?: string }) {
+  return (
+    <View style={[styles.cartao, styles.total, { backgroundColor: fundo }]} accessible accessibilityLabel={`${rotulo}: ${formatCurrency(valor)}`}>
+      <Text style={styles.rotuloTotal}>{rotulo}</Text>
+      <Text style={[styles.valorTotal, { color: cor }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(valor)}</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  linha: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  totais: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+  cartao: {
+    backgroundColor: colors.surface, borderRadius: radius.sheet, borderWidth: 1, borderColor: colors.borderSoft,
+    padding: 20, ...shadow.card,
+  },
+  total: { flexGrow: 1, flexBasis: 220, gap: 6, borderRadius: 18 },
+  rotuloTotal: { fontFamily: fonts.bold, fontSize: 16, color: colors.muted },
+  valorTotal: { fontFamily: fonts.heavy, fontSize: 28, fontVariant: ['tabular-nums'] },
+  cartaoLista: { flex: 1, paddingHorizontal: 28, paddingBottom: 8, overflow: 'hidden' },
+  tituloLista: { fontFamily: fonts.bold, fontSize: 19, color: colors.ink, paddingBottom: 4 },
+  vazio: { fontFamily: fonts.semibold, fontSize: 17, color: colors.muted, paddingVertical: 16 },
 });
