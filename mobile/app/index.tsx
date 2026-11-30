@@ -1,5 +1,5 @@
-import { Href, Stack, useFocusEffect, useRouter } from 'expo-router';
-import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Href, Stack, useRouter } from 'expo-router';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GradientBackground } from '../src/components/GradientBackground';
@@ -12,8 +12,6 @@ import { APP_NAME } from '../src/constants/config';
 import { colors, fonts, gutter, radius } from '../src/constants/theme';
 import { usePressMotion } from '../src/hooks/usePressMotion';
 import { useReduceMotion } from '../src/hooks/useReduceMotion';
-import { clientesApi } from '../src/services/api';
-import { formatCurrency } from '../src/utils/format';
 
 interface Modulo {
   id: string;
@@ -37,32 +35,11 @@ const LARGURA_DUAS_COLUNAS = 600;
 const ATRASO_NAVEGAR_MS = 450; // deixa o card escolhido aparecer em destaque antes de trocar de tela
 const DURACAO_DESTAQUE_MS = 1400;
 
-type Total = { estado: 'carregando' } | { estado: 'ok'; valor: number } | { estado: 'erro' };
-
-/** Total a receber de todos os clientes. Recarrega sempre que a tela inicial volta a aparecer. */
-function useTotalAReceber(): Total {
-  const [total, setTotal] = useState<Total>({ estado: 'carregando' });
-  useFocusEffect(
-    useCallback(() => {
-      let ativo = true;
-      clientesApi
-        .listar()
-        .then((r) => ativo && setTotal({ estado: 'ok', valor: r.totalGeralPendente }))
-        .catch(() => ativo && setTotal({ estado: 'erro' }));
-      return () => {
-        ativo = false;
-      };
-    }, []),
-  );
-  return total;
-}
-
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const reduzir = useReduceMotion();
-  const total = useTotalAReceber();
 
   const largo = width >= LARGURA_LARGA;
   const duasColunas = width >= LARGURA_DUAS_COLUNAS;
@@ -94,10 +71,7 @@ export default function HomeScreen() {
           { paddingHorizontal: margem, paddingTop: largo ? Math.max(insets.top + 24, 70) : insets.top + 24, paddingBottom: insets.bottom + 40 },
         ]}
       >
-        <View style={styles.topo}>
-          <LogoMark />
-          <TotalAReceber total={total} />
-        </View>
+        <LogoMark />
 
         <Text style={[styles.titulo, !largo && styles.tituloEstreito]} accessibilityRole="header">
           Olá! O que vamos fazer hoje?
@@ -173,39 +147,9 @@ function Atalho({ titulo, descricao, circulo, icone, onPress, empilhado }: Atalh
   );
 }
 
-function TotalAReceber({ total }: { total: Total }) {
-  // Sem resposta da API não mostramos número nenhum (nunca um valor inventado).
-  const valor = total.estado === 'ok' ? formatCurrency(total.valor) : total.estado === 'erro' ? 'Indisponível agora' : 'Carregando…';
-  const falado = total.estado === 'ok'
-    ? `Total a receber dos clientes: ${valor}`
-    : total.estado === 'erro' ? 'Total a receber indisponível agora' : 'Carregando o total a receber';
-  return (
-    <View style={styles.total} accessible accessibilityLabel={falado}>
-      <Text style={styles.rotuloTotal}>Total a receber</Text>
-      <Text
-        style={[styles.valorTotal, total.estado !== 'ok' && styles.valorTotalSemDado]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-      >
-        {valor}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: colors.forest },
   conteudo: { width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 28 },
-
-  topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
-  total: {
-    flexDirection: 'row', alignItems: 'baseline', gap: 12, flexShrink: 1,
-    minHeight: 48, paddingVertical: 10, paddingHorizontal: 20,
-    borderRadius: radius.pill, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder,
-  },
-  rotuloTotal: { fontFamily: fonts.semibold, fontSize: 16, color: colors.onDarkMuted },
-  valorTotal: { flexShrink: 1, fontFamily: fonts.heavy, fontSize: 20, color: colors.yellow, fontVariant: ['tabular-nums'] },
-  valorTotalSemDado: { fontFamily: fonts.semibold, fontSize: 16, color: colors.onDark },
 
   titulo: { fontFamily: fonts.heavy, fontSize: 40, lineHeight: 46, color: colors.onDark, marginTop: 2 },
   tituloEstreito: { fontSize: 34, lineHeight: 40 },
