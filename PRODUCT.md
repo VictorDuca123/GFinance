@@ -45,7 +45,7 @@ O GFinance (antes chamado ProFin) centraliza o controle financeiro do negócio n
 - **Termos do produto** (usar sempre estes): responsável, entrada (nas telas; o código e a API ainda usam "recebimento"), pagamentos (nas telas; o código usa "fornecedores"), saída, valor pendente, resultado, histórico, "Quem vai fazer essa alteração?".
 - **Dinheiro:** valores em BRL ("R$ 1.234,56"), calculados pelo backend com DECIMAL. O app não recalcula totais oficiais. Datas aparecem como dd/mm/aaaa.
 - **Estados obrigatórios em toda tela:** carregando, lista vazia, erro com "Tentar novamente" e confirmação (RNF05).
-- **Desfazer:** a gravação é adiada por alguns segundos depois de "Salvar", com "Desfazer" e contagem. Desfazer cancela antes de enviar; o fim do tempo ou "Concluir" envia. Sair da tela durante a contagem envia. "Registrado" só aparece depois da resposta do servidor (RF14). Não existe estorno depois de gravado (a API não tem essa rota).
+- **Salvar:** a pessoa toca em Salvar, escolhe o nome e o app envia na hora. Não existe Desfazer nem espera. "Registrado com sucesso" só aparece depois da resposta do servidor (RF14). Não existe estorno depois de gravado (a API não tem essa rota).
 - **Gravações:** nunca são repetidas automaticamente. Se a conexão cair durante o envio, a mensagem manda conferir a lista antes de tentar de novo.
 - **Stack fixa (RNF02):** React Native + Expo + TypeScript + Expo Router. Sem novas dependências sem decisão explícita.
 - **Ainda não decidido pela equipe:** campos extras de cliente e fornecedor, regra de cobrança do "total a receber" e adoção de PIN.
