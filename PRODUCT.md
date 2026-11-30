@@ -39,9 +39,9 @@ O GFinance (antes chamado ProFin) centraliza o controle financeiro do negócio n
   - Clientes: cadastro, consulta, edição e valor pendente abaixo do nome; R$ 0,00 quando não há pendência.
   - Recebimentos: vinculados a um cliente. O valor é livre, independente do quanto o cliente deve (pode passar do pendente, e cliente em dia também recebe). O formulário só mostra o pendente como informação; a dívida se consulta em Clientes.
   - Fornecedores: sem controle de pendências. Nas telas se chama **"Pagamentos"** ("Novo pagamento"); rotas, código e API continuam "fornecedores".
-  - Saídas/despesas: sem controle de pendências.
+  - Saídas/despesas: sem controle de pendências. A saída guarda só descrição, valor e data: não é ligada a um fornecedor, então "pago" e "a pagar" do canvas não aparecem (pedido à equipe do backend).
   - Relatórios por período: total de recebimentos, total de saídas e resultado, que pode ser negativo.
-  - Histórico: somente leitura, do mais recente para o mais antigo.
+  - Histórico: somente leitura, do mais recente para o mais antigo. Mostra quem, o que fez (tipo e nº do registro) e quando; o nome do registro, o valor e o "antes → depois" do canvas dependem de campos que a API ainda não tem.
 - **Termos do produto** (usar sempre estes): responsável, entrada (nas telas; o código e a API ainda usam "recebimento"), pagamentos (nas telas; o código usa "fornecedores"), saída, valor pendente, resultado, histórico, "Quem vai fazer essa alteração?".
 - **Dinheiro:** valores em BRL ("R$ 1.234,56"), calculados pelo backend com DECIMAL. O app não recalcula totais oficiais. Datas aparecem como dd/mm/aaaa.
 - **Estados obrigatórios em toda tela:** carregando, lista vazia, erro com "Tentar novamente" e confirmação (RNF05).
