@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Href, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { ComponentRef, ReactNode, Ref, RefObject, useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FundoMusgo } from '../src/components/FundoMusgo';
@@ -217,7 +217,20 @@ function medirCentro(card: ElementoView | null | undefined, raiz: RefObject<Elem
   });
 }
 
-/** "Sair" discreto (ícone + texto): encerra a sessão e volta ao login. */
+/** Pergunta "Sair do GFinance?" antes de encerrar (um toque sem querer não desconecta o tablet). */
+function confirmarSaida(sair: () => void) {
+  // Na web, o Alert do React Native não mostra botões: usa a confirmação do navegador.
+  if (Platform.OS === 'web') {
+    if (window.confirm('Sair do GFinance?')) sair();
+    return;
+  }
+  Alert.alert('Sair do GFinance?', undefined, [
+    { text: 'Cancelar', style: 'cancel' },
+    { text: 'Sair', style: 'destructive', onPress: sair },
+  ]);
+}
+
+/** "Sair" discreto (ícone + texto): pede confirmação, encerra a sessão e volta ao login. */
 function BotaoSair() {
   const { sair } = useSessao();
   const [saindo, setSaindo] = useState(false);
@@ -228,11 +241,11 @@ function BotaoSair() {
       accessibilityHint="Encerra a sessão neste aparelho e volta para a tela de entrar"
       accessibilityState={{ busy: saindo, disabled: saindo }}
       disabled={saindo}
-      onPress={async () => {
+      onPress={() => confirmarSaida(async () => {
         setSaindo(true);
         await sair();
         setSaindo(false);
-      }}
+      })}
       style={({ pressed }) => [styles.sair, pressed && styles.sairPressionado]}
     >
       <IconLogout size={22} color="rgba(255,255,255,0.82)" strokeWidth={2.2} />

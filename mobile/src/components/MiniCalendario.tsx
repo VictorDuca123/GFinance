@@ -213,6 +213,7 @@ function MiniCalendario({ ancora, selecionado, onEscolher, onFechar }: Calendari
                 accessibilityLabel={`${NOMES_DIAS[i % 7]}, ${formatDateLong(d.iso)}${ehHoje ? ', hoje' : ''}`}
                 accessibilityState={{ selected: escolhido }}
                 onPress={() => escolher(d.iso)}
+                hitSlop={{ top: 2, bottom: 2 }} // 44 dp visíveis, 48 dp de toque (o espaço entre linhas é 4)
                 style={({ pressed }) => [
                   styles.dia,
                   ehHoje && !escolhido && styles.diaHoje,

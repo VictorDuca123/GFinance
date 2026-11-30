@@ -99,10 +99,15 @@ async function requisitar<T>(metodo: Metodo, caminho: string, { params, body, ca
     texto = await resposta.text();
   } catch {
     // Sem nova tentativa automática: quem decide tentar de novo é a pessoa (RF14).
+    // Entrada e saída (com Idempotency-Key) e edições (PUT) podem ser repetidas sem duplicar;
+    // um cadastro novo (POST sem chave) precisa ser conferido na lista antes.
+    const repetirEhSeguro = metodo === 'PUT' || !!cabecalhos?.['Idempotency-Key'];
     throw new ApiError(
-      metodo === 'GET'
+      metodo === 'GET' || rotaDeAcesso
         ? 'Sem conexão com o servidor. Verifique a internet e tente novamente.'
-        : 'Não foi possível confirmar o envio. Confira na lista se o registro foi salvo antes de tentar de novo.',
+        : repetirEhSeguro
+          ? 'Não foi possível confirmar o envio. Verifique a internet e tente de novo: se já tinha sido salvo, não será registrado duas vezes.'
+          : 'Não foi possível confirmar o envio. Confira na lista se o cadastro foi salvo antes de tentar de novo.',
       'conexao',
     );
   } finally {

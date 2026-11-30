@@ -127,6 +127,7 @@ export function TelaLogin({ usuarioInicial = '', avisoInicial = null, onEntrou }
               accessibilityRole="button"
               accessibilityLabel={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
               onPress={() => setMostrarSenha((m) => !m)}
+              hitSlop={2} // 44 dp visíveis, 48 dp de toque
               style={({ pressed }) => [styles.olho, pressed && styles.olhoPressionado]}
             >
               {mostrarSenha
@@ -151,7 +152,8 @@ export function TelaLogin({ usuarioInicial = '', avisoInicial = null, onEntrou }
 
       <View style={styles.esqueceu}>
         <Text style={styles.textoEsqueceu}>Esqueceu a senha?</Text>
-        <Text style={styles.textoEsqueceuForte}>Fale com quem cuida do sistema.</Text>
+        {/* Mesmo estilo da linha de cima: não é link (tocar não faz nada). */}
+        <Text style={styles.textoEsqueceu}>Fale com quem cuida do sistema.</Text>
       </View>
 
       <View style={styles.protegido}>
@@ -380,7 +382,6 @@ const styles = StyleSheet.create({
 
   esqueceu: { gap: 2, marginTop: 6 },
   textoEsqueceu: { fontFamily: fonts.medium, fontSize: 16, color: colors.textSoft },
-  textoEsqueceuForte: { fontFamily: fonts.bold, fontSize: 16, color: colors.action },
   protegido: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 'auto', paddingTop: 32 },
   textoProtegido: { fontFamily: fonts.semibold, fontSize: 16, color: colors.textFaint },
 
