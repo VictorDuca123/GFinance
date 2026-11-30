@@ -32,7 +32,7 @@ export default function FornecedorDetalheScreen() {
       acao={(
         <View style={styles.acoes}>
           <Button label="Editar pagamento" variant="outline" onPress={editar} />
-          <Button label="Registrar saída" tom="vermelho" onPress={registrarSaida} elevated />
+          <Button label="Registrar saída" tom="vermelho" onPress={registrarSaida} />
         </View>
       )}
     >
