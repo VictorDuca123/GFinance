@@ -15,11 +15,15 @@ export interface ClienteDTO {
   totalToReceive: Dinheiro; totalReceived: Dinheiro; pendingAmount: Dinheiro;
 }
 export interface ListaClientesDTO { items: ClienteDTO[]; totalPending: Dinheiro }
-export interface FornecedorDTO { id: ID; name: string; otherInfo?: string | null }
+/** totalPaid: NOVO (pedido à Pessoa A) — soma das saídas do fornecedor. */
+export interface FornecedorDTO { id: ID; name: string; otherInfo?: string | null; totalPaid?: Dinheiro | null }
 export interface RecebimentoDTO {
   id: ID; clientId: ID; clientName: string; amount: Dinheiro; date: string; additionalInfo?: string | null;
 }
-export interface SaidaDTO { id: ID; description: string; amount: Dinheiro; date: string }
+/** supplierId e supplierName: NOVOS (pedido à Pessoa A). description passou a ser opcional. */
+export interface SaidaDTO {
+  id: ID; supplierId: ID; supplierName: string; description?: string | null; amount: Dinheiro; date: string;
+}
 export interface AtividadeDTO {
   id: ID; responsibleName: string; action: AcaoHistorico; recordType: TipoRegistro; recordId: ID; dateTime: string;
 }
@@ -42,7 +46,11 @@ export const paraCliente = (d: ClienteDTO): Cliente => ({
 });
 
 export const paraFornecedor = (d: FornecedorDTO): Fornecedor => ({
-  id: d.id, nome: d.name, outrasInformacoes: opt(d.otherInfo),
+  id: d.id,
+  nome: d.name,
+  outrasInformacoes: opt(d.otherInfo),
+  // Enquanto a API não mandar o campo, mostra 0 (a lista diz "Nenhuma saída ainda").
+  totalPago: d.totalPaid == null ? 0 : num(d.totalPaid),
 });
 
 export const paraRecebimento = (d: RecebimentoDTO): Recebimento => ({
@@ -55,7 +63,12 @@ export const paraRecebimento = (d: RecebimentoDTO): Recebimento => ({
 });
 
 export const paraSaida = (d: SaidaDTO): Saida => ({
-  id: d.id, descricao: d.description, valor: num(d.amount), data: d.date.slice(0, 10),
+  id: d.id,
+  fornecedorId: d.supplierId,
+  fornecedorNome: d.supplierName,
+  descricao: opt(d.description),
+  valor: num(d.amount),
+  data: d.date.slice(0, 10),
 });
 
 export const paraAtividade = (d: AtividadeDTO): Atividade => ({
@@ -91,7 +104,8 @@ export const corpoRecebimento = (f: RecebimentoForm, responsavelId: ID) => ({
 });
 
 export const corpoSaida = (f: SaidaForm, responsavelId: ID) => ({
-  description: f.descricao,
+  supplierId: f.fornecedorId,
+  description: f.descricao || null,
   amount: f.valor,
   date: f.data,
   responsibleId: responsavelId,

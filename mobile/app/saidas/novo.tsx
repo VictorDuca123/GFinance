@@ -1,30 +1,34 @@
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AccessibilityInfo, KeyboardAvoidingView, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, useVoltar } from '../../src/components/BackButton';
+import { Badge } from '../../src/components/Badge';
 import { Button } from '../../src/components/Button';
 import { FormField } from '../../src/components/FormField';
+import { FornecedorPicker } from '../../src/components/FornecedorPicker';
 import { GradientBackground } from '../../src/components/GradientBackground';
 import { IconWarning } from '../../src/components/icons';
 import { aplicarTecla, NumericKeypad, Tecla, ValueDisplay } from '../../src/components/NumericKeypad';
 import { FaseEnvio, SaveConfirmation } from '../../src/components/SaveConfirmation';
 import { colors, fonts, gutter, radius, shadow } from '../../src/constants/theme';
 import { useResponsavelDaOperacao } from '../../src/hooks/useResponsavelDaOperacao';
-import { saidasApi } from '../../src/services/api';
-import { Responsavel } from '../../src/types';
+import { fornecedoresApi, saidasApi } from '../../src/services/api';
+import { Fornecedor, Responsavel } from '../../src/types';
 import { dateBRToISO, formatCurrency, formatDate, maskDate, parseMoney, todayISO } from '../../src/utils/format';
 
 /*
- * Registrar saída (canvas, tela 9). O canvas mostra fornecedor e "a pagar", mas a API de saída
- * só guarda descrição, valor e data; por isso o primeiro campo é a descrição da despesa.
+ * Registrar saída (canvas, tela 9) = registrar um valor pago a um fornecedor cadastrado em Pagamentos.
+ * Envia supplierId (campo novo, pedido à Pessoa A). "A pagar" do canvas fica de fora: não existe valor
+ * devido a fornecedor na API.
  */
 
 interface Envio {
   fase: FaseEnvio;
+  fornecedor: Fornecedor;
   descricao: string;
   valor: number;
   data: string; // ISO
@@ -49,6 +53,12 @@ export default function NovaSaidaScreen() {
   const margem = largo ? gutter.wide : width >= 600 ? gutter.medium : gutter.narrow;
   const { consumirResponsavel } = useResponsavelDaOperacao('Registrar saída');
 
+  const [fornecedor, setFornecedor] = useState<Fornecedor | null>(null);
+  // Aberta pelo detalhe do fornecedor: já vem com ele escolhido. Se falhar, a pessoa escolhe na lista.
+  const { fornecedorId } = useLocalSearchParams<{ fornecedorId?: string }>();
+  useEffect(() => {
+    if (fornecedorId) fornecedoresApi.obter(Number(fornecedorId)).then(setFornecedor).catch(() => undefined);
+  }, [fornecedorId]);
   const [descricao, setDescricao] = useState('');
   const [valorTxt, setValorTxt] = useState('');
   const [tocouValor, setTocouValor] = useState(false);
@@ -61,15 +71,14 @@ export default function NovaSaidaScreen() {
   const ontem = ontemBR();
   const valor = parseMoney(valorTxt);
   const valorValido = valor !== null && valor > 0;
-  const temDescricao = !!descricao.trim();
-  const podeSalvar = temDescricao && valorValido;
+  const podeSalvar = !!fornecedor && valorValido;
 
   // Mesma regra da entrada: o erro do valor acende pelo que foi digitado, não enquanto se digita "0,".
   const digitandoZero = /^0(,0?)?$/.test(valorTxt);
   const faltaValor = !valorValido && (valorTxt === '' ? tocouValor : !digitandoZero);
   const motivoDesabilitado = podeSalvar ? null
-    : !temDescricao && !valorValido ? 'Para salvar, informe a descrição e o valor.'
-    : !temDescricao ? 'Para salvar, informe a descrição.'
+    : !fornecedor && !valorValido ? 'Para salvar, escolha o fornecedor e informe o valor.'
+    : !fornecedor ? 'Para salvar, escolha o fornecedor.'
     : 'Para salvar, informe o valor.';
 
   function tecla(t: Tecla) {
@@ -80,7 +89,7 @@ export default function NovaSaidaScreen() {
   async function salvar() {
     const data = dateBRToISO(dataTxt);
     setErroData(data ? null : 'Informe uma data válida (dd/mm/aaaa).');
-    if (!podeSalvar || valor === null || !data) return;
+    if (!podeSalvar || !fornecedor || valor === null || !data) return;
 
     setIdentificando(true);
     const responsavel = await consumirResponsavel();
@@ -88,11 +97,14 @@ export default function NovaSaidaScreen() {
     if (!responsavel) return; // cancelou: nada foi enviado e o formulário continua preenchido
 
     // Escolheu o nome: envia na hora. Gravações nunca são repetidas automaticamente (RF14).
-    const pedido: Envio = { fase: 'enviando', descricao: descricao.trim(), valor, data, responsavel };
+    const pedido: Envio = { fase: 'enviando', fornecedor, descricao: descricao.trim(), valor, data, responsavel };
     setEnvio(pedido);
     try {
-      const salvo = await saidasApi.criar({ descricao: pedido.descricao, valor: pedido.valor, data: pedido.data }, responsavel.id);
-      setEnvio({ ...pedido, descricao: salvo.descricao, valor: salvo.valor, data: salvo.data, fase: 'ok' });
+      const salvo = await saidasApi.criar(
+        { fornecedorId: fornecedor.id, descricao: pedido.descricao, valor: pedido.valor, data: pedido.data },
+        responsavel.id,
+      );
+      setEnvio({ ...pedido, valor: salvo.valor, data: salvo.data, fase: 'ok' });
       AccessibilityInfo.announceForAccessibility('Saída registrada com sucesso');
     } catch (e) {
       setEnvio({
@@ -108,13 +120,17 @@ export default function NovaSaidaScreen() {
 
   const folhaDados = (
     <View style={[styles.folha, largo && styles.folhaDados]}>
-      <FormField
-        label="Descrição da despesa"
-        value={descricao}
-        onChangeText={setDescricao}
-        placeholder="Ex.: conta de luz"
-        maxLength={255}
-      />
+      <View style={styles.grupo}>
+        <FornecedorPicker selecionado={fornecedor} onSelect={setFornecedor} />
+        {fornecedor && (
+          <View style={styles.linhaPago} accessible accessibilityLabel={`Já pago a este fornecedor: ${formatCurrency(fornecedor.totalPago)}`}>
+            <Text style={styles.rotuloPago}>Já pago a este fornecedor</Text>
+            {fornecedor.totalPago > 0
+              ? <Badge tipo="pago" valor={fornecedor.totalPago} />
+              : <Badge tipo="neutro" texto="Nenhuma saída ainda" />}
+          </View>
+        )}
+      </View>
 
       <View style={styles.linhaData}>
         <View style={styles.campoData}>
@@ -136,6 +152,16 @@ export default function NovaSaidaScreen() {
           <Button label="Ontem" tom="vermelho" variant={dataTxt === ontem ? 'primary' : 'outline'} compact selected={dataTxt === ontem} onPress={() => setDataTxt(ontem)} />
         </View>
       </View>
+
+      <FormField
+        label="Observação (opcional)"
+        value={descricao}
+        onChangeText={setDescricao}
+        placeholder="Ex.: pagamento parcial"
+        maxLength={255}
+        multiline
+        minHeight={72}
+      />
 
       {largo && <View style={styles.espaco} />}
       {largo && <Button label="Cancelar" variant="ghost" onPress={voltar} />}
@@ -199,7 +225,7 @@ export default function NovaSaidaScreen() {
         <SaveConfirmation
           fase={envio.fase}
           tituloOk="Registro de saída concluído com sucesso"
-          resumo={`${formatCurrency(envio.valor)} · ${envio.descricao}`}
+          resumo={`${formatCurrency(envio.valor)} para ${envio.fornecedor.nome}`}
           detalhe={`${envio.fase === 'ok' ? 'Registrado' : 'Feito'} por ${envio.responsavel.nome} · ${formatDate(envio.data)}`}
           erro={envio.erro}
           onConcluir={voltar}
@@ -231,6 +257,9 @@ const styles = StyleSheet.create({
   folhaValorLarga: { width: 440 },
   espaco: { flex: 1 },
 
+  grupo: { gap: 8 },
+  linhaPago: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  rotuloPago: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },
   linhaData: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
   campoData: { flexGrow: 1, flexBasis: 220 },
   // Alinha os atalhos com o campo (rótulo de ~21 dp + 8 dp acima dele; campo de 56 e botão de 52).

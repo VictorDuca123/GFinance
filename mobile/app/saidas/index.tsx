@@ -57,7 +57,9 @@ export default function SaidasScreen() {
               refreshing={loading && !!data}
               onRefresh={reload}
               contentContainerStyle={styles.itens}
-              renderItem={({ item }) => <LinhaMovimento tipo="saida" titulo={item.descricao} valor={item.valor} data={item.data} />}
+              renderItem={({ item }) => (
+                <LinhaMovimento tipo="saida" titulo={item.fornecedorNome} valor={item.valor} data={item.data} detalhe={item.descricao} />
+              )}
             />
           </View>
         )}

@@ -8,7 +8,13 @@ export interface Cliente {
   totalRecebido: number;
   valorPendente: number;
 }
-export interface Fornecedor { id: ID; nome: string; outrasInformacoes?: string }
+export interface Fornecedor {
+  id: ID;
+  nome: string;
+  outrasInformacoes?: string;
+  /** Soma das saídas pagas a este fornecedor (calculada pelo servidor). */
+  totalPago: number;
+}
 export interface Recebimento {
   id: ID;
   clienteId: ID;
@@ -17,7 +23,15 @@ export interface Recebimento {
   data: string; // ISO: aaaa-mm-dd
   informacoesAdicionais?: string;
 }
-export interface Saida { id: ID; descricao: string; valor: number; data: string }
+/** Saída = valor pago a um fornecedor cadastrado. A descrição virou observação opcional. */
+export interface Saida {
+  id: ID;
+  fornecedorId: ID;
+  fornecedorNome: string;
+  descricao?: string;
+  valor: number;
+  data: string; // ISO: aaaa-mm-dd
+}
 
 export type AcaoHistorico = 'INCLUSAO' | 'EDICAO';
 export type TipoRegistro = 'CLIENTE' | 'FORNECEDOR' | 'RECEBIMENTO' | 'SAIDA';
@@ -47,5 +61,5 @@ export interface RecebimentoForm {
   data: string;
   informacoesAdicionais: string;
 }
-export interface SaidaForm { descricao: string; valor: number; data: string }
+export interface SaidaForm { fornecedorId: ID; descricao: string; valor: number; data: string }
 export interface Responsavel { id: ID; nome: string }

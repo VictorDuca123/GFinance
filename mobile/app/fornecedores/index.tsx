@@ -14,11 +14,12 @@ import { useDebounce } from '../../src/hooks/useDebounce';
 import { useScreenData } from '../../src/hooks/useScreenData';
 import { fornecedoresApi } from '../../src/services/api';
 import { Fornecedor } from '../../src/types';
+import { formatCurrency } from '../../src/utils/format';
 
 /*
  * "Pagamentos" é só o nome na tela; rota, código e API continuam "fornecedores".
- * O canvas mostra "pago" e "a pagar" por fornecedor, mas a API não tem esses valores
- * (o fornecedor só tem nome e outras informações), então a linha mostra só o que existe.
+ * Cada linha mostra o total já pago ao fornecedor (soma das saídas). O "a pagar" do canvas
+ * fica de fora: a API não tem valor devido a fornecedor.
  */
 
 const LARGURA_LARGA = 900;
@@ -114,16 +115,15 @@ export default function PagamentosScreen() {
               onRefresh={reload}
               renderItem={({ item }) => (
                 <ListRow
-                  label={`${item.nome}${item.outrasInformacoes ? `. ${item.outrasInformacoes}` : ''}`}
+                  label={`${item.nome}. ${item.totalPago > 0 ? `${formatCurrency(item.totalPago)} pago` : 'Nenhuma saída ainda'}`}
                   hint="Abre os detalhes do fornecedor"
                   onPress={() => abrir(item)}
                 >
                   <Text style={[styles.nome, estreita && styles.nomeEmpilhado]} numberOfLines={2}>{item.nome}</Text>
-                  {!!item.outrasInformacoes && (
-                    <View style={styles.info}>
-                      <Badge tipo="neutro" texto={item.outrasInformacoes} />
-                    </View>
-                  )}
+                  {/* Selo do canvas: "R$ x pago" (soma das saídas). "A pagar" não existe na API. */}
+                  {item.totalPago > 0
+                    ? <Badge tipo="pago" valor={item.totalPago} />
+                    : <Badge tipo="neutro" texto="Nenhuma saída ainda" />}
                 </ListRow>
               )}
             />
@@ -156,5 +156,4 @@ const styles = StyleSheet.create({
   itens: { gap: 12, paddingTop: 4 },
   nome: { width: 300, fontFamily: fonts.bold, fontSize: 22, color: colors.ink },
   nomeEmpilhado: { width: '100%' },
-  info: { flexShrink: 1, maxWidth: '100%' },
 });
