@@ -23,5 +23,5 @@ export function NumberCircle({ numero, size = 48, invertido = false }: { numero:
 
 const styles = StyleSheet.create({
   circulo: { backgroundColor: colors.action, alignItems: 'center', justifyContent: 'center' },
-  numero: { fontFamily: fonts.heavy, color: '#FFFFFF' },
+  numero: { fontFamily: fonts.heavy, color: colors.onDark },
 });

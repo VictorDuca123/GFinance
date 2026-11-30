@@ -269,7 +269,7 @@ function AvisoLogin({ aviso }: { aviso: Aviso }) {
 /* ---------- Painel ilustrado (só decoração, valores fixos e fictícios, sem API) ---------- */
 
 // Degradê 160°: do alto (um pouco à esquerda) para baixo (um pouco à direita).
-const DEGRADE_PAINEL = ['#1A3A20', '#2A5530', '#3F6F3C', '#1A3A20'] as const;
+const DEGRADE_PAINEL = [colors.deep, colors.action, colors.moss, colors.deep] as const;
 // Mini gráfico do cartão de vidro (forma fixa, fictícia).
 const PONTOS = [[0, 52], [60, 40], [120, 46], [180, 26], [240, 34], [300, 10]] as const;
 
@@ -388,13 +388,13 @@ const styles = StyleSheet.create({
   painel: { margin: 16, borderRadius: 28, overflow: 'hidden' },
   painelConteudo: { flex: 1, padding: 44 },
   painelTitulo: { fontFamily: fonts.heavy, fontSize: 48, lineHeight: 54, color: colors.onDark, marginTop: 64, maxWidth: 520 },
-  painelTexto: { fontFamily: fonts.medium, fontSize: 19, lineHeight: 27, color: 'rgba(255,255,255,0.82)', marginTop: 14, maxWidth: 420 },
+  painelTexto: { fontFamily: fonts.medium, fontSize: 19, lineHeight: 27, color: colors.onDarkSoft, marginTop: 14, maxWidth: 420 },
   ilustracao: { marginTop: 'auto', paddingTop: 48 },
   vidro: {
     width: 372, padding: 24, gap: 6, borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)',
+    backgroundColor: colors.onDarkPressed, borderWidth: 1, borderColor: colors.glassEdge,
   },
-  vidroRotulo: { fontFamily: fonts.semibold, fontSize: 16, color: 'rgba(255,255,255,0.82)' },
+  vidroRotulo: { fontFamily: fonts.semibold, fontSize: 16, color: colors.onDarkSoft },
   vidroLinha: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
   vidroValor: { fontFamily: fonts.heavy, fontSize: 34, color: colors.onDark, fontVariant: ['tabular-nums'] },
   vidroVariacao: { fontFamily: fonts.bold, fontSize: 17, color: colors.lucroClaro },

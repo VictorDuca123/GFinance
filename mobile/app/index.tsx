@@ -248,7 +248,7 @@ function BotaoSair() {
       })}
       style={({ pressed }) => [styles.sair, pressed && styles.sairPressionado]}
     >
-      <IconLogout size={22} color="rgba(255,255,255,0.82)" strokeWidth={2.2} />
+      <IconLogout size={22} color={colors.onDarkSoft} strokeWidth={2.2} />
       <Text style={styles.textoSair}>Sair</Text>
     </Pressable>
   );
@@ -331,8 +331,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 8,
     minHeight: 48, paddingHorizontal: 16, borderRadius: 24,
   },
-  sairPressionado: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  textoSair: { fontFamily: fonts.semibold, fontSize: 17, color: 'rgba(255,255,255,0.82)' },
+  sairPressionado: { backgroundColor: colors.onDarkPressed },
+  textoSair: { fontFamily: fonts.semibold, fontSize: 17, color: colors.onDarkSoft },
   titulo: { fontFamily: fonts.heavy, fontSize: 40, lineHeight: 46, color: colors.onDark, marginTop: 2 },
   tituloEstreito: { fontSize: 34, lineHeight: 40 },
 

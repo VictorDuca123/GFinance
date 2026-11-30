@@ -62,12 +62,6 @@ export const IconChart = (p: IconProps) => (
 export const IconHistory = (p: IconProps) => (
   <Base {...p}><Path d="M4 12a8 8 0 102.4-5.7L4 8.5" /><Path d="M4 4.5v4h4" /><Path d="M12 8v4.2l2.8 1.8" /></Base>
 );
-export const IconTruck = (p: IconProps) => (
-  <Base {...p}>
-    <Path d="M2.5 6.5h11v9h-11zM13.5 9.5h4l3 3.2v2.8h-7" />
-    <Circle cx={7} cy={17.5} r={1.8} /><Circle cx={17} cy={17.5} r={1.8} />
-  </Base>
-);
 /** Pacote (cubo): módulo Pagamentos. */
 export const IconPackage = (p: IconProps) => (
   <Base {...p}><Path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" /><Path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" /></Base>

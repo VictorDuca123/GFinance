@@ -3,7 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'r
 import Animated, {
   Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming,
 } from 'react-native-reanimated';
-import { colors, fonts, radius, touch } from '../constants/theme';
+import { colors, fonts, radius, shadow, touch } from '../constants/theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { addDaysISO, formatDate, formatDateLong, todayISO } from '../utils/format';
 import { NOMES_MESES } from '../utils/relatorio';
@@ -80,6 +80,8 @@ export function CampoData({ rotulo, valor, onChange, erro }: CampoProps) {
 
 const LARGURA = 388;
 const PADDING = 20;
+const PADDING_ESTREITO = 12;
+const CELULA = 48;
 const MARGEM_TELA = 12;
 const DISTANCIA = 12; // do campo até o cartão (a pontinha fica nesse espaço)
 // Altura com 6 semanas (o pior caso): usada só para decidir se abre embaixo ou em cima.
@@ -121,11 +123,16 @@ function MiniCalendario({ ancora, selecionado, onEscolher, onFechar }: Calendari
   const espacoAbaixo = height - (ancora.y + ancora.altura + DISTANCIA) - MARGEM_TELA;
   const espacoAcima = ancora.y - DISTANCIA - MARGEM_TELA;
   const abaixo = espacoAbaixo >= ALTURA_MAXIMA || espacoAbaixo >= espacoAcima;
-  const esquerda = Math.min(Math.max(ancora.x, MARGEM_TELA), Math.max(width - LARGURA - MARGEM_TELA, MARGEM_TELA));
+  // No tablet o cartão tem 388 dp. Em tela estreita (celular < 412 dp) ele encolhe para caber, com margem
+  // e dias um pouco menores, em vez de passar da borda.
+  const largura = Math.min(LARGURA, width - 2 * MARGEM_TELA);
+  const padding = largura < LARGURA ? PADDING_ESTREITO : PADDING;
+  const celula = Math.min(CELULA, Math.floor((largura - 2 * padding) / 7));
+  const esquerda = Math.min(Math.max(ancora.x, MARGEM_TELA), Math.max(width - largura - MARGEM_TELA, MARGEM_TELA));
   const posicao = abaixo
     ? { top: ancora.y + ancora.altura + DISTANCIA }
     : { bottom: height - ancora.y + DISTANCIA };
-  const pontinha = Math.min(Math.max(ancora.x + 28 - esquerda, 20), LARGURA - 40);
+  const pontinha = Math.min(Math.max(ancora.x + 28 - esquerda, 20), largura - 40);
 
   // Abre crescendo do campo (0,96 → 1 + fade, 180 ms); fecha com fade de 120 ms.
   const entrada = useSharedValue(0);
@@ -184,7 +191,7 @@ function MiniCalendario({ ancora, selecionado, onEscolher, onFechar }: Calendari
       <Animated.View
         style={[
           styles.cartao,
-          { left: esquerda, transformOrigin: abaixo ? 'left top' : 'left bottom' },
+          { left: esquerda, width: largura, paddingHorizontal: padding, transformOrigin: abaixo ? 'left top' : 'left bottom' },
           posicao,
           estiloCartao,
         ]}
@@ -199,7 +206,7 @@ function MiniCalendario({ ancora, selecionado, onEscolher, onFechar }: Calendari
         </View>
 
         <View style={styles.semana} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {DIAS_SEMANA.map((d, i) => <Text key={i} style={styles.diaSemana}>{d}</Text>)}
+          {DIAS_SEMANA.map((d, i) => <Text key={i} style={[styles.diaSemana, { width: celula }]}>{d}</Text>)}
         </View>
 
         <Animated.View style={[styles.grade, estiloGrade]}>
@@ -216,6 +223,7 @@ function MiniCalendario({ ancora, selecionado, onEscolher, onFechar }: Calendari
                 hitSlop={{ top: 2, bottom: 2 }} // 44 dp visíveis, 48 dp de toque (o espaço entre linhas é 4)
                 style={({ pressed }) => [
                   styles.dia,
+                  { width: celula },
                   ehHoje && !escolhido && styles.diaHoje,
                   pressed && !escolhido && styles.diaPressionado,
                   escolhido && styles.diaEscolhido,
@@ -293,18 +301,16 @@ const styles = StyleSheet.create({
   erro: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   textoErro: { flex: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.error },
 
-  veu: { backgroundColor: 'rgba(14,34,21,0.10)' },
+  veu: { backgroundColor: colors.veuClaro },
   cartao: {
     position: 'absolute',
-    width: LARGURA,
-    paddingHorizontal: PADDING,
     paddingTop: 18,
     paddingBottom: 18,
     backgroundColor: colors.surface,
     borderRadius: 22,
     borderWidth: 1,
     borderColor: colors.border,
-    shadowColor: '#0E2215', shadowOpacity: 0.28, shadowRadius: 44, shadowOffset: { width: 0, height: 18 }, elevation: 14,
+    ...shadow.popover,
   },
   // Pontinha apontando para o campo: um quadrado girado, com borda só nos dois lados de fora.
   pontinha: {
@@ -320,10 +326,10 @@ const styles = StyleSheet.create({
   titulo: { fontFamily: fonts.heavy, fontSize: 18, color: colors.ink },
 
   semana: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  diaSemana: { width: 48, textAlign: 'center', fontFamily: fonts.bold, fontSize: 14, color: colors.textFaint },
+  diaSemana: { textAlign: 'center', fontFamily: fonts.bold, fontSize: 14, color: colors.textFaint },
 
   grade: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 4 },
-  dia: { width: 48, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  dia: { height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   diaHoje: { borderWidth: 2, borderColor: colors.action },
   diaPressionado: { backgroundColor: colors.tint },
   diaEscolhido: { backgroundColor: colors.action },

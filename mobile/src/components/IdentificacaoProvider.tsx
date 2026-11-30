@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   Easing, interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming,
 } from 'react-native-reanimated';
-import { colors, fonts, heroGradient, radius, touch } from '../constants/theme';
+import { colors, fonts, heroGradient, radius, shadow, touch } from '../constants/theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { responsaveisApi } from '../services/api';
 import { Responsavel } from '../types';
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.sheet,
     overflow: 'hidden',
-    shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 60, shadowOffset: { width: 0, height: 24 }, elevation: 16,
+    ...shadow.dialog,
   },
   corpo: { paddingHorizontal: 40, paddingTop: 40, paddingBottom: 24, gap: 12, alignItems: 'stretch' },
   corpoEstreito: { paddingHorizontal: 20, paddingTop: 28 },

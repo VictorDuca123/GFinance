@@ -5,7 +5,7 @@ import Animated, {
   Easing, ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { colors, fonts, heroGradient, radius } from '../constants/theme';
+import { colors, fonts, heroGradient, radius, shadow } from '../constants/theme';
 import { Button } from './Button';
 import { ErrorBanner } from './ErrorBanner';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.sheet,
     overflow: 'hidden',
-    shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 60, shadowOffset: { width: 0, height: 24 }, elevation: 16,
+    ...shadow.dialog,
   },
   corpo: { alignItems: 'center', gap: 10, paddingHorizontal: 40, paddingTop: 40, paddingBottom: 28 },
   circulo: { width: CIRCULO, height: CIRCULO, borderRadius: CIRCULO / 2, overflow: 'hidden', marginBottom: 8 },

@@ -69,6 +69,10 @@ export const colors = {
   // Sobre o degradê
   onDark: '#FFFFFF',
   onDarkMuted: 'rgba(255,255,255,0.85)',
+  onDarkSoft: 'rgba(255,255,255,0.82)', // "Sair" da tela inicial, textos do painel do login
+  onDarkPressed: 'rgba(255,255,255,0.12)', // botão claro pressionado sobre o degradê; cartão de vidro do login
+  glassEdge: 'rgba(255,255,255,0.24)', // borda do cartão de vidro do login
+  veuClaro: 'rgba(14,34,21,0.10)', // véu atrás do mini calendário
   glass: 'rgba(14,34,21,0.55)', // cápsulas escuras sobre o degradê
   glassBorder: 'rgba(255,255,255,0.35)',
   glassLight: 'rgba(255,255,255,0.2)',
@@ -160,6 +164,16 @@ export const shadow = {
   button: {
     shadowColor: '#2A5530', shadowOpacity: 0.35, shadowRadius: 28,
     shadowOffset: { width: 0, height: 12 }, elevation: 5,
+  },
+  /** Janelas sobre véu ("Quem vai fazer…", confirmação de salvo). */
+  dialog: {
+    shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 60,
+    shadowOffset: { width: 0, height: 24 }, elevation: 16,
+  },
+  /** Mini calendário suspenso. */
+  popover: {
+    shadowColor: '#0E2215', shadowOpacity: 0.28, shadowRadius: 44,
+    shadowOffset: { width: 0, height: 18 }, elevation: 14,
   },
   /** Cartões grandes e janelas. */
   sheet: {
