@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from '../../src/components/BackButton';
 import { Button } from '../../src/components/Button';
 import { ErrorBanner } from '../../src/components/ErrorBanner';
-import { EstadoErro } from '../../src/components/EstadosLista';
-import { IconReceipt } from '../../src/components/icons';
+import { EstadoErro, EstadoVazio } from '../../src/components/EstadosLista';
+import { IconChart, IconReceipt } from '../../src/components/icons';
 import { PeriodFilter } from '../../src/components/PeriodFilter';
 import { GraficoMeses } from '../../src/components/relatorio/GraficoMeses';
 import { KpiCard } from '../../src/components/relatorio/KpiCard';
@@ -30,6 +30,15 @@ const OPCOES: { id: Opcao; rotulo: string }[] = [
   { id: 'tres_meses', rotulo: '3 meses' },
   { id: 'personalizado', rotulo: 'Outro período' },
 ];
+
+// "Sem movimentos …" no estado vazio.
+const NO_PERIODO: Record<Opcao, string> = {
+  esta_semana: 'nesta semana',
+  este_mes: 'neste mês',
+  mes_anterior: 'no mês anterior',
+  tres_meses: 'nos últimos 3 meses',
+  personalizado: 'neste período',
+};
 
 interface Totais {
   periodo: PeriodoFechado;
@@ -200,9 +209,22 @@ export default function RelatoriosScreen() {
         {erro ? (
           <EstadoErro mensagem={erro} onRetry={tentarDeNovo} />
         ) : !totais || carregando ? (
-          <View style={styles.grade} accessible accessibilityLabel="Carregando os totais" accessibilityLiveRegion="polite">
-            {[0, 1, 2, 3].map((i) => <View key={i} style={styles.cartaoVazio} />)}
+          <View style={styles.carregando} accessible accessibilityLabel="Carregando relatório" accessibilityLiveRegion="polite">
+            <Text style={styles.textoCarregando}>Carregando relatório…</Text>
+            <View style={styles.grade}>
+              {[0, 1, 2, 3].map((i) => <View key={i} style={styles.cartaoVazio} />)}
+            </View>
           </View>
+        ) : !totais.atual.totalRecebimentos && !totais.atual.totalSaidas ? (
+          // Período sem entradas nem saídas: em vez de quatro cartões com R$ 0,00, diz o que fazer (canvas, tela 13).
+          <EstadoVazio
+            Icone={IconChart}
+            titulo={`Sem movimentos ${NO_PERIODO[opcao]}`}
+            texto="Escolha outro período para ver os números."
+            acao={opcao === 'este_mes'
+              ? { rotulo: 'Ver mês anterior', onPress: () => escolher('mes_anterior') }
+              : { rotulo: 'Ver este mês', onPress: () => escolher('este_mes') }}
+          />
         ) : (
           <Cartoes totais={totais} />
         )}
@@ -295,6 +317,8 @@ const styles = StyleSheet.create({
   },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   cartaoVazio: { flexGrow: 1, flexBasis: 240, height: 130, borderRadius: 18, backgroundColor: colors.skeleton },
+  carregando: { gap: 10 },
+  textoCarregando: { fontFamily: fonts.semibold, fontSize: 17, color: colors.muted },
 
   cartaoGrafico: {
     backgroundColor: colors.surface, borderRadius: radius.row, borderWidth: 1, borderColor: colors.borderSoft,

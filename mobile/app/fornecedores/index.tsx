@@ -101,7 +101,7 @@ export default function PagamentosScreen() {
               <EstadoVazio
                 titulo="Nenhum fornecedor ainda"
                 texto="Cadastre o primeiro fornecedor para começar."
-                acao={{ rotulo: 'Novo pagamento', onPress: novo, icone: (cor) => <IconPlus size={22} color={cor} strokeWidth={3} /> }}
+                acao={{ rotulo: 'Cadastrar fornecedor', onPress: novo, icone: (cor) => <IconPlus size={22} color={cor} strokeWidth={3} /> }}
               />
             )
           ) : (

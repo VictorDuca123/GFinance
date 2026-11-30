@@ -32,7 +32,9 @@ interface Props {
 /** Janela sobre o formulário (canvas, telas 4 e 6): círculo em degradê, resumo e Concluir. */
 export function SaveConfirmation(p: Props) {
   const { height } = useWindowDimensions();
-  const titulo = p.fase === 'ok' ? p.tituloOk : p.fase === 'enviando' ? 'Salvando…' : 'Não foi salvo';
+  // "Não foi possível salvar" (canvas, tela 13). A mensagem abaixo vem do servidor ou da falta de conexão
+  // e diz se é preciso conferir a lista antes de tentar de novo (gravação nunca é repetida sozinha, RF14).
+  const titulo = p.fase === 'ok' ? p.tituloOk : p.fase === 'enviando' ? 'Salvando…' : 'Não foi possível salvar';
 
   return (
     <View style={styles.fundo} accessibilityViewIsModal>

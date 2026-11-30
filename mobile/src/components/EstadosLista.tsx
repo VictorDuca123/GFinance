@@ -72,9 +72,9 @@ function Estado({ Icone, tom, titulo, texto, acao }: EstadoProps) {
   );
 }
 
-/** Lista vazia. Sem `acao`, serve para busca ou filtro sem resultado. */
-export function EstadoVazio(props: Omit<EstadoProps, 'Icone' | 'tom'>) {
-  return <Estado Icone={IconUsers} tom="verde" {...props} />;
+/** Lista vazia. Sem `acao`, serve para busca ou filtro sem resultado. `Icone` padrão: pessoas. */
+export function EstadoVazio({ Icone = IconUsers, ...props }: Omit<EstadoProps, 'Icone' | 'tom'> & { Icone?: EstadoProps['Icone'] }) {
+  return <Estado Icone={Icone} tom="verde" {...props} />;
 }
 
 /**
@@ -88,7 +88,7 @@ export function EstadoErro({ mensagem, onRetry }: { mensagem: string; onRetry: (
       Icone={IconWifiOff}
       tom="vermelho"
       titulo={semConexao ? 'Sem conexão com o servidor' : 'Não foi possível carregar'}
-      texto={semConexao ? 'Confira se o tablet está na mesma rede do servidor e tente de novo.' : mensagem}
+      texto={semConexao ? 'Confira se o tablet está na mesma rede e tente de novo.' : mensagem}
       acao={{ rotulo: 'Tentar de novo', onPress: onRetry }}
     />
   );

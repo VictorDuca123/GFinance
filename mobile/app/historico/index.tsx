@@ -6,7 +6,7 @@ import { BackButton } from '../../src/components/BackButton';
 import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
 import { FilterChip } from '../../src/components/FilterChip';
 import { GradientBackground } from '../../src/components/GradientBackground';
-import { IconClose, IconSearch } from '../../src/components/icons';
+import { IconClose, IconHistory, IconSearch } from '../../src/components/icons';
 import { colors, fonts, gutter, radius, shadow, touch } from '../../src/constants/theme';
 import { useDebounce } from '../../src/hooks/useDebounce';
 import { useScreenData } from '../../src/hooks/useScreenData';
@@ -108,12 +108,13 @@ export default function HistoricoScreen() {
           ) : grupos.length === 0 ? (
             temFiltro ? (
               <EstadoVazio
+                Icone={IconSearch}
                 titulo="Nada encontrado"
-                texto="Nenhuma alteração combina com a busca ou o filtro escolhido."
-                acao={{ rotulo: 'Limpar filtros', onPress: limpar }}
+                texto={motivoVazio(quem, busca.trim())}
+                acao={{ rotulo: 'Limpar busca e filtros', onPress: limpar }}
               />
             ) : (
-              <EstadoVazio titulo="Nenhuma alteração ainda" texto="Cada cadastro, entrada ou saída salvo aparece aqui, com quem fez e quando." />
+              <EstadoVazio Icone={IconHistory} titulo="Nenhuma alteração ainda" texto="Cada alteração feita no app aparece aqui, com quem fez." />
             )
           ) : (
             <View style={styles.cartao}>
@@ -135,6 +136,13 @@ export default function HistoricoScreen() {
       </View>
     </View>
   );
+}
+
+/** Texto do "Nada encontrado" (canvas, tela 13): diz exatamente qual filtro e qual busca não acharam nada. */
+function motivoVazio(quem: string | null, busca: string): string {
+  if (quem && busca) return `Nenhuma alteração de ${quem} com “${busca}”.`;
+  if (quem) return `Nenhuma alteração de ${quem}.`;
+  return `Nenhuma alteração com “${busca}”.`;
 }
 
 /** Linha do canvas: responsável · o que fez · selo · hora (empilha em telas estreitas). */
