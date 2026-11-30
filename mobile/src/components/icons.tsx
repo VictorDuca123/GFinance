@@ -22,7 +22,15 @@ function Base({ size = 24, color, strokeWidth = 2.1, children }: IconProps & { c
 export const IconChevronRight = (p: IconProps) => <Base {...p}><Path d="M9 5l7 7-7 7" /></Base>;
 export const IconChevronLeft = (p: IconProps) => <Base {...p}><Path d="M15 5l-7 7 7 7" /></Base>;
 export const IconPlus = (p: IconProps) => <Base {...p}><Path d="M12 5v14M5 12h14" /></Base>;
-export const IconClose = (p: IconProps) => <Base {...p}><Path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></Base>;
+export const IconChevronDown = (p: IconProps) => <Base {...p}><Path d="M6 9l6 6 6-6" /></Base>;
+/** Aviso (triângulo), usado em erros de campo e alertas. */
+export const IconWarning = (p: IconProps) => (
+  <Base {...p}><Path d="M12 3l10 18H2L12 3z" /><Path d="M12 10v5M12 18h.01" /></Base>
+);
+export const IconBackspace = (p: IconProps) => (
+  <Base {...p}><Path d="M21 5H9l-6 7 6 7h12a1 1 0 001-1V6a1 1 0 00-1-1z" /><Path d="M16 9.5l-5 5M11 9.5l5 5" /></Base>
+);
+export const IconClose =(p: IconProps) => <Base {...p}><Path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></Base>;
 export const IconCheck =(p: IconProps) => <Base {...p}><Path d="M5 12.5l4.5 4.5L19 7.5" /></Base>;
 export const IconSearch = (p: IconProps) => (
   <Base {...p}><Circle cx={11} cy={11} r={6.5} /><Path d="M16 16l4 4" /></Base>
@@ -60,11 +68,15 @@ export const IconTruck = (p: IconProps) => (
     <Circle cx={7} cy={17.5} r={1.8} /><Circle cx={17} cy={17.5} r={1.8} />
   </Base>
 );
+/** Pacote (cubo): módulo Pagamentos. */
+export const IconPackage = (p: IconProps) => (
+  <Base {...p}><Path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" /><Path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" /></Base>
+);
 export const IconWifiOff = (p: IconProps) => (
+  // Desenho do canvas (tela 5): três arcos de sinal cortados por uma diagonal.
   <Base {...p}>
-    <Path d="M3.5 3.5l17 17" />
-    <Path d="M8.6 13.4a5 5 0 016.2-.6M5.3 10.2a9.8 9.8 0 015.2-2.6M14 7.7a9.8 9.8 0 014.7 2.5" />
-    <Path d="M12 18.2v.1" />
+    <Path d="M2 8c5-5 15-5 20 0M5 12c3.5-3.5 10.5-3.5 14 0M9 16c1.5-1.5 4.5-1.5 6 0M12 20h.01" />
+    <Path d="M3 3l18 18" />
   </Base>
 );
 export const IconCalendar = (p: IconProps) => (

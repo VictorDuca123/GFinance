@@ -1,12 +1,13 @@
 import {
-  Atividade, Cliente, FiltroRecebimento, Fornecedor, ID, PessoaDados, Recebimento,
-  RecebimentoForm, RelatorioPeriodo, Responsavel, Saida, SaidaForm,
+  Cliente, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados, Recebimento,
+  RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm,
 } from '../types';
 import {
-  AtividadeDTO, ClienteDTO, FornecedorDTO, ListaClientesDTO, RecebimentoDTO, RelatorioDTO,
-  ResponsavelDTO, SaidaDTO,
-  corpoPessoa, corpoRecebimento, corpoSaida,
-  paraAtividade, paraCliente, paraFornecedor, paraRecebimento, paraRelatorio, paraResponsavel, paraSaida,
+  ClienteDTO, FornecedorDTO, ListaClientesDTO, PaginaAtividadesDTO, RecebimentoDTO, RelatorioDTO,
+  RelatorioMesDTO, ResponsavelDTO, SaidaDTO,
+  corpoCliente, corpoPessoa, corpoRecebimento, corpoSaida,
+  paraCliente, paraFornecedor, paraPaginaHistorico, paraRecebimento, paraRelatorio, paraRelatorioMes,
+  paraResponsavel, paraSaida,
 } from './contrato';
 import { http } from './http';
 
@@ -31,10 +32,10 @@ export const clientesApi = {
     return paraCliente(await http.get<ClienteDTO>(`/api/clients/${id}`));
   },
   async criar(d: PessoaDados, responsavelId: ID): Promise<Cliente> {
-    return paraCliente(await http.post<ClienteDTO>('/api/clients', corpoPessoa(d, responsavelId)));
+    return paraCliente(await http.post<ClienteDTO>('/api/clients', corpoCliente(d, responsavelId)));
   },
   async atualizar(id: ID, d: PessoaDados, responsavelId: ID): Promise<Cliente> {
-    return paraCliente(await http.put<ClienteDTO>(`/api/clients/${id}`, corpoPessoa(d, responsavelId)));
+    return paraCliente(await http.put<ClienteDTO>(`/api/clients/${id}`, corpoCliente(d, responsavelId)));
   },
 };
 
@@ -63,8 +64,11 @@ export const recebimentosApi = {
     });
     return lista.map(paraRecebimento);
   },
-  async criar(f: RecebimentoForm, responsavelId: ID): Promise<Recebimento> {
-    return paraRecebimento(await http.post<RecebimentoDTO>('/api/receipts', corpoRecebimento(f, responsavelId)));
+  /** chave: Idempotency-Key da operação (a mesma ao tentar de novo depois de falha de rede). */
+  async criar(f: RecebimentoForm, responsavelId: ID, chave: string): Promise<Recebimento> {
+    return paraRecebimento(await http.post<RecebimentoDTO>(
+      '/api/receipts', corpoRecebimento(f, responsavelId), { 'Idempotency-Key': chave },
+    ));
   },
 };
 
@@ -73,8 +77,11 @@ export const saidasApi = {
     const lista = await http.get<SaidaDTO[]>('/api/outflows', { startDate: dataInicio, endDate: dataFim });
     return lista.map(paraSaida);
   },
-  async criar(f: SaidaForm, responsavelId: ID): Promise<Saida> {
-    return paraSaida(await http.post<SaidaDTO>('/api/outflows', corpoSaida(f, responsavelId)));
+  /** chave: Idempotency-Key da operação (a mesma ao tentar de novo depois de falha de rede). */
+  async criar(f: SaidaForm, responsavelId: ID, chave: string): Promise<Saida> {
+    return paraSaida(await http.post<SaidaDTO>(
+      '/api/outflows', corpoSaida(f, responsavelId), { 'Idempotency-Key': chave },
+    ));
   },
 };
 
@@ -84,11 +91,18 @@ export const relatoriosApi = {
       await http.get<RelatorioDTO>('/api/reports/period', { startDate: dataInicio, endDate: dataFim }),
     );
   },
+  /** Totais por mês, somados pelo servidor (gráfico "Últimos 6 meses"). */
+  async mensal(meses = 6): Promise<RelatorioMes[]> {
+    const lista = await http.get<RelatorioMesDTO[]>('/api/reports/monthly', { months: meses });
+    return lista.map(paraRelatorioMes);
+  },
 };
 
 export const historicoApi = {
-  async listar(): Promise<Atividade[]> {
-    const lista = await http.get<AtividadeDTO[]>('/api/activities');
-    return lista.map(paraAtividade);
+  /** Uma página do histórico, do mais recente para o mais antigo. */
+  async listar({ dataInicio, dataFim, pagina = 0, tamanho = 30 }: FiltroHistorico = {}): Promise<PaginaHistorico> {
+    return paraPaginaHistorico(await http.get<PaginaAtividadesDTO>('/api/activities', {
+      startDate: dataInicio, endDate: dataFim, page: pagina, size: tamanho,
+    }));
   },
 };

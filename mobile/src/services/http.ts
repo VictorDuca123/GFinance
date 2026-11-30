@@ -1,9 +1,16 @@
-import { API_URL } from '../constants/config';
+import { API_KEY, API_URL } from '../constants/config';
+import { ErrosCampo } from '../types';
 
-export type TipoErro = 'conexao' | 'validacao' | 'nao_encontrado' | 'servidor' | 'desconhecido';
+export type TipoErro = 'conexao' | 'validacao' | 'nao_autorizado' | 'nao_encontrado' | 'servidor' | 'desconhecido';
 
 export class ApiError extends Error {
-  constructor(message: string, readonly tipo: TipoErro, readonly status?: number) {
+  constructor(
+    message: string,
+    readonly tipo: TipoErro,
+    readonly status?: number,
+    /** Erros de validação por campo, com o nome do campo na API: { amount: "O valor deve ser maior que zero." }. */
+    readonly campos: ErrosCampo = {},
+  ) {
     super(message);
     this.name = 'ApiError';
   }
@@ -13,6 +20,7 @@ type Metodo = 'GET' | 'POST' | 'PUT';
 type Params = Record<string, string | number | boolean | null | undefined>;
 
 const TEMPO_LIMITE_MS = 15000;
+const MSG_NAO_AUTORIZADO = 'Acesso não autorizado. Fale com o responsável pelo sistema.';
 
 function montarUrl(caminho: string, params?: Params): string {
   const qs = Object.entries(params ?? {})
@@ -22,21 +30,34 @@ function montarUrl(caminho: string, params?: Params): string {
   return `${API_URL}${caminho}${qs ? `?${qs}` : ''}`;
 }
 
-// Único ponto que conhece o formato de erro da API. Ajuste aqui se a Pessoa A usar outro.
-function extrairMensagem(corpo: unknown): string | null {
-  if (!corpo || typeof corpo !== 'object') return null;
+/**
+ * Único ponto que conhece o formato de erro da API:
+ * { status, message, errors: [{ field, message }] }.
+ */
+function lerErro(corpo: unknown): { mensagem: string | null; campos: ErrosCampo } {
+  const campos: ErrosCampo = {};
+  if (!corpo || typeof corpo !== 'object') return { mensagem: null, campos };
   const c = corpo as Record<string, unknown>;
-  if (typeof c.message === 'string' && c.message.trim()) return c.message;
+  const textos: string[] = [];
   if (Array.isArray(c.errors)) {
-    const textos = c.errors
-      .map((e) => (typeof e === 'string' ? e : (e as { message?: string })?.message))
-      .filter(Boolean);
-    if (textos.length) return textos.join(' ');
+    c.errors.forEach((e) => {
+      if (typeof e === 'string') { textos.push(e); return; }
+      const item = e as { field?: unknown; message?: unknown } | null;
+      if (!item || typeof item.message !== 'string' || !item.message.trim()) return;
+      if (typeof item.field === 'string' && item.field && !campos[item.field]) campos[item.field] = item.message;
+      else textos.push(item.message);
+    });
   }
-  return null;
+  const mensagem = typeof c.message === 'string' && c.message.trim()
+    ? c.message
+    : textos.length ? textos.join(' ')
+    : Object.values(campos).join(' ') || null;
+  return { mensagem, campos };
 }
 
-async function requisitar<T>(metodo: Metodo, caminho: string, params?: Params, body?: unknown): Promise<T> {
+interface Opcoes { params?: Params; body?: unknown; cabecalhos?: Record<string, string> }
+
+async function requisitar<T>(metodo: Metodo, caminho: string, { params, body, cabecalhos }: Opcoes = {}): Promise<T> {
   if (!API_URL) throw new ApiError('O endereço da API não está configurado.', 'desconhecido');
 
   const controlador = new AbortController();
@@ -48,14 +69,17 @@ async function requisitar<T>(metodo: Metodo, caminho: string, params?: Params, b
       method: metodo,
       headers: {
         Accept: 'application/json',
+        // A chave vai em todas as requisições, e só para a API_URL.
+        ...(API_KEY ? { 'X-API-Key': API_KEY } : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...cabecalhos,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controlador.signal,
     });
     texto = await resposta.text();
   } catch {
-    // Sem nova tentativa automática: repetir um POST/PUT poderia duplicar o lançamento (RF14).
+    // Sem nova tentativa automática: quem decide tentar de novo é a pessoa (RF14).
     throw new ApiError(
       metodo === 'GET'
         ? 'Sem conexão com o servidor. Verifique a internet e tente novamente.'
@@ -77,18 +101,31 @@ async function requisitar<T>(metodo: Metodo, caminho: string, params?: Params, b
 
   if (resposta.ok) return corpo as T;
 
-  const mensagem = extrairMensagem(corpo);
   const { status } = resposta;
+  // Chave ausente ou errada: mensagem fixa e nenhuma nova tentativa.
+  if (status === 401) throw new ApiError(MSG_NAO_AUTORIZADO, 'nao_autorizado', status);
+  const { mensagem, campos } = lerErro(corpo);
   if (status === 404) throw new ApiError(mensagem ?? 'Registro não encontrado.', 'nao_encontrado', status);
   if (status === 400 || status === 409 || status === 422) {
-    throw new ApiError(mensagem ?? 'Os dados informados são inválidos.', 'validacao', status);
+    throw new ApiError(mensagem ?? 'Os dados informados são inválidos.', 'validacao', status, campos);
   }
   // 5xx e demais: mensagem fixa, sem expor detalhe técnico ao usuário.
   throw new ApiError('O servidor não conseguiu concluir a operação. Tente novamente em instantes.', 'servidor', status);
 }
 
 export const http = {
-  get: <T>(caminho: string, params?: Params) => requisitar<T>('GET', caminho, params),
-  post: <T>(caminho: string, body: unknown) => requisitar<T>('POST', caminho, undefined, body),
-  put: <T>(caminho: string, body: unknown) => requisitar<T>('PUT', caminho, undefined, body),
+  get: <T>(caminho: string, params?: Params) => requisitar<T>('GET', caminho, { params }),
+  post: <T>(caminho: string, body: unknown, cabecalhos?: Record<string, string>) =>
+    requisitar<T>('POST', caminho, { body, cabecalhos }),
+  put: <T>(caminho: string, body: unknown) => requisitar<T>('PUT', caminho, { body }),
 };
+
+/** Erros de campo de um erro qualquer (vazio se não for erro de validação da API). */
+export function errosDeCampo(e: unknown): ErrosCampo {
+  return e instanceof ApiError ? e.campos : {};
+}
+
+/** true quando a falha foi de rede: o servidor pode ou não ter gravado. */
+export function foiFalhaDeRede(e: unknown): boolean {
+  return e instanceof ApiError && e.tipo === 'conexao';
+}

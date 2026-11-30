@@ -6,11 +6,11 @@ import { useDebounce } from '../hooks/useDebounce';
 import { useScreenData } from '../hooks/useScreenData';
 import { clientesApi } from '../services/api';
 import { Cliente } from '../types';
+import { formatCurrency } from '../utils/format';
 import { Badge } from './Badge';
 import { Button } from './Button';
-import { IconAlert, IconChevronRight, IconSearch } from './icons';
-import { Avatar } from './NumberCircle';
-import { StateView } from './StateView';
+import { EstadoErro, EstadoVazio, Esqueleto } from './EstadosLista';
+import { IconChevronDown, IconSearch, IconWarning } from './icons';
 
 interface Props {
   selecionado: Cliente | null;
@@ -44,15 +44,14 @@ export function ClientePicker({ selecionado, onSelect, erro }: Props) {
         onPress={() => setAberto(true)}
         style={({ pressed }) => [styles.campo, !!erro && styles.campoErro, pressed && styles.campoPressionado]}
       >
-        {selecionado && <Avatar nome={selecionado.nome} size={36} />}
         <Text style={[styles.valor, !selecionado && styles.valorVazio]} numberOfLines={1}>
           {selecionado ? selecionado.nome : 'Toque para escolher o cliente'}
         </Text>
-        <IconChevronRight size={24} color={colors.action} strokeWidth={2.6} />
+        <IconChevronDown size={26} color={colors.action} strokeWidth={2.6} />
       </Pressable>
       {!!erro && (
         <View style={styles.erro} accessibilityRole="alert">
-          <IconAlert size={20} color={colors.error} strokeWidth={2.4} />
+          <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
           <Text style={styles.textoErro}>{erro}</Text>
         </View>
       )}
@@ -74,13 +73,16 @@ export function ClientePicker({ selecionado, onSelect, erro }: Props) {
               />
             </View>
             <View style={styles.lista}>
-              <StateView
-                loading={loading && !data}
-                error={error}
-                empty={!!data && data.itens.length === 0}
-                emptyMessage="Nenhum cliente encontrado."
-                onRetry={reload}
-              >
+              {loading && !data ? (
+                <Esqueleto linhas={4} />
+              ) : error ? (
+                <EstadoErro mensagem={error} onRetry={reload} />
+              ) : data && data.itens.length === 0 ? (
+                <EstadoVazio
+                  titulo={busca.trim() ? 'Nenhum cliente encontrado' : 'Nenhum cliente ainda'}
+                  texto={busca.trim() ? 'Confira o nome digitado na busca.' : 'Cadastre o cliente em Clientes antes de registrar a entrada.'}
+                />
+              ) : (
                 <FlatList
                   data={data?.itens ?? []}
                   keyExtractor={(c) => String(c.id)}
@@ -89,17 +91,18 @@ export function ClientePicker({ selecionado, onSelect, erro }: Props) {
                   renderItem={({ item }) => (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`${item.nome}. ${item.valorPendente > 0 ? 'Com valor pendente' : 'Em dia'}`}
+                      accessibilityLabel={`${item.nome}. ${item.valorPendente > 0 ? `Pendente: ${formatCurrency(item.valorPendente)}` : 'Em dia'}`}
                       onPress={() => escolher(item)}
                       style={({ pressed }) => [styles.linha, pressed && styles.linhaPressionada]}
                     >
-                      <Avatar nome={item.nome} />
                       <Text style={styles.nome} numberOfLines={2}>{item.nome}</Text>
-                      {item.valorPendente > 0 ? <Badge tipo="pending" valor={item.valorPendente} /> : <Badge tipo="ok" />}
+                      {item.valorPendente > 0
+                        ? <Badge tipo="pendente" valor={item.valorPendente} />
+                        : <Badge tipo="neutro" texto="Em dia" />}
                     </Pressable>
                   )}
                 />
-              </StateView>
+              )}
             </View>
             <Button label="Cancelar" variant="ghost" onPress={() => setAberto(false)} />
           </View>
@@ -111,15 +114,15 @@ export function ClientePicker({ selecionado, onSelect, erro }: Props) {
 
 const styles = StyleSheet.create({
   bloco: { gap: 8 },
-  rotulo: { fontFamily: fonts.bold, fontSize: 16, color: colors.muted },
+  rotulo: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },
   campo: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    minHeight: touch, paddingLeft: 12, paddingRight: 18,
+    minHeight: touch, paddingLeft: 22, paddingRight: 18,
     borderRadius: radius.field, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface,
   },
-  campoPressionado: { borderColor: colors.action },
-  campoErro: { borderWidth: 3, borderColor: colors.error },
-  valor: { flex: 1, fontFamily: fonts.semibold, fontSize: 20, color: colors.ink, paddingLeft: 8 },
+  campoPressionado: { borderColor: colors.moss, backgroundColor: colors.tintSoft },
+  campoErro: { borderWidth: 3, borderColor: colors.error, paddingLeft: 21 },
+  valor: { flex: 1, fontFamily: fonts.semibold, fontSize: 20, color: colors.ink },
   valorVazio: { color: colors.muted },
   erro: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   textoErro: { flex: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.error },
@@ -137,9 +140,10 @@ const styles = StyleSheet.create({
   itens: { gap: 12, paddingVertical: 4 },
   linha: {
     flexDirection: 'row', alignItems: 'center', gap: 16,
-    minHeight: 76, borderRadius: radius.field, paddingHorizontal: 16, paddingVertical: 12,
+    minHeight: 76, borderRadius: radius.row, paddingHorizontal: 22, paddingVertical: 12,
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderSoft,
   },
-  linhaPressionada: { borderColor: colors.action, backgroundColor: colors.tint },
-  nome: { flex: 1, fontFamily: fonts.bold, fontSize: 19, color: colors.ink },
+  // Mesmo "escurecer o fundo" das linhas de lista.
+  linhaPressionada: { backgroundColor: colors.pressedRow },
+  nome: { flex: 1, fontFamily: fonts.bold, fontSize: 20, color: colors.ink },
 });

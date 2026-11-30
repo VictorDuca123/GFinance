@@ -1,6 +1,6 @@
 import {
-  OpenSans_400Regular, OpenSans_600SemiBold, OpenSans_700Bold, OpenSans_800ExtraBold,
-} from '@expo-google-fonts/open-sans';
+  Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold,
+} from '@expo-google-fonts/inter';
 import { Philosopher_700Bold } from '@expo-google-fonts/philosopher';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
@@ -15,7 +15,7 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [carregadas, erro] = useFonts({
-    OpenSans_400Regular, OpenSans_600SemiBold, OpenSans_700Bold, OpenSans_800ExtraBold, Philosopher_700Bold,
+    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold, Philosopher_700Bold,
   });
   // Se a fonte falhar, o app abre mesmo assim com a fonte do sistema (melhor que travar na abertura).
   const pronto = carregadas || !!erro;
@@ -31,11 +31,10 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: colors.primary },
-          headerTintColor: colors.text,
-          headerTitleStyle: { fontSize: 22, fontWeight: '700' },
-          headerBackTitle: 'Voltar',
-          contentStyle: { backgroundColor: colors.background },
+          // Cada tela desenha o próprio topo (voltar + título), como no canvas.
+          headerShown: false,
+          // Fundo musgo por trás das telas: na troca de tela nada pisca em branco.
+          contentStyle: { backgroundColor: colors.forest },
         }}
       />
     </IdentificacaoProvider>

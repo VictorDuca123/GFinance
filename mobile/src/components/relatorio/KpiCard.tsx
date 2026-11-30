@@ -1,61 +1,84 @@
-import { StyleSheet, View } from 'react-native';
-import { Colors, colors, fontSize, layout, spacing } from '../../constants/theme';
-import { formatCurrency } from '../../utils/format';
-import { Muted, Strong, Title } from '../Typography';
-import { CORES_GRAFICO, Marcador } from './Painel';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { colors, fonts, shadow } from '../../constants/theme';
 
-type Tipo = 'entradas' | 'saidas' | 'resultado';
+export type TomKpi = 'entradas' | 'saidas' | 'receber' | 'lucro' | 'prejuizo';
 
-const TITULOS: Record<Tipo, string> = {
-  entradas: 'Recebimentos',
-  saidas: 'Saídas',
-  resultado: 'Resultado',
-};
-
-function situacao(valor: number): { texto: string; cor: string } {
-  if (valor > 0) return { texto: 'Lucro no período', cor: colors.primary };
-  if (valor < 0) return { texto: 'Prejuízo no período', cor: colors.danger };
-  return { texto: 'Sem lucro nem prejuízo', cor: colors.textMuted };
+interface Props {
+  tom: TomKpi;
+  rotulo: string;
+  valor: string;
+  /** Linha de baixo: "30% a mais que em outubro", "De 2 clientes", "Entradas menos saídas". */
+  rodape: string;
+  /** Seta ao lado do rodapé, quando ele é uma comparação. */
+  seta?: 'sobe' | 'desce';
 }
 
-/** Cartão de número principal. No resultado, a situação vai escrita (não só pela cor). */
-export function KpiCard({ tipo, valor }: { tipo: Tipo; valor: number }) {
-  const ehResultado = tipo === 'resultado';
-  const sit = situacao(valor);
-  const corValor = ehResultado ? sit.cor : colors.text;
-  const rotuloAcessivel = `${TITULOS[tipo]}: ${formatCurrency(valor)}${ehResultado ? `. ${sit.texto}` : ''}`;
+// Fundo / borda / cor do rodapé por tom (canvas, tela 7).
+const TONS: Record<Exclude<TomKpi, 'lucro'>, { fundo: string; borda: string; rodape: string }> = {
+  entradas: { fundo: colors.tint, borda: colors.pressedBorder, rodape: colors.action },
+  saidas: { fundo: colors.redTint, borda: colors.redBorder, rodape: colors.red },
+  receber: { fundo: colors.pendingSoft, borda: colors.pendingBorder, rodape: colors.muted },
+  prejuizo: { fundo: colors.redTint, borda: colors.redBorder, rodape: colors.red },
+};
 
+/** Cartão de total do relatório: rótulo em caixa alta, valor grande e uma linha de contexto. */
+export function KpiCard({ tom, rotulo, valor, rodape, seta }: Props) {
+  const escuro = tom === 'lucro';
+  const t = escuro ? null : TONS[tom];
+  const corRodape = escuro ? colors.onDark : t!.rodape;
   return (
     <View
-      style={[styles.card, ehResultado && styles.destaque]}
+      style={[styles.cartao, escuro ? styles.cartaoLucro : { backgroundColor: t!.fundo, borderColor: t!.borda }]}
       accessible
-      accessibilityLabel={rotuloAcessivel}
+      accessibilityLabel={`${rotulo}: ${valor}. ${rodape}`}
     >
-      <View style={styles.topo}>
-        {!ehResultado && <Marcador cor={CORES_GRAFICO[tipo]} />}
-        <Muted>{TITULOS[tipo]}</Muted>
+      {escuro && (
+        <LinearGradient
+          colors={[colors.forest, colors.action, colors.moss]}
+          locations={[0, 0.55, 1]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      <Text style={[styles.rotulo, escuro && styles.rotuloClaro]}>{rotulo.toLocaleUpperCase('pt-BR')}</Text>
+      <Text style={[styles.valor, escuro && styles.valorClaro]} numberOfLines={1} adjustsFontSizeToFit>{valor}</Text>
+      <View style={styles.linhaRodape}>
+        {seta && (
+          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={corRodape} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round">
+            <Path d={seta === 'sobe' ? 'M12 19V5M6 11l6-6 6 6' : 'M12 5v14M6 13l6 6 6-6'} />
+          </Svg>
+        )}
+        <Text style={[styles.rodape, { color: corRodape }]} numberOfLines={2}>{rodape}</Text>
       </View>
-      <Title style={[styles.valor, { color: corValor }]} adjustsFontSizeToFit numberOfLines={1}>
-        {formatCurrency(valor)}
-      </Title>
-      {ehResultado && <Strong style={{ color: sit.cor }}>{sit.texto}</Strong>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    flexBasis: '30%',
+  cartao: {
     flexGrow: 1,
-    minWidth: 220,
-    backgroundColor: colors.surface,
-    borderRadius: layout.radius,
-    borderWidth: 2,
-    borderColor: Colors.light.backgroundSelected,
-    padding: spacing.md,
-    gap: spacing.xs,
+    flexBasis: 240,
+    minHeight: 130,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    gap: 8,
+    justifyContent: 'space-between',
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: 'hidden',
+    ...shadow.card,
   },
-  destaque: { borderColor: colors.primary },
-  topo: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  valor: { fontSize: fontSize.title, fontVariant: ['tabular-nums'] },
+  cartaoLucro: {
+    borderWidth: 0,
+    shadowColor: colors.action, shadowOpacity: 0.3, shadowRadius: 30, shadowOffset: { width: 0, height: 14 }, elevation: 6,
+  },
+  rotulo: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: 1, color: colors.muted },
+  rotuloClaro: { color: 'rgba(255,255,255,0.92)' },
+  valor: { fontFamily: fonts.heavy, fontSize: 30, color: colors.ink, fontVariant: ['tabular-nums'] },
+  valorClaro: { color: colors.onDark },
+  linhaRodape: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rodape: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 16 },
 });

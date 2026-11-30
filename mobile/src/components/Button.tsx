@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, shadow } from '../constants/theme';
+import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, fonts, radius, shadow, touchMin } from '../constants/theme';
+import { usePressMotion } from '../hooks/usePressMotion';
 
 export type ButtonVariant = 'primary' | 'outline' | 'ghost';
 
@@ -14,72 +15,99 @@ interface Props {
   icon?: (cor: string) => ReactNode;
   /** Sombra verde do botão principal de um formulário (ex.: "Salvar entrada"). */
   elevated?: boolean;
-  /** Pílula menor (44 dp de altura visual), para atalhos como "Hoje" e "Ontem". */
+  /** Pílula menor (52 dp), para atalhos como "Hoje" e "Ontem". */
   compact?: boolean;
   /** Para filtros e atalhos que ficam marcados. */
   selected?: boolean;
   /** Dica falada pelo leitor de tela (ex.: por que o botão está desabilitado). */
   hint?: string;
+  /** Vermelho nas telas de saída (canvas, tela 9). Padrão: verde musgo. */
+  tom?: 'verde' | 'vermelho';
 }
 
-const TEXTO: Record<ButtonVariant, string> = {
-  primary: '#FFFFFF',
-  outline: colors.action,
-  ghost: colors.muted,
-};
-
-/** Botão do novo visual: primary (verde sólido), outline (borda verde) e ghost (borda cinza). */
+/**
+ * Botão do app (canvas): primary = musgo sólido com texto branco; outline = borda musgo;
+ * ghost = borda cinza e texto cinza escuro (ações secundárias como "Cancelar").
+ */
 export function Button({
-  label, onPress, variant = 'primary', disabled = false, loading = false, icon, elevated, compact, selected, hint,
+  label, onPress, variant = 'primary', disabled = false, loading = false, icon, elevated, compact, selected, hint, tom = 'verde',
 }: Props) {
   const inativo = disabled || loading;
-  const corTexto = inativo && variant === 'primary' ? colors.disabledText : TEXTO[variant];
+  const vermelho = tom === 'vermelho';
+  const toque = usePressMotion();
+  const corTexto = inativo && variant === 'primary'
+    ? colors.disabledText
+    : variant === 'primary' ? colors.onDark
+    : variant === 'outline' ? (vermelho ? colors.red : colors.action)
+    : colors.muted;
 
   return (
+    // A mola (escala 0,96) fica num invólucro: o Pressable continua com o próprio estilo de pressionado.
+    <Animated.View style={{ transform: [{ scale: toque.escala(0.96) }] }}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityState={{ disabled: inativo, busy: loading, ...(selected !== undefined && { selected }) }}
       onPress={onPress}
+      onPressIn={toque.onPressIn}
+      onPressOut={toque.onPressOut}
       disabled={inativo}
-      // Pílula compacta: visual de 44 dp, mas a área de toque continua com 56 dp.
-      hitSlop={compact ? 6 : undefined}
       style={({ pressed }) => [
         styles.base,
         compact ? styles.compacto : styles.normal,
         styles[variant],
-        elevated && !inativo && shadow.button,
+        vermelho && variant === 'primary' && styles.primaryVermelho,
+        vermelho && variant === 'outline' && styles.outlineVermelho,
+        elevated && !inativo && variant === 'primary' && (vermelho ? styles.sombraVermelha : shadow.button),
         inativo && variant === 'primary' && styles.desabilitado,
         inativo && variant !== 'primary' && styles.desabilitadoContorno,
-        pressed && styles.pressionado,
+        pressed && styles[`${variant}Pressionado` as const],
+        pressed && vermelho && variant === 'primary' && styles.primaryVermelhoPressionado,
+        pressed && vermelho && variant === 'outline' && styles.outlineVermelhoPressionado,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? '#FFFFFF' : colors.action} />
+        <ActivityIndicator color={variant === 'primary' ? colors.onDark : vermelho ? colors.red : colors.action} />
       ) : (
         <View style={styles.conteudo}>
           {icon?.(corTexto)}
-          <Text style={[styles.texto, compact && styles.textoCompacto, { color: corTexto }]} numberOfLines={1}>
+          <Text
+            style={[styles.texto, variant === 'ghost' && styles.textoGhost, compact && styles.textoCompacto, { color: corTexto }]}
+            numberOfLines={1}
+          >
             {label}
           </Text>
         </View>
       )}
     </Pressable>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   base: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
-  normal: { minHeight: 60, borderRadius: 30 },
-  compacto: { minHeight: 44, borderRadius: 22, paddingHorizontal: 20 },
+  normal: { minHeight: 60, borderRadius: radius.button },
+  compacto: { minHeight: 52, borderRadius: 26, paddingHorizontal: 20 },
   primary: { backgroundColor: colors.action },
   outline: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.action },
   ghost: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.border },
+  // Cor ao apertar; a "mola" (escala) vem de usePressMotion e some com "Remover animações".
+  primaryPressionado: { backgroundColor: colors.deep },
+  outlinePressionado: { backgroundColor: colors.tintSoft },
+  ghostPressionado: { backgroundColor: colors.bg },
+  // Tom vermelho (saídas): #C0392B com texto branco ≈ 5,4:1.
+  primaryVermelho: { backgroundColor: colors.red },
+  primaryVermelhoPressionado: { backgroundColor: colors.error },
+  outlineVermelho: { borderColor: colors.red },
+  outlineVermelhoPressionado: { backgroundColor: colors.redTintSoft },
+  sombraVermelha: {
+    shadowColor: colors.red, shadowOpacity: 0.35, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 5,
+  },
   desabilitado: { backgroundColor: colors.disabledBg },
   desabilitadoContorno: { opacity: 0.5 },
-  pressionado: { opacity: 0.88, transform: [{ scale: 0.98 }] },
-  conteudo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  texto: { fontFamily: fonts.bold, fontSize: 20 },
+  conteudo: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: touchMin },
+  texto: { fontFamily: fonts.bold, fontSize: 19 },
+  textoGhost: { fontFamily: fonts.semibold },
   textoCompacto: { fontSize: 17 },
 });

@@ -1,92 +1,134 @@
-import { ID, Recebimento, Saida } from '../types';
+import { RelatorioMes } from '../types';
 
-/* Cálculos do dashboard de relatórios. Funções puras: recebem listas e devolvem dados prontos para desenhar. */
+/* Cálculos da tela de relatórios. Funções puras: recebem datas e listas e devolvem dados prontos para mostrar. */
 
-export type AtalhoPeriodo = 'este_mes' | 'mes_passado' | 'ultimos_30';
+export type AtalhoPeriodo = 'esta_semana' | 'este_mes' | 'mes_anterior' | 'tres_meses';
 
 export interface PeriodoFechado { dataInicio: string; dataFim: string }
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const paraISO = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const arred = (n: number) => Math.round(n * 100) / 100;
+/** "2026-11-05" → Date local (nunca UTC, para não "voltar" um dia no Brasil). */
+const deISO = (iso: string) => {
+  const [a, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return new Date(a, m - 1, d);
+};
 
-// Usa a data local do tablet (new Date(ano, mes, dia)), nunca UTC, para não "voltar" um dia no Brasil.
+export const NOMES_MESES = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+];
+const maiuscula = (t: string) => t.charAt(0).toLocaleUpperCase('pt-BR') + t.slice(1);
+
 export function periodoDoAtalho(atalho: AtalhoPeriodo, hoje = new Date()): PeriodoFechado {
   const ano = hoje.getFullYear();
   const mes = hoje.getMonth();
-  if (atalho === 'este_mes') {
-    return { dataInicio: paraISO(new Date(ano, mes, 1)), dataFim: paraISO(hoje) };
+  switch (atalho) {
+    case 'esta_semana': {
+      const desdeSegunda = (hoje.getDay() + 6) % 7; // getDay(): 0 = domingo; a semana começa na segunda
+      return { dataInicio: paraISO(new Date(ano, mes, hoje.getDate() - desdeSegunda)), dataFim: paraISO(hoje) };
+    }
+    case 'este_mes':
+      return { dataInicio: paraISO(new Date(ano, mes, 1)), dataFim: paraISO(hoje) };
+    case 'mes_anterior':
+      // Dia 0 do mês atual = último dia do mês anterior.
+      return { dataInicio: paraISO(new Date(ano, mes - 1, 1)), dataFim: paraISO(new Date(ano, mes, 0)) };
+    case 'tres_meses':
+      return { dataInicio: paraISO(new Date(ano, mes - 2, 1)), dataFim: paraISO(hoje) };
   }
-  if (atalho === 'mes_passado') {
-    // Dia 0 do mês atual = último dia do mês anterior.
-    return { dataInicio: paraISO(new Date(ano, mes - 1, 1)), dataFim: paraISO(new Date(ano, mes, 0)) };
-  }
-  return { dataInicio: paraISO(new Date(ano, mes, hoje.getDate() - 29)), dataFim: paraISO(hoje) };
 }
 
 function diasEntre(inicio: string, fim: string): number {
-  const [a1, m1, d1] = inicio.split('-').map(Number);
-  const [a2, m2, d2] = fim.split('-').map(Number);
-  return Math.round((Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86400000) + 1;
+  return Math.round((deISO(fim).getTime() - deISO(inicio).getTime()) / 86400000) + 1;
 }
 
-export interface GrupoEvolucao { chave: string; rotulo: string; entradas: number; saidas: number }
-export type Granularidade = 'dia' | 'mes';
-
-const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-
-/** Agrupa por dia (até 31 dias) ou por mês. Só aparecem dias/meses que tiveram algum lançamento. */
-export function agruparEvolucao(
-  periodo: PeriodoFechado,
-  recebimentos: Recebimento[],
-  saidas: Saida[],
-): { granularidade: Granularidade; grupos: GrupoEvolucao[] } {
-  const granularidade: Granularidade = diasEntre(periodo.dataInicio, periodo.dataFim) <= 31 ? 'dia' : 'mes';
-  const chaveDe = (data: string) => (granularidade === 'dia' ? data.slice(0, 10) : data.slice(0, 7));
-  const rotuloDe = (chave: string) => {
-    const [ano, mes, dia] = chave.split('-');
-    return granularidade === 'dia' ? `${dia}/${mes}` : `${MESES[Number(mes) - 1]}/${ano}`;
-  };
-
-  const mapa = new Map<string, GrupoEvolucao>();
-  const grupo = (data: string) => {
-    const chave = chaveDe(data);
-    let g = mapa.get(chave);
-    if (!g) {
-      g = { chave, rotulo: rotuloDe(chave), entradas: 0, saidas: 0 };
-      mapa.set(chave, g);
-    }
-    return g;
-  };
-  recebimentos.forEach((r) => { grupo(r.data).entradas += r.valor; });
-  saidas.forEach((s) => { grupo(s.data).saidas += s.valor; });
-
-  const grupos = [...mapa.values()]
-    .map((g) => ({ ...g, entradas: arred(g.entradas), saidas: arred(g.saidas) }))
-    .sort((a, b) => a.chave.localeCompare(b.chave));
-  return { granularidade, grupos };
+/**
+ * Período usado na comparação "x% a mais que…".
+ * Mês corrente → mesmos dias do mês anterior (1 a hoje), para não comparar meio mês com um mês inteiro.
+ * Mês anterior → o mês antes dele. Os outros → o mesmo número de dias, logo antes.
+ */
+export function periodoAnterior(
+  p: PeriodoFechado,
+  atalho: AtalhoPeriodo | null,
+): { periodo: PeriodoFechado; rotulo: string } {
+  const inicio = deISO(p.dataInicio);
+  const fim = deISO(p.dataFim);
+  if (atalho === 'este_mes' || atalho === 'mes_anterior') {
+    const ini = new Date(inicio.getFullYear(), inicio.getMonth() - 1, 1);
+    const ultimoDia = new Date(inicio.getFullYear(), inicio.getMonth(), 0).getDate();
+    const diaFim = atalho === 'este_mes' ? Math.min(fim.getDate(), ultimoDia) : ultimoDia;
+    return {
+      periodo: { dataInicio: paraISO(ini), dataFim: paraISO(new Date(ini.getFullYear(), ini.getMonth(), diaFim)) },
+      rotulo: `em ${NOMES_MESES[ini.getMonth()]}`,
+    };
+  }
+  const dias = diasEntre(p.dataInicio, p.dataFim);
+  const fimAnterior = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() - 1);
+  const inicioAnterior = new Date(fimAnterior.getFullYear(), fimAnterior.getMonth(), fimAnterior.getDate() - dias + 1);
+  return { periodo: { dataInicio: paraISO(inicioAnterior), dataFim: paraISO(fimAnterior) }, rotulo: 'no período anterior' };
 }
 
-export interface ItemRanking { id: ID; rotulo: string; detalhe?: string; valor: number }
+/** Texto do período no cabeçalho: "Novembro de 2026", "Setembro a novembro de 2026", "23 a 29 de novembro de 2026". */
+export function descreverPeriodo(p: PeriodoFechado): string {
+  const i = deISO(p.dataInicio);
+  const f = deISO(p.dataFim);
+  const mesI = NOMES_MESES[i.getMonth()];
+  const mesF = NOMES_MESES[f.getMonth()];
+  const mesmoAno = i.getFullYear() === f.getFullYear();
+  if (mesmoAno && i.getMonth() === f.getMonth()) {
+    if (i.getDate() === 1) return `${maiuscula(mesI)} de ${i.getFullYear()}`;
+    return `${i.getDate()} a ${f.getDate()} de ${mesI} de ${f.getFullYear()}`;
+  }
+  if (mesmoAno && i.getDate() === 1) return `${maiuscula(mesI)} a ${mesF} de ${f.getFullYear()}`;
+  return `${pad(i.getDate())}/${pad(i.getMonth() + 1)}/${i.getFullYear()} a ${pad(f.getDate())}/${pad(f.getMonth() + 1)}/${f.getFullYear()}`;
+}
 
-/** Clientes que mais pagaram no período (soma dos recebimentos de cada um). */
-export function rankingClientes(recebimentos: Recebimento[], limite = 5): ItemRanking[] {
-  const mapa = new Map<ID, ItemRanking>();
-  recebimentos.forEach((r) => {
-    const item = mapa.get(r.clienteId) ?? { id: r.clienteId, rotulo: r.clienteNome, valor: 0 };
-    item.valor += r.valor;
-    mapa.set(r.clienteId, item);
+/** Variação em % (inteiro). null quando o período anterior é zero: não há base para comparar. */
+export function variacao(atual: number, anterior: number): number | null {
+  if (!anterior) return null;
+  return Math.round(((atual - anterior) / Math.abs(anterior)) * 100);
+}
+
+export interface MesGrafico {
+  chave: string; // "2026-11"
+  curto: string; // "Nov"
+  nome: string; // "novembro"
+  entradas: number;
+  saidas: number;
+  lucro: number;
+}
+
+/** Chaves "aaaa-mm" dos 6 meses que terminam no mês atual (o gráfico do canvas não depende do período escolhido). */
+export function ultimosSeisMeses(hoje = new Date()): string[] {
+  return Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() - 5 + i, 1);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
   });
-  return [...mapa.values()]
-    .map((i) => ({ ...i, valor: arred(i.valor) }))
-    .sort((a, b) => b.valor - a.valor)
-    .slice(0, limite);
 }
 
-/** Maiores saídas individuais do período. */
-export function rankingSaidas(saidas: Saida[], limite = 5): ItemRanking[] {
-  return [...saidas]
-    .sort((a, b) => b.valor - a.valor)
-    .slice(0, limite)
-    .map((s) => ({ id: s.id, rotulo: s.descricao, detalhe: s.data, valor: s.valor }));
+/**
+ * Monta os 6 meses do gráfico a partir dos totais mensais do servidor (GET /api/reports/monthly).
+ * Nada é somado no app: o lucro do mês é o `resultado` do servidor. Mês que não vier na resposta
+ * aparece com zero, para a linha do tempo não ter buracos.
+ */
+export function mesesDoGrafico(mensal: RelatorioMes[], hoje = new Date()): MesGrafico[] {
+  const porMes = new Map(mensal.map((m) => [m.mes, m]));
+  return ultimosSeisMeses(hoje).map((chave) => {
+    const nome = NOMES_MESES[Number(chave.slice(5, 7)) - 1];
+    const m = porMes.get(chave);
+    return {
+      chave, nome, curto: maiuscula(nome.slice(0, 3)),
+      entradas: m?.totalRecebimentos ?? 0,
+      saidas: m?.totalSaidas ?? 0,
+      lucro: m?.resultado ?? 0,
+    };
+  });
+}
+
+/** 12400 → "12,4 mil"; 850 → "850". Só para rótulos curtos do gráfico; o valor exato fica no destaque do mês. */
+export function valorCompacto(v: number): string {
+  const abs = Math.abs(v);
+  const sinal = v < 0 ? '−' : '';
+  if (abs >= 1000) return `${sinal}${(abs / 1000).toFixed(1).replace('.', ',').replace(',0', '')} mil`;
+  return `${sinal}${Math.round(abs)}`;
 }

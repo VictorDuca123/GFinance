@@ -1,9 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, layout, spacing } from '../constants/theme';
+import { colors, fonts } from '../constants/theme';
+import { IconWarning } from './icons';
 
+/** Faixa de erro (canvas): fundo vermelho-claro, triângulo e texto forte. Nunca só a cor. */
 export function ErrorBanner({ message }: { message: string }) {
   return (
-    <View accessibilityRole="alert" style={styles.box}>
+    <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.box}>
+      <IconWarning size={22} color={colors.error} strokeWidth={2.2} />
       <Text style={styles.text}>{message}</Text>
     </View>
   );
@@ -11,11 +14,15 @@ export function ErrorBanner({ message }: { message: string }) {
 
 const styles = StyleSheet.create({
   box: {
-    backgroundColor: '#FDECEA',
-    borderColor: colors.danger,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.redTintSoft,
+    borderColor: colors.redBorder,
     borderWidth: 1,
-    borderRadius: layout.radius,
-    padding: spacing.md,
+    borderRadius: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
   },
-  text: { color: colors.danger, fontSize: fontSize.body },
+  text: { flex: 1, fontFamily: fonts.bold, fontSize: 16, lineHeight: 22, color: colors.error },
 });

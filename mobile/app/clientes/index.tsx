@@ -1,34 +1,30 @@
-import { Stack, useRouter } from 'expo-router';
+import { Href, Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import {
-  FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View,
-} from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowButton } from '../../src/components/ArrowButton';
+import { BackButton } from '../../src/components/BackButton';
 import { Badge } from '../../src/components/Badge';
 import { Button } from '../../src/components/Button';
-import { HeroHeader } from '../../src/components/HeroHeader';
-import { BackButton } from '../../src/components/BackButton';
-import { IconClose, IconPlus, IconSearch } from '../../src/components/icons';
-import { Avatar } from '../../src/components/NumberCircle';
 import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
-import { colors, fonts, radius, shadow, touch } from '../../src/constants/theme';
+import { FilterChip } from '../../src/components/FilterChip';
+import { GradientBackground } from '../../src/components/GradientBackground';
+import { IconClose, IconPlus, IconSearch } from '../../src/components/icons';
+import { ListRow } from '../../src/components/ListRow';
+import { colors, fonts, gutter, radius, shadow, touch } from '../../src/constants/theme';
 import { useDebounce } from '../../src/hooks/useDebounce';
-import { useIniciarOperacao } from '../../src/hooks/useIniciarOperacao';
 import { useScreenData } from '../../src/hooks/useScreenData';
 import { clientesApi } from '../../src/services/api';
 import { Cliente } from '../../src/types';
 import { formatCurrency } from '../../src/utils/format';
 
 const LARGURA_LARGA = 900;
-const LARGURA_ESTREITA = 600; // abaixo disso o selo vai para baixo do nome
+const LARGURA_ESTREITA = 600; // abaixo disso o nome fica em cima dos selos
 
 export default function ClientesScreen() {
   const router = useRouter();
-  const iniciar = useIniciarOperacao();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const margem = width >= LARGURA_LARGA ? 48 : 24;
+  const margem = width >= LARGURA_LARGA ? gutter.wide : width >= LARGURA_ESTREITA ? gutter.medium : gutter.narrow;
   const estreita = width < LARGURA_ESTREITA;
 
   const [busca, setBusca] = useState('');
@@ -42,7 +38,8 @@ export default function ClientesScreen() {
 
   // Sem busca e sem filtro, lista vazia quer dizer que ainda não há nenhum cliente cadastrado.
   const semFiltro = !termo.trim() && !somentePendentes;
-  const novoCliente = () => iniciar('Adicionar cliente', { pathname: '/clientes/novo' });
+  // "Quem vai fazer essa alteração?" aparece ao salvar o cadastro, não antes.
+  const novoCliente = () => router.push('/clientes/novo' as Href);
   const limparTudo = () => {
     setBusca('');
     setSomentePendentes(false);
@@ -50,16 +47,16 @@ export default function ClientesScreen() {
   // Sem resposta da API o total não mostra número (nem fica "carregando" para sempre).
   const totalVisivel = data ? formatCurrency(data.totalGeralPendente) : error ? 'Indisponível' : '…';
   const totalFalado = data
-    ? `Total pendente: ${formatCurrency(data.totalGeralPendente)}`
-    : error ? 'Total pendente indisponível no momento' : 'Carregando total pendente';
+    ? `Total pendente de todos os clientes: ${formatCurrency(data.totalGeralPendente)}`
+    : error ? 'Total pendente indisponível agora' : 'Carregando o total pendente';
   const abrir = (c: Cliente) => router.push({ pathname: '/clientes/[id]', params: { id: String(c.id) } });
 
   return (
     <View style={styles.tela}>
       <Stack.Screen options={{ headerShown: false, title: 'Clientes' }} />
-      <HeroHeader height={205} waveTop={120} />
+      <GradientBackground />
 
-      <View style={[styles.conteudo, { paddingHorizontal: margem, paddingTop: insets.top + 20 }]}>
+      <View style={[styles.conteudo, { paddingHorizontal: margem, paddingTop: insets.top + 24 }]}>
         <View style={styles.linhaTitulo}>
           <BackButton />
           <Text style={styles.titulo} accessibilityRole="header">Clientes</Text>
@@ -67,7 +64,7 @@ export default function ClientesScreen() {
 
         <View style={styles.linhaBusca}>
           <View style={styles.busca}>
-            <IconSearch size={24} color={colors.muted} />
+            <IconSearch size={24} color={colors.muted} strokeWidth={2.2} />
             <TextInput
               value={busca}
               onChangeText={setBusca}
@@ -86,35 +83,36 @@ export default function ClientesScreen() {
                 accessibilityLabel="Limpar busca"
                 onPress={() => setBusca('')}
                 hitSlop={8}
-                style={({ pressed }) => [styles.limpar, pressed && styles.pressionado]}
+                style={({ pressed }) => [styles.limpar, pressed && styles.limparPressionado]}
               >
                 <IconClose size={22} color={colors.muted} strokeWidth={2.4} />
               </Pressable>
             )}
           </View>
-          <Button
-            label="Novo cliente"
-            icon={(cor) => <IconPlus size={22} color={cor} strokeWidth={2.6} />}
-            onPress={novoCliente}
-          />
+          <View style={styles.novo}>
+            <Button
+              label="Novo cliente"
+              icon={(cor) => <IconPlus size={22} color={cor} strokeWidth={3} />}
+              onPress={novoCliente}
+              elevated
+            />
+          </View>
         </View>
 
         <View style={styles.linhaFiltros}>
           <View style={styles.filtros} accessibilityRole="radiogroup" accessibilityLabel="Filtrar clientes">
-            <Filtro rotulo="Todos" ativo={!somentePendentes} onPress={() => setSomentePendentes(false)} />
-            <Filtro rotulo="Só com valor pendente" ativo={somentePendentes} onPress={() => setSomentePendentes(true)} />
+            <FilterChip rotulo="Todos" ativo={!somentePendentes} onPress={() => setSomentePendentes(false)} />
+            <FilterChip rotulo="Só com valor pendente" ativo={somentePendentes} onPress={() => setSomentePendentes(true)} />
           </View>
           <View style={styles.total} accessible accessibilityLabel={totalFalado}>
             <Text style={styles.rotuloTotal}>Total pendente</Text>
-            <View style={[styles.capsulaTotal, !data && !!error && styles.capsulaSemDado]}>
-              <Text style={[styles.valorTotal, !data && !!error && styles.valorSemDado]}>{totalVisivel}</Text>
-            </View>
+            <Text style={[styles.valorTotal, !data && styles.valorSemDado]}>{totalVisivel}</Text>
           </View>
         </View>
 
         <View style={styles.lista}>
           {loading && !data ? (
-            <Esqueleto />
+            <Esqueleto linhas={5} />
           ) : error ? (
             <EstadoErro mensagem={error} onRetry={reload} />
           ) : data && data.itens.length === 0 ? (
@@ -122,7 +120,11 @@ export default function ClientesScreen() {
               <EstadoVazio
                 titulo="Nenhum cliente ainda"
                 texto="Cadastre o primeiro cliente para começar a registrar entradas."
-                acao={{ rotulo: 'Cadastrar cliente', onPress: novoCliente }}
+                acao={{
+                  rotulo: 'Cadastrar cliente',
+                  onPress: novoCliente,
+                  icone: (cor) => <IconPlus size={22} color={cor} strokeWidth={3} />,
+                }}
               />
             ) : termo.trim() ? (
               <EstadoVazio
@@ -157,91 +159,62 @@ export default function ClientesScreen() {
   );
 }
 
-function Filtro({ rotulo, ativo, onPress }: { rotulo: string; ativo: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ selected: ativo, checked: ativo }}
-      accessibilityLabel={rotulo}
-      onPress={onPress}
-      hitSlop={4}
-      style={({ pressed }) => [styles.filtro, ativo ? styles.filtroAtivo : styles.filtroInativo, pressed && styles.pressionado]}
-    >
-      <Text style={[styles.textoFiltro, ativo && styles.textoFiltroAtivo]}>{rotulo}</Text>
-    </Pressable>
-  );
-}
-
+/** Linha do canvas: nome numa coluna de 300 dp e, ao lado, os selos "recebido" e "pendente" empilhados. */
 function LinhaCliente({ cliente, empilhar, onPress }: { cliente: Cliente; empilhar: boolean; onPress: () => void }) {
+  const recebido = cliente.totalRecebido > 0;
   const pendente = cliente.valorPendente > 0;
-  const selo = pendente ? <Badge tipo="pending" valor={cliente.valorPendente} /> : <Badge tipo="ok" />;
+  const partes = [
+    recebido && `${formatCurrency(cliente.totalRecebido)} recebido`,
+    pendente && `${formatCurrency(cliente.valorPendente)} pendente`,
+    !recebido && !pendente && 'Nenhuma entrada ainda',
+  ].filter(Boolean);
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${cliente.nome}. ${pendente ? `Valor pendente: ${formatCurrency(cliente.valorPendente)}` : 'Em dia'}`}
-      accessibilityHint="Abre os detalhes do cliente"
-      onPress={onPress}
-      style={({ pressed }) => [styles.linha, pressed && styles.linhaPressionada]}
-    >
-      <Avatar nome={cliente.nome} />
-      {empilhar ? (
-        <View style={styles.empilhado}>
-          <Text style={styles.nomeEmpilhado} numberOfLines={2}>{cliente.nome}</Text>
-          {selo}
-        </View>
-      ) : (
-        <>
-          <Text style={styles.nome} numberOfLines={2}>{cliente.nome}</Text>
-          {selo}
-        </>
-      )}
-      <ArrowButton label={`Abrir ${cliente.nome}`} onPress={onPress} />
-    </Pressable>
+    <ListRow label={`${cliente.nome}. ${partes.join(', ')}`} hint="Abre os detalhes do cliente" onPress={onPress}>
+      <Text style={[styles.nome, empilhar && styles.nomeEmpilhado]} numberOfLines={2}>{cliente.nome}</Text>
+      <View style={styles.selos}>
+        {recebido && <Badge tipo="recebido" valor={cliente.totalRecebido} />}
+        {pendente && <Badge tipo="pendente" valor={cliente.valorPendente} />}
+        {!recebido && !pendente && <Badge tipo="neutro" texto="Nenhuma entrada ainda" />}
+      </View>
+    </ListRow>
   );
 }
 
 const styles = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: colors.bg },
-  conteudo: { flex: 1, width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 20 },
-  pressionado: { opacity: 0.85 },
+  tela: { flex: 1, backgroundColor: colors.forest },
+  conteudo: { flex: 1, width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 18 },
 
   linhaTitulo: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  titulo: { fontFamily: fonts.heavy, fontSize: 32, color: colors.onDark },
+  titulo: { flex: 1, fontFamily: fonts.heavy, fontSize: 32, color: colors.onDark },
 
   linhaBusca: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16 },
   busca: {
     flexGrow: 1, flexBasis: 320,
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    minHeight: touch, borderRadius: radius.field, paddingHorizontal: 20,
-    backgroundColor: colors.surface, ...shadow.card,
+    // 60 dp, a mesma altura do botão "Novo cliente" ao lado (o canvas usa 56 nos dois).
+    minHeight: 60, borderRadius: radius.button, paddingHorizontal: 24,
+    backgroundColor: colors.surface, ...shadow.floating,
   },
-  campoBusca: { flex: 1, minHeight: touch, fontFamily: fonts.semibold, fontSize: 18, color: colors.ink },
+  campoBusca: { flex: 1, minHeight: touch, fontFamily: fonts.semibold, fontSize: 19, color: colors.ink },
   // 40 dp visíveis + 8 dp de folga em volta = 56 dp de área de toque.
   limpar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+  limparPressionado: { backgroundColor: colors.pressedRow },
+  novo: { flexShrink: 0 },
 
-  linhaFiltros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
+  linhaFiltros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 6 },
   filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  filtro: { minHeight: 52, paddingHorizontal: 22, borderRadius: radius.pill, justifyContent: 'center' },
-  filtroAtivo: { backgroundColor: colors.action },
-  filtroInativo: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.border },
-  textoFiltro: { fontFamily: fonts.bold, fontSize: 17, color: colors.muted },
-  textoFiltroAtivo: { color: colors.onDark },
   total: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rotuloTotal: { fontFamily: fonts.semibold, fontSize: 17, color: colors.muted },
-  capsulaTotal: { minHeight: 44, paddingHorizontal: 20, borderRadius: radius.pill, backgroundColor: colors.action, justifyContent: 'center' },
-  valorTotal: { fontFamily: fonts.bold, fontSize: 21, color: colors.onDark, fontVariant: ['tabular-nums'] },
-  capsulaSemDado: { backgroundColor: colors.disabledBg },
-  valorSemDado: { color: colors.disabledText, fontSize: 17 },
-
-  lista: { flex: 1 },
-  itens: { gap: 12, paddingTop: 4 },
-  linha: {
-    flexDirection: 'row', alignItems: 'center', gap: 16,
-    minHeight: 84, borderRadius: radius.field, paddingLeft: 16, paddingRight: 14, paddingVertical: 14,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderSoft, ...shadow.card,
+  rotuloTotal: { fontFamily: fonts.bold, fontSize: 16, color: colors.onDark },
+  valorTotal: {
+    fontFamily: fonts.heavy, fontSize: 18, color: colors.ink, fontVariant: ['tabular-nums'],
+    backgroundColor: colors.pendingBg, borderRadius: 18, paddingVertical: 4, paddingHorizontal: 12, overflow: 'hidden',
   },
-  linhaPressionada: { borderColor: colors.action },
-  nome: { flex: 1, fontFamily: fonts.bold, fontSize: 20, color: colors.ink },
-  empilhado: { flex: 1, gap: 8, alignItems: 'flex-start' },
-  nomeEmpilhado: { fontFamily: fonts.bold, fontSize: 20, color: colors.ink },
+  valorSemDado: { fontFamily: fonts.semibold, fontSize: 16, backgroundColor: colors.glassLight, color: colors.onDark },
+
+  lista: { flex: 1, marginTop: 6 },
+  itens: { gap: 12, paddingTop: 4 },
+  nome: { width: 300, fontFamily: fonts.bold, fontSize: 22, color: colors.ink },
+  nomeEmpilhado: { width: '100%' },
+  selos: { gap: 6, alignItems: 'flex-start' },
 });

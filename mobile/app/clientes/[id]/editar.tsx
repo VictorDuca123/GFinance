@@ -1,40 +1,29 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert } from 'react-native';
-import { PessoaForm } from '../../../src/components/PessoaForm';
-import { Screen } from '../../../src/components/Screen';
-import { StateView } from '../../../src/components/StateView';
+import { useLocalSearchParams } from 'expo-router';
+import { CadastroPessoa } from '../../../src/components/CadastroPessoa';
 import { useScreenData } from '../../../src/hooks/useScreenData';
 import { clientesApi } from '../../../src/services/api';
-import { PessoaDados } from '../../../src/types';
-import { useResponsavelDaOperacao } from '../../../src/hooks/useResponsavelDaOperacao';
 
+/** Editar cliente: mesma folha do "Novo cliente", já preenchida. */
 export default function EditarClienteScreen() {
-  const router = useRouter();
-  const { consumir } = useResponsavelDaOperacao('Editar cliente');   // após "const clienteId = Number(id);"
   const { id } = useLocalSearchParams<{ id: string }>();
   const clienteId = Number(id);
   const { data, loading, error, reload } = useScreenData(() => clientesApi.obter(clienteId), [clienteId]);
 
-  async function salvar(dados: PessoaDados) {
-    const responsavelId = await consumir();
-    if (responsavelId === null) throw new Error('Identificação cancelada. Nada foi salvo.');
-    await clientesApi.atualizar(clienteId, dados, responsavelId);
-    Alert.alert('Cliente atualizado', 'As alterações foram salvas.', [{ text: 'OK', onPress: () => router.back() }]);
-  }
-
   return (
-    <Screen>
-      <Stack.Screen options={{ title: 'Editar cliente' }} />
-      <StateView loading={loading && !data} error={error} onRetry={reload}>
-        {data && (
-          <PessoaForm
-            rotuloNome="Nome do cliente"
-            textoBotao="Salvar alterações"
-            inicial={{ nome: data.nome, outrasInformacoes: data.outrasInformacoes ?? '' }}
-            onSubmit={salvar}
-          />
-        )}
-      </StateView>
-    </Screen>
+    <CadastroPessoa
+      titulo="Editar cliente"
+      acao="Editar cliente"
+      rotuloNome="Nome do cliente"
+      placeholderObservacao="Ex.: prefere pagar às sextas"
+      campoValor={{ rotulo: 'Valor que deve (opcional)', placeholder: '0,00 (sem dívida)' }}
+      textoBotao="Salvar alterações"
+      tituloOk="Alterações do cliente salvas com sucesso"
+      resumoOk={(nome) => `Os dados de ${nome} foram atualizados`}
+      enviar={(dados, responsavelId) => clientesApi.atualizar(clienteId, dados, responsavelId)}
+      inicial={data ? { nome: data.nome, outrasInformacoes: data.outrasInformacoes ?? '', totalAReceber: data.totalAReceber } : undefined}
+      carregando={loading && !data}
+      erro={!data ? error : null}
+      onTentarDeNovo={reload}
+    />
   );
 }
