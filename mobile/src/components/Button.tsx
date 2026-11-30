@@ -20,6 +20,8 @@ interface Props {
   selected?: boolean;
   /** Dica falada pelo leitor de tela (ex.: por que o botão está desabilitado). */
   hint?: string;
+  /** Vermelho nas telas de saída (canvas, tela 9). Padrão: verde musgo. */
+  tom?: 'verde' | 'vermelho';
 }
 
 /**
@@ -27,12 +29,15 @@ interface Props {
  * ghost = borda cinza e texto cinza escuro (ações secundárias como "Cancelar").
  */
 export function Button({
-  label, onPress, variant = 'primary', disabled = false, loading = false, icon, elevated, compact, selected, hint,
+  label, onPress, variant = 'primary', disabled = false, loading = false, icon, elevated, compact, selected, hint, tom = 'verde',
 }: Props) {
   const inativo = disabled || loading;
+  const vermelho = tom === 'vermelho';
   const corTexto = inativo && variant === 'primary'
     ? colors.disabledText
-    : variant === 'primary' ? colors.onDark : variant === 'outline' ? colors.action : colors.muted;
+    : variant === 'primary' ? colors.onDark
+    : variant === 'outline' ? (vermelho ? colors.red : colors.action)
+    : colors.muted;
 
   return (
     <Pressable
@@ -46,14 +51,18 @@ export function Button({
         styles.base,
         compact ? styles.compacto : styles.normal,
         styles[variant],
-        elevated && !inativo && variant === 'primary' && shadow.button,
+        vermelho && variant === 'primary' && styles.primaryVermelho,
+        vermelho && variant === 'outline' && styles.outlineVermelho,
+        elevated && !inativo && variant === 'primary' && (vermelho ? styles.sombraVermelha : shadow.button),
         inativo && variant === 'primary' && styles.desabilitado,
         inativo && variant !== 'primary' && styles.desabilitadoContorno,
         pressed && styles[`${variant}Pressionado` as const],
+        pressed && vermelho && variant === 'primary' && styles.primaryVermelhoPressionado,
+        pressed && vermelho && variant === 'outline' && styles.outlineVermelhoPressionado,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? colors.onDark : colors.action} />
+        <ActivityIndicator color={variant === 'primary' ? colors.onDark : vermelho ? colors.red : colors.action} />
       ) : (
         <View style={styles.conteudo}>
           {icon?.(corTexto)}
@@ -80,6 +89,14 @@ const styles = StyleSheet.create({
   primaryPressionado: { backgroundColor: colors.deep },
   outlinePressionado: { backgroundColor: colors.tintSoft },
   ghostPressionado: { backgroundColor: colors.bg },
+  // Tom vermelho (saídas): #C0392B com texto branco ≈ 5,4:1.
+  primaryVermelho: { backgroundColor: colors.red },
+  primaryVermelhoPressionado: { backgroundColor: colors.error },
+  outlineVermelho: { borderColor: colors.red },
+  outlineVermelhoPressionado: { backgroundColor: colors.redTintSoft },
+  sombraVermelha: {
+    shadowColor: colors.red, shadowOpacity: 0.35, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 5,
+  },
   desabilitado: { backgroundColor: colors.disabledBg },
   desabilitadoContorno: { opacity: 0.5 },
   conteudo: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: touchMin },
