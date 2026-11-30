@@ -10,6 +10,7 @@ import { Badge } from '../../src/components/Badge';
 import { Button } from '../../src/components/Button';
 import { ClientePicker } from '../../src/components/ClientePicker';
 import { FormField } from '../../src/components/FormField';
+import { CampoData, ontemISO } from '../../src/components/MiniCalendario';
 import { GradientBackground } from '../../src/components/GradientBackground';
 import { IconCheck, IconReceipt, IconWarning } from '../../src/components/icons';
 import { aplicarTecla, NumericKeypad, Tecla, ValueDisplay } from '../../src/components/NumericKeypad';
@@ -21,7 +22,7 @@ import { clientesApi, recebimentosApi } from '../../src/services/api';
 import { CAMPOS_RECEBIMENTO, errosDoFormulario } from '../../src/services/contrato';
 import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
 import { Cliente, Responsavel } from '../../src/types';
-import { dateBRToISO, formatCurrency, formatDate, maskDate, parseMoney, todayISO } from '../../src/utils/format';
+import { formatCurrency, formatDate, parseMoney, todayISO } from '../../src/utils/format';
 
 type Campo = 'recebido' | 'pendente';
 type CampoForm = (typeof CAMPOS_RECEBIMENTO)[keyof typeof CAMPOS_RECEBIMENTO];
@@ -38,12 +39,6 @@ interface Envio {
   erro?: string;
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
-function ontemBR(): string {
-  const d = new Date();
-  d.setDate(d.getDate() - 1); // data local do tablet
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-}
 const arred = (n: number) => Math.round(n * 100) / 100;
 /** 1234.5 → "1234,50" (o formato que o teclado edita). */
 const paraTexto = (n: number) => n.toFixed(2).replace('.', ',');
@@ -65,14 +60,14 @@ export default function NovoRecebimentoScreen() {
   const [valorTxt, setValorTxt] = useState('');
   const [pendenteTxt, setPendenteTxt] = useState('');
   const [tocouValor, setTocouValor] = useState(false);
-  const [dataTxt, setDataTxt] = useState(formatDate(todayISO()));
+  const [dataISO, setDataISO] = useState(todayISO()); // aaaa-mm-dd, como vai para a API
   const [info, setInfo] = useState('');
-  const [erroData, setErroData] = useState<string | null>(null);
   const [identificando, setIdentificando] = useState(false);
   const [envio, setEnvio] = useState<Envio | null>(null);
   // Erros que o servidor apontou em cada campo; somem quando a pessoa mexe no campo.
   const [errosServidor, setErrosServidor] = useState<Partial<Record<CampoForm, string>>>({});
   const limparErro = (c: CampoForm) => errosServidor[c] && setErrosServidor((e) => ({ ...e, [c]: undefined }));
+  const escolherData = (iso: string) => { setDataISO(iso); limparErro('data'); };
 
   useEffect(() => {
     if (clienteId) {
@@ -81,8 +76,8 @@ export default function NovoRecebimentoScreen() {
     }
   }, [clienteId]);
 
-  const hoje = formatDate(todayISO());
-  const ontem = ontemBR();
+  const hoje = todayISO();
+  const ontem = ontemISO();
   const pendenteAtual = cliente?.valorPendente ?? 0;
   const semPendencia = !!cliente && pendenteAtual <= 0;
 
@@ -145,8 +140,7 @@ export default function NovoRecebimentoScreen() {
   }
 
   async function salvar() {
-    const data = dateBRToISO(dataTxt);
-    setErroData(data ? null : 'Informe uma data válida (dd/mm/aaaa).');
+    const data = dataISO;
     if (!podeSalvar || !cliente || valor === null || !data) return;
 
     setIdentificando(true);
@@ -206,23 +200,12 @@ export default function NovoRecebimentoScreen() {
 
       <View style={styles.linhaData}>
         <View style={styles.campoData}>
-          <FormField
-            label="Data"
-            value={dataTxt}
-            onChangeText={(t) => {
-              setDataTxt(maskDate(t));
-              if (erroData) setErroData(null);
-              limparErro('data');
-            }}
-            placeholder="dd/mm/aaaa"
-            keyboardType="numeric"
-            maxLength={10}
-            error={erroData ?? errosServidor.data}
-          />
+          {/* Mini calendário suspenso (canvas, tela 16). */}
+          <CampoData rotulo="Data" valor={dataISO} onChange={escolherData} erro={errosServidor.data} />
         </View>
         <View style={styles.atalhosData}>
-          <Button label="Hoje" variant={dataTxt === hoje ? 'primary' : 'outline'} compact selected={dataTxt === hoje} onPress={() => setDataTxt(hoje)} />
-          <Button label="Ontem" variant={dataTxt === ontem ? 'primary' : 'outline'} compact selected={dataTxt === ontem} onPress={() => setDataTxt(ontem)} />
+          <Button label="Hoje" variant={dataISO === hoje ? 'primary' : 'outline'} compact selected={dataISO === hoje} onPress={() => escolherData(hoje)} />
+          <Button label="Ontem" variant={dataISO === ontem ? 'primary' : 'outline'} compact selected={dataISO === ontem} onPress={() => escolherData(ontem)} />
         </View>
       </View>
 
