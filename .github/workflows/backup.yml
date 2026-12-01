@@ -1,0 +1,118 @@
+name: Backup do banco
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [rafaella, main]
+    paths:
+      - .github/workflows/backup.yml
+      - backend/backend/ops/backup/conferir-restauracao.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-do-banco
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Backup criptografado e teste de restauração
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: conferencia
+          POSTGRES_DB: conferencia
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U conferencia -d conferencia"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: ${{ secrets.BACKUP_DB_HOST }}
+      PGPORT: ${{ secrets.BACKUP_DB_PORT }}
+      PGDATABASE: ${{ secrets.BACKUP_DB_NAME }}
+      PGUSER: ${{ secrets.BACKUP_DB_USER }}
+      PGPASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
+      CERTIFICADO_DO_BANCO: ${{ secrets.BACKUP_DB_CA_CERT }}
+      CHAVE_PUBLICA_DO_BACKUP: ${{ vars.BACKUP_AGE_RECIPIENT }}
+      PG_BIN: /usr/lib/postgresql/17/bin
+    steps:
+      - name: Conferir se o backup está configurado
+        id: configuracao
+        run: |
+          if [ -z "$PGHOST" ] || [ -z "$PGPASSWORD" ] || [ -z "$CERTIFICADO_DO_BANCO" ] || [ -z "$CHAVE_PUBLICA_DO_BACKUP" ]; then
+            echo "::notice::Backup ainda não configurado: faltam os secrets BACKUP_DB_* ou a variável BACKUP_AGE_RECIPIENT."
+            echo "pronto=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "pronto=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.configuracao.outputs.pronto == 'true'
+        with:
+          persist-credentials: false
+          sparse-checkout: backend/backend/ops/backup
+
+      - name: Instalar cliente PostgreSQL 17 e age
+        if: steps.configuracao.outputs.pronto == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common age > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+
+      - name: Gerar o backup com SSL verificado
+        id: backup
+        if: steps.configuracao.outputs.pronto == 'true'
+        run: |
+          umask 077
+          printf '%s\n' "$CERTIFICADO_DO_BANCO" > "$RUNNER_TEMP/certificado-do-banco.pem"
+          export PGSSLMODE=verify-full PGSSLROOTCERT="$RUNNER_TEMP/certificado-do-banco.pem"
+          ARQUIVO="$RUNNER_TEMP/gfinance-$(date -u +%Y%m%d-%H%M%S).dump"
+          "$PG_BIN/pg_dump" --format=custom --compress=9 --file "$ARQUIVO"
+          echo "arquivo=$ARQUIVO" >> "$GITHUB_OUTPUT"
+          echo "nome=$(basename "$ARQUIVO")" >> "$GITHUB_OUTPUT"
+          echo "Backup gerado: $(du -h "$ARQUIVO" | cut -f1)"
+
+      - name: Restaurar num banco temporário e conferir
+        if: steps.configuracao.outputs.pronto == 'true'
+        env:
+          CONEXAO_RESTAURADA: host=localhost port=5432 user=conferencia dbname=restaurado sslmode=disable
+          PSQL: /usr/lib/postgresql/17/bin/psql
+        run: |
+          export PGSSLMODE=verify-full PGSSLROOTCERT="$RUNNER_TEMP/certificado-do-banco.pem"
+          LOCAL="env -u PGPASSWORD -u PGSSLMODE -u PGSSLROOTCERT -u PGHOST -u PGPORT -u PGUSER -u PGDATABASE"
+          $LOCAL "$PSQL" -X -q -h localhost -p 5432 -U conferencia -d conferencia -c 'CREATE DATABASE restaurado'
+          $LOCAL "$PG_BIN/pg_restore" --no-owner --no-privileges --exit-on-error \
+            -h localhost -p 5432 -U conferencia -d restaurado "${{ steps.backup.outputs.arquivo }}"
+          bash backend/backend/ops/backup/conferir-restauracao.sh
+
+      - name: Criptografar o backup
+        if: steps.configuracao.outputs.pronto == 'true'
+        run: |
+          age --recipient "$CHAVE_PUBLICA_DO_BACKUP" --output "${{ steps.backup.outputs.arquivo }}.age" "${{ steps.backup.outputs.arquivo }}"
+          shred -u "${{ steps.backup.outputs.arquivo }}"
+
+      - name: Guardar o backup criptografado por 7 dias
+        if: steps.configuracao.outputs.pronto == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.backup.outputs.nome }}.age
+          path: ${{ steps.backup.outputs.arquivo }}.age
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Apagar arquivos temporários
+        if: always()
+        run: |
+          find "$RUNNER_TEMP" -maxdepth 1 -type f \( -name '*.dump' -o -name '*.pem' \) -exec shred -u {} + 2>/dev/null || true

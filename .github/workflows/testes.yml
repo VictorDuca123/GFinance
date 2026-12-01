@@ -1,0 +1,74 @@
+name: Testes
+
+on:
+  push:
+    branches: [rafaella, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    name: Testes do backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: gfinance_ci
+          POSTGRES_DB: sgf_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gfinance_ci -d sgf_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    defaults:
+      run:
+        working-directory: backend/backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/backend/pom.xml
+
+      - name: Rodar os testes
+        env:
+          DB_USER: gfinance_ci
+        run: |
+          DB_PASSWORD="$(openssl rand -hex 24)"
+          export DB_PASSWORD
+          sh ./mvnw -B -ntp verify
+
+  imagem:
+    name: Imagem Docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Gerar a imagem como o Render faz
+        run: docker build -f backend/backend/Dockerfile -t gfinance:ci .
+
+      - name: Conferir que a imagem roda sem root
+        run: |
+          USUARIO="$(docker run --rm --entrypoint id gfinance:ci -un)"
+          test "$USUARIO" = "gfinance"
+          echo "Imagem roda como: $USUARIO"

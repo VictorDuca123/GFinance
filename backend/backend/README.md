@@ -72,30 +72,22 @@ $env:NVD_API_KEY = [Environment]::GetEnvironmentVariable('NVD_API_KEY','User')
 ```
 Falha se alguma dependência tiver vulnerabilidade com CVSS 7 ou mais. Relatório em `target/dependency-check-report.html`.
 
-## Backup do MySQL
+## Backup do banco
 
-Scripts em [`ops/backup`](ops/backup) (Linux, usados no servidor):
+Feito pelo GitHub Actions ([`.github/workflows/backup.yml`](../../.github/workflows/backup.yml)), todo dia às 03:17 (horário de Brasília):
 
-| Arquivo | O que faz |
-|---|---|
-| `backup-mysql.sh` | `mysqldump` consistente (`--single-transaction`, com triggers), compactado, em `/var/backups/gfinance` (permissão 700). Apaga backups com mais de 7 dias |
-| `restaurar-mysql.sh ARQUIVO [BANCO_NOVO]` | restaura num banco **novo**. Recusa gravar por cima de um banco que já existe |
-| `testar-restauracao.sh` | restaura o último backup num banco temporário, confere tabelas, triggers, migrações e contagens, e apaga o temporário |
-| `gfinance-backup.service` / `.timer` | executa backup + teste de restauração todo dia às 03:00 |
-| `backup.cnf.exemplo` | modelo do arquivo de credenciais (`/etc/gfinance/backup.cnf`, permissão 600) |
+1. `pg_dump` do banco no Aiven, com SSL `verify-full`, usando o usuário **só de leitura** `gfinance_backup`.
+2. Restaura o backup num PostgreSQL temporário da própria execução e confere tabelas, triggers e histórico do Flyway ([`ops/backup/conferir-restauracao.sh`](ops/backup/conferir-restauracao.sh)). Se não bater, a execução falha e o GitHub te avisa por e-mail.
+3. Criptografa com [`age`](https://age-encryption.org) usando a **chave pública** (variável `BACKUP_AGE_RECIPIENT` do repositório). A **chave privada fica só com você**, fora do GitHub.
+4. Guarda o arquivo `.age` como artefato da execução por **7 dias**. Como o repositório é público, o arquivo só é útil para quem tiver a chave privada.
 
-Credenciais nunca vão na linha de comando: os scripts leem o arquivo `.cnf`.
+O agendamento do GitHub só roda na branch padrão (`main`). O backup também roda ao alterar o próprio workflow e pelo botão **Run workflow** na aba Actions.
 
-**Permissões do usuário de backup no MySQL:**
-```sql
-GRANT SELECT, SHOW VIEW, TRIGGER, LOCK TABLES ON sgf.* TO 'gfinance_backup'@'localhost';
-GRANT ALL PRIVILEGES ON `sgf\_restore\_check%`.* TO 'gfinance_backup'@'localhost';
+**Restaurar no seu PC** (num banco **novo**; nunca grava por cima de um banco que já existe):
+```powershell
+powershell -ExecutionPolicy Bypass -File .\ops\backup\restaurar-backup.ps1 -Arquivo C:\caminho\gfinance-AAAAMMDD-HHMMSS.dump.age -ChavePrivada C:\caminho\chave-backup.txt -BancoNovo sgf_restaurado
 ```
-
-**Recuperar o sistema a partir de um backup:**
-1. `restaurar-mysql.sh /var/backups/gfinance/sgf-AAAAMMDD-HHMMSS.sql.gz sgf_recuperado`
-2. Confira os dados em `sgf_recuperado`.
-3. Pare o serviço, aponte `SPRING_DATASOURCE_URL` para `sgf_recuperado` e inicie de novo.
+Precisa do `age` (`winget install FiloSottile.age`), do PostgreSQL local e de `DB_USER`/`DB_PASSWORD` no terminal.
 
 ## Segurança
 
