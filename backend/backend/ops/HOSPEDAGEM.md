@@ -115,7 +115,7 @@ O Render grátis dorme após 15 minutos sem acesso. Com o monitor a cada 5 minut
 - [ ] `https://PREENCHA_NOME.onrender.com/` abre o site, e `/clientes` também (rota interna do app)
 - [ ] `http://` redireciona para `https://` (o Render faz isso)
 - [ ] `/api/clients` sem login → 401 em JSON
-- [ ] 5 senhas erradas → 423 (bloqueio de 15 minutos)
+- [ ] 5 senhas erradas → 423 (bloqueio de 1 minuto)
 - [ ] o banco recusa conexão sem SSL, e as senhas têm 24+ caracteres
 - [ ] backup rodou no GitHub Actions e a conferência da restauração passou
 - [ ] restauração testada no PC com o `restaurar-backup.ps1`

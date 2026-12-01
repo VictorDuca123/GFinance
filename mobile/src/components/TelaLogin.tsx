@@ -154,7 +154,7 @@ export function TelaLogin({ usuarioInicial = '', avisoInicial = null, onEntrou }
         onPress={entrar}
         loading={entrando}
         disabled={bloqueado}
-        hint={bloqueado ? 'Muitas tentativas. Tente de novo em 15 minutos.' : undefined}
+        hint={bloqueado ? 'Muitas tentativas. Tente de novo em 1 minuto.' : undefined}
         elevated
       />
 
@@ -258,7 +258,7 @@ function AvisoLogin({ aviso }: { aviso: Aviso }) {
   const verde = aviso.tipo === 'expirada';
   const cor = verde ? colors.action : colors.error;
   const texto = aviso.tipo === 'credenciais' ? 'Usuário ou senha incorretos. Confira e tente de novo.'
-    : aviso.tipo === 'bloqueado' ? 'Muitas tentativas. Tente de novo em 15 minutos.'
+    : aviso.tipo === 'bloqueado' ? 'Muitas tentativas. Tente de novo em 1 minuto.'
     : aviso.tipo === 'expirada' ? 'Sua sessão expirou. Entre de novo para continuar.'
     : aviso.texto;
   const Icone = aviso.tipo === 'credenciais' ? IconAlert : aviso.tipo === 'outro' ? IconWifiOff : IconClock;

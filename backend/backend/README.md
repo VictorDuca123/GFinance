@@ -94,7 +94,7 @@ Precisa do `age` (`winget install FiloSottile.age`), do PostgreSQL local e de `D
 
 ## Segurança
 
-- Senhas com BCrypt (força 12). Mesma mensagem para usuário inexistente e senha errada. Bloqueio de 15 min após 5 erros.
+- Senhas com BCrypt (força 12). Mesma mensagem para usuário inexistente e senha errada. Bloqueio de 1 min após 5 erros.
 - Toda rota `/api` exige login, exceto `/api/auth/login`. CSRF ligado. O id da sessão muda no login.
 - Só consultas parametrizadas. Erros nunca devolvem stack trace, SQL ou detalhes internos.
 - Logs não gravam senha, cookie, token, corpo de requisição nem dados de clientes. Erros inesperados registram só o tipo da exceção e o stack trace, sem a mensagem.

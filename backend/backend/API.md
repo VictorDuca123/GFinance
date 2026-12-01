@@ -31,7 +31,7 @@ Toda rota `/api` exige login, **exceto** `POST /api/auth/login`.
 | CSRF | o backend envia o cookie `XSRF-TOKEN` (legível pelo app). Em todo `POST`, `PUT` e no logout, envie o mesmo valor no cabeçalho `X-XSRF-TOKEN` |
 | Credenciais | no `fetch`, use `credentials: 'include'` |
 | Novo token | o login troca o id da sessão **e** o `XSRF-TOKEN`: leia o cookie de novo depois de entrar |
-| Bloqueio | 5 senhas erradas seguidas bloqueiam o usuário por **15 min** (`423`), mesmo com a senha certa |
+| Bloqueio | 5 senhas erradas seguidas bloqueiam o usuário por **1 min** (`423`), mesmo com a senha certa |
 
 ### `POST /api/auth/login`
 ```json

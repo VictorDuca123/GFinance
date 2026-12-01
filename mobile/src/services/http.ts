@@ -24,7 +24,7 @@ type Params = Record<string, string | number | boolean | null | undefined>;
 
 const TEMPO_LIMITE_MS = 15000;
 export const MSG_CREDENCIAIS = 'Usuário ou senha incorretos. Confira e tente de novo.';
-export const MSG_BLOQUEADO = 'Muitas tentativas. Tente de novo em 15 minutos.';
+export const MSG_BLOQUEADO = 'Muitas tentativas. Tente de novo em 1 minuto.';
 export const MSG_SESSAO_EXPIRADA = 'Sua sessão expirou. Entre de novo para continuar.';
 
 function montarUrl(caminho: string, params?: Params): string {

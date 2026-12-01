@@ -14,11 +14,11 @@ const LATENCIA_MS = 400;
 
 /*
  * Login fictício: qualquer usuário de teste (ex.: "ana.teste") com a senha de teste abaixo.
- * Senha errada → 401; 5 erros seguidos → 423 por 15 minutos. Nada disso vale para a API real.
+ * Senha errada → 401; 5 erros seguidos → 423 por 1 minuto. Nada disso vale para a API real.
  */
 const SENHA_DE_TESTE = 'teste12345';
 const MAX_TENTATIVAS = 5;
-const BLOQUEIO_MS = 15 * 60 * 1000;
+const BLOQUEIO_MS = 60 * 1000;
 const EXPIRA_FORCADO_MS = 30 * 1000;
 let sessao: { usuario: string; desde: number } | null = null;
 const falhas = new Map<string, { erros: number; bloqueadoAte: number }>();

@@ -18,7 +18,7 @@ public class AutenticacaoService {
     private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
 
     static final int LIMITE_DE_ERROS = 5;
-    static final int MINUTOS_DE_BLOQUEIO = 15;
+    static final int MINUTOS_DE_BLOQUEIO = 1;
 
     private final UsuarioRepository repository;
     private final PasswordEncoder passwordEncoder;
