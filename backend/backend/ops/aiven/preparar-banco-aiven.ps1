@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 if (-not (Test-Path -LiteralPath $Certificado -PathType Leaf)) {
     throw "Certificado não encontrado: $Certificado"
 }
+$Certificado = (Resolve-Path -LiteralPath $Certificado).Path.Replace('\', '/')
 $pastaDoPostgres = Get-ChildItem 'C:\Program Files\PostgreSQL' -Directory -ErrorAction SilentlyContinue |
     Sort-Object { [int]$_.Name } -Descending | Select-Object -First 1
 if (-not $pastaDoPostgres) {
@@ -39,7 +40,7 @@ try {
         throw 'As três senhas precisam ser diferentes entre si.'
     }
 
-    $conexao = "host=$Servidor port=$Porta dbname=defaultdb user=$Administrador sslmode=verify-full sslrootcert=$Certificado"
+    $conexao = "host=$Servidor port=$Porta dbname=defaultdb user=$Administrador sslmode=verify-ca sslrootcert=$Certificado"
 
     $comandos = @'
 \set ON_ERROR_STOP on

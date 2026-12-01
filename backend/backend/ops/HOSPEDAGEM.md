@@ -22,7 +22,7 @@ Onde aparecer `PREENCHA_...`, use o valor do seu painel. **Nenhum desses valores
    ```
    Ele pede a senha do `avnadmin` (no painel do Aiven, ícone de olho) e as 3 senhas novas. Cria o banco `gfinance`, os 3 usuários com permissões mínimas e mostra a conferência (ninguém administrador, dono correto, conexão com SSL).
 
-O Aiven só aceita conexões com SSL. As tabelas são criadas pelo próprio backend (Flyway) na primeira subida no Render.
+O Aiven só aceita conexões com SSL. O script usa `verify-ca` (certificado conferido contra a autoridade exclusiva do seu projeto no Aiven) porque o `psql` 17 de Windows não lê o IPv6 que o Aiven coloca no certificado. O Render e o backup usam `verify-full`. As tabelas são criadas pelo próprio backend (Flyway) na primeira subida no Render.
 
 ## 2. Render: backend e site
 
