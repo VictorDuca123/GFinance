@@ -14,7 +14,7 @@ no_restaurado() {
 }
 
 CONSULTA_TABELAS="SELECT string_agg(table_name, ' ' ORDER BY table_name) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
-CONSULTA_TRIGGERS="SELECT count(*) FROM information_schema.triggers WHERE trigger_schema = 'public'"
+CONSULTA_TRIGGERS="SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND NOT t.tgisinternal"
 CONSULTA_MIGRACOES="SELECT string_agg(version || ':' || checksum, ',' ORDER BY installed_rank) FROM flyway_schema_history"
 
 TABELAS_ORIGINAIS="$(no_original "$CONSULTA_TABELAS")"
