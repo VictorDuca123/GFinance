@@ -25,27 +25,31 @@ public class AdminInicialService implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final String adminUsername;
     private final String adminPassword;
+    private final boolean redefinir;
 
     public AdminInicialService(UsuarioRepository repository,
                                PasswordEncoder passwordEncoder,
                                @Value("${gfinance.admin.username:}") String adminUsername,
-                               @Value("${gfinance.admin.password:}") String adminPassword) {
+                               @Value("${gfinance.admin.password:}") String adminPassword,
+                               @Value("${gfinance.admin.redefinir:false}") boolean redefinir) {
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
-        this.adminUsername = adminUsername;
-        this.adminPassword = adminPassword;
+        this.adminUsername = adminUsername.strip();
+        this.adminPassword = adminPassword.strip();
+        this.redefinir = redefinir;
     }
 
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (repository.count() > 0) {
+        boolean semUsuarios = repository.count() == 0;
+        if (!semUsuarios && !redefinir) {
             return;
         }
 
         if (adminUsername.isBlank() || adminPassword.isBlank()) {
-            throw new IllegalStateException("Nenhum usuário cadastrado. Defina as variáveis de ambiente "
-                    + "ADMIN_USERNAME e ADMIN_PASSWORD para criar o primeiro administrador.");
+            throw new IllegalStateException("Defina as variáveis de ambiente ADMIN_USERNAME e ADMIN_PASSWORD "
+                    + "para criar ou redefinir o administrador.");
         }
         if (adminUsername.length() > 50) {
             throw new IllegalStateException("ADMIN_USERNAME deve ter no máximo 50 caracteres.");
@@ -56,7 +60,15 @@ public class AdminInicialService implements ApplicationRunner {
         }
 
         String hash = passwordEncoder.encode(adminPassword);
+        Usuario existente = repository.findByUsername(adminUsername).orElse(null);
+        if (existente != null) {
+            existente.redefinirSenha(hash);
+            repository.save(existente);
+            log.warn("Senha do administrador id={} redefinida por ADMIN_RESET. Remova a variável no painel.",
+                    existente.getId());
+            return;
+        }
         repository.save(new Usuario(adminUsername, hash, LocalDateTime.now(FUSO)));
-        log.info("Administrador inicial criado.");
+        log.info("Administrador criado.");
     }
 }

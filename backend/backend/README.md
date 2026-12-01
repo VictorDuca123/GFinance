@@ -16,6 +16,7 @@ Nada sensível fica no código. Tudo vem do ambiente:
 | `DB_MIGRATION_USER`, `DB_MIGRATION_PASSWORD` | opcional; usuário dono das tabelas, usado só pelo Flyway. Sem eles, o Flyway usa `DB_USER` |
 | `SPRING_DATASOURCE_URL` | opcional; padrão `jdbc:postgresql://localhost:5432/sgf` |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | criam o primeiro login, **só** se a tabela `app_users` estiver vazia. Senha com pelo menos 10 caracteres |
+| `ADMIN_RESET` | `true` redefine a senha de `ADMIN_USERNAME` (ou cria esse usuário) na subida e zera o bloqueio. Remova depois de usar |
 | `SPRING_PROFILES_ACTIVE` | `dev` no seu computador; `prod` no servidor |
 | `PORT` | porta HTTP; o Render define sozinho (padrão `8080`) |
 | `DB_CA_CERT` | só em produção: certificado (PEM) da autoridade do Aiven, usado no SSL `verify-full` |

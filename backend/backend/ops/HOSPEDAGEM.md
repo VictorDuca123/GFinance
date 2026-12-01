@@ -110,7 +110,16 @@ O Render grátis dorme após 15 minutos sem acesso. Com o monitor a cada 5 minut
    ```
    Precisa do PostgreSQL **18** no PC (o `pg_restore` 17 não abre backups do 18). Restaura num banco **novo** do PostgreSQL do PC. Para voltar o sistema a partir dele, restaure no Aiven num banco novo com o usuário `gfinance_migracao`, rode de novo o `preparar-banco-aiven.ps1` (ele reaplica as permissões) e troque o nome do banco na `SPRING_DATASOURCE_URL` do Render.
 
-## 6. Checklist final
+## 6. Esqueci a senha do sistema
+
+1. No Render: **Environment** → confira `ADMIN_USERNAME` (o login diferencia maiúsculas) e troque `ADMIN_PASSWORD` por uma senha nova (10+ caracteres).
+2. Adicione `ADMIN_RESET` = `true` → **Save, rebuild and deploy**.
+3. Quando ficar **Live**, entre com a senha nova. O bloqueio por tentativas também é zerado.
+4. **Apague a variável `ADMIN_RESET`** e salve. Enquanto ela existir, cada reinício volta a senha para a do Render.
+
+Espaços e quebras de linha nas pontas de `ADMIN_USERNAME` e `ADMIN_PASSWORD` são ignorados.
+
+## 7. Checklist final
 
 - [ ] `https://PREENCHA_NOME.onrender.com/` abre o site, e `/clientes` também (rota interna do app)
 - [ ] `http://` redireciona para `https://` (o Render faz isso)

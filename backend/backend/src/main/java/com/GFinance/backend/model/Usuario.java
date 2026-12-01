@@ -56,6 +56,12 @@ public class Usuario {
         return false;
     }
 
+    public void redefinirSenha(String novoHash) {
+        senhaHash = novoHash;
+        ativo = true;
+        registrarAcerto();
+    }
+
     public void registrarAcerto() {
         tentativasErradas = 0;
         bloqueadoAte = null;
