@@ -38,15 +38,12 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void login(@Valid @RequestBody LoginRequest dados,
                       HttpServletRequest request, HttpServletResponse response) {
-        // 1) Confere usuário e senha (se errar, lança 401 ou 423)
         String username = autenticacaoService.autenticar(dados.username(), dados.password());
 
-        // 2) Cria a sessão e troca o id dela (proteção contra "fixação de sessão")
         request.getSession(true);
         request.changeSessionId();
         request.getSession().setAttribute(SessaoMaximaFilter.ATRIBUTO_LOGIN_EM, System.currentTimeMillis());
 
-        // 3) Guarda na sessão "quem está logado"
         Authentication autenticacao = UsernamePasswordAuthenticationToken.authenticated(
                 username, null, AuthorityUtils.NO_AUTHORITIES);
         SecurityContext contexto = contextHolder.createEmptyContext();
@@ -54,7 +51,6 @@ public class AuthController {
         contextHolder.setContext(contexto);
         securityContextRepository.saveContext(contexto, request, response);
 
-        // 4) Gera um token CSRF novo para esta sessão (vai no cookie XSRF-TOKEN)
         CsrfToken novoToken = csrfTokenRepository.generateToken(request);
         csrfTokenRepository.saveToken(novoToken, request, response);
     }
@@ -64,5 +60,4 @@ public class AuthController {
         return new UsuarioLogadoResponse(autenticacao.getName());
     }
 
-    // O POST /api/auth/logout é feito pelo próprio Spring Security (ver SegurancaConfig).
 }

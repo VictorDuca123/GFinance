@@ -30,7 +30,6 @@ public class RecebimentoService {
         this.responsavelService = responsavelService;
     }
 
-    /** Aceita qualquer valor maior que zero, mesmo acima do pendente (não existe crédito). */
     @Transactional
     public RecebimentoResponse criar(RecebimentoRequest dados) {
         Responsavel responsavel = responsavelService.buscarAtivo(dados.responsibleId());
@@ -45,7 +44,6 @@ public class RecebimentoService {
         return paraResponse(repository.save(recebimento));
     }
 
-    /** GET /api/receipts?clientId=&startDate=&endDate= (todos opcionais) */
     @Transactional(readOnly = true)
     public List<RecebimentoResponse> listar(Long clienteId, LocalDate inicio, LocalDate fim) {
         Periodo.validar(inicio, fim);

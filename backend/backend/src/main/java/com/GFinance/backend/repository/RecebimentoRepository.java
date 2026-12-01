@@ -11,7 +11,6 @@ import java.util.List;
 
 public interface RecebimentoRepository extends JpaRepository<Recebimento, Long> {
 
-    /** Lista com filtros opcionais: o filtro que vier null é ignorado. */
     @Query("SELECT r FROM Recebimento r JOIN FETCH r.cliente " +
             "WHERE (:clienteId IS NULL OR r.cliente.id = :clienteId) " +
             "AND (:inicio IS NULL OR r.dataRecebimento >= :inicio) " +
@@ -28,7 +27,6 @@ public interface RecebimentoRepository extends JpaRepository<Recebimento, Long> 
     @Query("SELECT COALESCE(SUM(r.valor), 0) FROM Recebimento r WHERE r.cliente.id = :clienteId")
     BigDecimal somarPorCliente(@Param("clienteId") Long clienteId);
 
-    /** Total recebido de cada cliente, numa consulta só (para a lista de clientes). */
     @Query("SELECT new com.GFinance.backend.repository.TotalPorId(r.cliente.id, SUM(r.valor)) " +
             "FROM Recebimento r GROUP BY r.cliente.id")
     List<TotalPorId> somarPorTodosOsClientes();

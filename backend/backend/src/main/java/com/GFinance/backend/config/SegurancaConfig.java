@@ -25,13 +25,11 @@ import java.io.IOException;
 @Configuration
 public class SegurancaConfig {
 
-    /** BCrypt com força 12 (o mínimo pedido é 10). Cada +1 dobra o tempo de quem tenta adivinhar. */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder(12);
     }
 
-    /** Cookie XSRF-TOKEN: o app lê esse cookie e devolve o valor no cabeçalho X-XSRF-TOKEN. */
     @Bean
     public CsrfTokenRepository csrfTokenRepository(
             @Value("${server.servlet.session.cookie.secure:true}") boolean cookieSeguro) {
@@ -46,36 +44,29 @@ public class SegurancaConfig {
                                                    CsrfTokenRepository csrfTokenRepository,
                                                    JsonMapper jsonMapper) throws Exception {
         http
-                // Quem pode acessar o quê
                 .authorizeHttpRequests(regras -> regras
                         .requestMatchers("/api/auth/login").permitAll()
                         .requestMatchers("/api/**").authenticated()
-                        // O resto (Swagger no perfil dev e, mais tarde, o site em "/") fica aberto.
                         .anyRequest().permitAll())
 
-                // CSRF com cookie, exceto no login
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokenRepository)
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                         .ignoringRequestMatchers("/api/auth/login"))
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
 
-                // Sessão: só é criada no login; limite de 8 h
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .addFilterBefore(new SessaoMaximaFilter(), SecurityContextHolderFilter.class)
                 .requestCache(cache -> cache.disable())
 
-                // Sem tela de login do Spring e sem janela de senha do navegador
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
 
-                // Logout: POST /api/auth/logout -> 204, apaga a sessão e o cookie
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
                         .deleteCookies("JSESSIONID"))
 
-                // Erros de segurança em JSON (sem redirecionar para página de login)
                 .exceptionHandling(erros -> erros
                         .authenticationEntryPoint((request, response, e) ->
                                 escreverErro(response, jsonMapper, HttpStatus.UNAUTHORIZED,

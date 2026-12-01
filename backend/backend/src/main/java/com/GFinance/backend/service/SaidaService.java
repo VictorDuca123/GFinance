@@ -36,7 +36,6 @@ public class SaidaService {
         Fornecedor fornecedor = fornecedorService.buscarEntidade(dados.supplierId());
         Saida saida = new Saida();
         saida.setFornecedor(fornecedor);
-        // Descrição opcional: texto em branco é guardado como vazio (null).
         String descricao = dados.description();
         saida.setDescricao(descricao == null || descricao.isBlank() ? null : descricao.trim());
         saida.setValor(dados.amount());
@@ -46,7 +45,6 @@ public class SaidaService {
         return paraResponse(repository.save(saida));
     }
 
-    /** GET /api/outflows?startDate=&endDate= (opcionais) */
     @Transactional(readOnly = true)
     public List<SaidaResponse> listar(LocalDate inicio, LocalDate fim) {
         Periodo.validar(inicio, fim);

@@ -42,10 +42,9 @@ public class FornecedorService {
         fornecedor.setResponsavel(responsavel);
         fornecedor.setDataHoraRegistro(LocalDateTime.now(FUSO));
         Fornecedor salvo = repository.save(fornecedor);
-        return paraResponse(salvo, BigDecimal.ZERO); // fornecedor novo ainda não tem saídas
+        return paraResponse(salvo, BigDecimal.ZERO);
     }
 
-    /** GET /api/suppliers?search= */
     @Transactional(readOnly = true)
     public List<FornecedorResponse> listar(String busca) {
         String texto = (busca == null) ? "" : busca.trim();

@@ -5,7 +5,6 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** POST /api/receipts → { clientId, amount, date, additionalInfo, responsibleId } */
 public record RecebimentoRequest(
         @NotNull(message = "O cliente é obrigatório.")
         Long clientId,

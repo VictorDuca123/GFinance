@@ -40,7 +40,6 @@ public class HistoricoService {
         this.saidaRepository = saidaRepository;
     }
 
-    /** GET /api/activities?startDate=&endDate=&page=0&size=50 */
     @Transactional(readOnly = true)
     public HistoricoPaginaResponse listar(LocalDate inicio, LocalDate fim, int pagina, int tamanho) {
         Periodo.validar(inicio, fim);
@@ -51,14 +50,12 @@ public class HistoricoService {
             throw new RegraDeNegocioException("O tamanho da página deve ser de 1 a " + TAMANHO_MAXIMO + ".");
         }
 
-        // Sem data = sem limite. A data final entra inteira (até 23:59:59).
         LocalDateTime de = (inicio == null) ? LocalDateTime.of(1900, 1, 1, 0, 0) : inicio.atStartOfDay();
         LocalDateTime ate = (fim == null) ? LocalDateTime.of(9999, 1, 1, 0, 0) : fim.plusDays(1).atStartOfDay();
 
         Page<Historico> resultado = repository.buscarPorPeriodo(de, ate, PageRequest.of(pagina, tamanho));
         List<Historico> linhas = resultado.getContent();
 
-        // Busca de uma vez os registros citados nesta página, separados por tipo.
         Map<Long, Cliente> clientes = porId(clienteRepository.findAllById(ids(linhas, "CLIENTE")), Cliente::getId);
         Map<Long, Fornecedor> fornecedores = porId(fornecedorRepository.findAllById(ids(linhas, "FORNECEDOR")), Fornecedor::getId);
         Map<Long, Recebimento> recebimentos = porId(recebimentoRepository.findAllById(ids(linhas, "RECEBIMENTO")), Recebimento::getId);
@@ -79,14 +76,14 @@ public class HistoricoService {
                 case "RECEBIMENTO" -> {
                     Recebimento r = recebimentos.get(h.getIdRegistro());
                     if (r != null) {
-                        nome = r.getCliente().getNome();   // nome do cliente que pagou
+                        nome = r.getCliente().getNome();
                         valor = Dinheiro.duasCasas(r.getValor());
                     }
                 }
                 case "SAIDA" -> {
                     Saida s = saidas.get(h.getIdRegistro());
                     if (s != null) {
-                        nome = s.getFornecedor().getNome(); // nome do fornecedor que recebeu
+                        nome = s.getFornecedor().getNome();
                         valor = Dinheiro.duasCasas(s.getValor());
                     }
                 }
@@ -100,7 +97,7 @@ public class HistoricoService {
                     h.getIdRegistro(),
                     nome,
                     valor,
-                    h.getDataHora().atZone(FUSO).toOffsetDateTime()); // ex.: 2026-11-30T18:56:33-03:00
+                    h.getDataHora().atZone(FUSO).toOffsetDateTime());
         }).toList();
 
         return new HistoricoPaginaResponse(itens, pagina, tamanho, resultado.getTotalElements());

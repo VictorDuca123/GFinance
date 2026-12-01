@@ -14,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
-/** Roda uma vez quando o sistema liga. Se não existe nenhum usuário, cria o admin. */
 @Service
 public class AdminInicialService implements ApplicationRunner {
 
@@ -41,7 +40,7 @@ public class AdminInicialService implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         if (repository.count() > 0) {
-            return; // já existe usuário: não faz nada
+            return;
         }
 
         if (adminUsername.isBlank() || adminPassword.isBlank()) {
@@ -52,7 +51,6 @@ public class AdminInicialService implements ApplicationRunner {
             throw new IllegalStateException("ADMIN_USERNAME deve ter no máximo 50 caracteres.");
         }
         if (adminPassword.length() < TAMANHO_MINIMO_DA_SENHA) {
-            // Atenção: a mensagem fala do tamanho, nunca mostra a senha.
             throw new IllegalStateException("ADMIN_PASSWORD deve ter pelo menos "
                     + TAMANHO_MINIMO_DA_SENHA + " caracteres.");
         }

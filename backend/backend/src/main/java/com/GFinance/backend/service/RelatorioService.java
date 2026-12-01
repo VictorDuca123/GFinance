@@ -28,7 +28,6 @@ public class RelatorioService {
         this.saidaRepository = saidaRepository;
     }
 
-    /** GET /api/reports/period?startDate=&endDate= */
     @Transactional(readOnly = true)
     public RelatorioResponse porPeriodo(LocalDate inicio, LocalDate fim) {
         Periodo.validar(inicio, fim);
@@ -37,10 +36,6 @@ public class RelatorioService {
         return new RelatorioResponse(inicio, fim, recebimentos, saidas, recebimentos.subtract(saidas));
     }
 
-    /**
-     * GET /api/reports/monthly?months=6
-     * Do mês mais antigo para o atual, incluindo meses sem movimento (com zeros).
-     */
     @Transactional(readOnly = true)
     public List<RelatorioMensalResponse> mensal(int meses) {
         if (meses < 1 || meses > MAXIMO_DE_MESES) {

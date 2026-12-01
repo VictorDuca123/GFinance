@@ -40,20 +40,17 @@ public class ClienteService {
         Cliente cliente = new Cliente();
         cliente.setNome(dados.name().trim());
         cliente.setOutrasInformacoes(dados.otherInfo());
-        // Opcional: se não vier, começa com 0.
         cliente.setTotalAReceber(dados.totalToReceive() == null ? BigDecimal.ZERO : dados.totalToReceive());
         cliente.setResponsavel(responsavel);
         cliente.setDataHoraRegistro(LocalDateTime.now(FUSO));
         Cliente salvo = repository.save(cliente);
-        return paraResponse(salvo, BigDecimal.ZERO); // cliente novo ainda não recebeu nada
+        return paraResponse(salvo, BigDecimal.ZERO);
     }
 
-    /** GET /api/clients?search=&onlyPending= */
     @Transactional(readOnly = true)
     public ClienteListaResponse listar(String busca, boolean somentePendentes) {
         String texto = (busca == null) ? "" : busca.trim();
 
-        // Total recebido de cada cliente, numa consulta só: { idDoCliente -> total }
         Map<Long, BigDecimal> recebidoPorCliente = recebimentoRepository.somarPorTodosOsClientes().stream()
                 .collect(Collectors.toMap(TotalPorId::id, TotalPorId::total));
 
@@ -81,7 +78,6 @@ public class ClienteService {
         Responsavel responsavel = responsavelService.buscarAtivo(dados.responsibleId());
         cliente.setNome(dados.name().trim());
         cliente.setOutrasInformacoes(dados.otherInfo());
-        // Opcional: se não vier na edição, mantém o valor que já estava.
         if (dados.totalToReceive() != null) {
             cliente.setTotalAReceber(dados.totalToReceive());
         }
@@ -95,10 +91,6 @@ public class ClienteService {
                 .orElseThrow(() -> new RegistroNaoEncontradoException("Cliente não encontrado."));
     }
 
-    /**
-     * Regra do contrato: pendingAmount = max(totalToReceive - totalReceived, 0).
-     * Nunca fica negativo: se a pessoa pagou a mais, o pendente é 0 (não existe crédito).
-     */
     private ClienteResponse paraResponse(Cliente c, BigDecimal totalRecebido) {
         BigDecimal aReceber = Dinheiro.duasCasas(c.getTotalAReceber());
         BigDecimal recebido = Dinheiro.duasCasas(totalRecebido);

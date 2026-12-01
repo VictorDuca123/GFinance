@@ -42,15 +42,10 @@ public class Usuario {
         this.criadoEm = criadoEm;
     }
 
-    /** Está bloqueado se existe uma data de bloqueio e ela ainda não passou. */
     public boolean estaBloqueado(LocalDateTime agora) {
         return bloqueadoAte != null && bloqueadoAte.isAfter(agora);
     }
 
-    /**
-     * Conta mais um erro de senha. Ao chegar no limite, bloqueia e zera o contador.
-     * Devolve true se o usuário acabou de ser bloqueado.
-     */
     public boolean registrarErro(LocalDateTime agora, int limite, int minutosDeBloqueio) {
         tentativasErradas++;
         if (tentativasErradas >= limite) {
@@ -61,7 +56,6 @@ public class Usuario {
         return false;
     }
 
-    /** Login certo: apaga o histórico de erros e qualquer bloqueio antigo. */
     public void registrarAcerto() {
         tentativasErradas = 0;
         bloqueadoAte = null;

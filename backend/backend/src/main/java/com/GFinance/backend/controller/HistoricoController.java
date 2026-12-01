@@ -20,7 +20,6 @@ public class HistoricoController {
         this.service = service;
     }
 
-    /** GET /api/activities?startDate=&endDate=&page=0&size=50 (todos opcionais) */
     @GetMapping
     public HistoricoPaginaResponse listar(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,

@@ -23,8 +23,6 @@ public class AutenticacaoService {
     private final UsuarioRepository repository;
     private final PasswordEncoder passwordEncoder;
 
-    // Hash de um texto qualquer. Serve só para gastar o mesmo tempo
-    // quando o usuário não existe (assim ninguém descobre usuários pelo tempo de resposta).
     private final String hashFalso;
 
     public AutenticacaoService(UsuarioRepository repository, PasswordEncoder passwordEncoder) {
@@ -33,10 +31,6 @@ public class AutenticacaoService {
         this.hashFalso = passwordEncoder.encode("texto-qualquer-so-para-comparar");
     }
 
-    /**
-     * Confere usuário e senha. Devolve o username se estiver certo.
-     * noRollbackFor: mesmo lançando o erro, o contador de tentativas precisa ser salvo no banco.
-     */
     @Transactional(noRollbackFor = {LoginInvalidoException.class, UsuarioBloqueadoException.class})
     public String autenticar(String username, String senha) {
         LocalDateTime agora = LocalDateTime.now(FUSO);

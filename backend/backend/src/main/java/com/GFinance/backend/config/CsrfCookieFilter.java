@@ -9,10 +9,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
-/**
- * O Spring só cria o cookie XSRF-TOKEN quando alguém "olha" o token.
- * Este filtro olha o token em toda requisição, então o cookie sempre chega ao app.
- */
 public class CsrfCookieFilter extends OncePerRequestFilter {
 
     @Override
@@ -27,7 +23,6 @@ public class CsrfCookieFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        // No login o AuthController já gera um token novo.
         return request.getRequestURI().equals(request.getContextPath() + "/api/auth/login");
     }
 }

@@ -11,7 +11,6 @@ import java.time.LocalDateTime;
 
 public interface HistoricoRepository extends JpaRepository<Historico, Long> {
 
-    /** Uma página do histórico entre duas datas/horas, do mais recente para o mais antigo. */
     @Query(value = "SELECT h FROM Historico h JOIN FETCH h.responsavel " +
             "WHERE h.dataHora >= :inicio AND h.dataHora < :fim " +
             "ORDER BY h.dataHora DESC, h.id DESC",

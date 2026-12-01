@@ -24,7 +24,6 @@ public class ClienteController {
         return service.criar(dados);
     }
 
-    /** GET /api/clients?search=ana&onlyPending=true (os dois são opcionais) */
     @GetMapping
     public ClienteListaResponse listar(@RequestParam(required = false) String search,
                                        @RequestParam(defaultValue = "false") boolean onlyPending) {

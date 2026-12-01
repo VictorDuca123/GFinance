@@ -25,7 +25,6 @@ public class FornecedorController {
         return service.criar(dados);
     }
 
-    /** GET /api/suppliers?search=maria (opcional) */
     @GetMapping
     public List<FornecedorResponse> listar(@RequestParam(required = false) String search) {
         return service.listar(search);

@@ -27,7 +27,6 @@ public class SaidaController {
         return service.criar(dados);
     }
 
-    /** GET /api/outflows?startDate=2026-11-01&endDate=2026-11-30 (opcionais) */
     @GetMapping
     public List<SaidaResponse> listar(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,

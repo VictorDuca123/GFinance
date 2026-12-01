@@ -27,7 +27,6 @@ public class RecebimentoController {
         return service.criar(dados);
     }
 
-    /** GET /api/receipts?clientId=1&startDate=2026-11-01&endDate=2026-11-30 (todos opcionais) */
     @GetMapping
     public List<RecebimentoResponse> listar(
             @RequestParam(required = false) Long clientId,

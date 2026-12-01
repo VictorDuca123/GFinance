@@ -24,11 +24,6 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.List;
 
-/**
- * Transforma qualquer erro da API no formato do contrato:
- * {status, message, errors: [{field, message}]}.
- * Nunca devolve detalhes técnicos (stack trace, SQL) para o app.
- */
 @RestControllerAdvice
 public class TratadorDeErros {
 
@@ -43,7 +38,6 @@ public class TratadorDeErros {
         return ResponseEntity.status(status).body(new ErroApiResponse(status.value(), mensagem, campos));
     }
 
-    // ===== 401 e 423: login =====
 
     @ExceptionHandler(LoginInvalidoException.class)
     public ResponseEntity<ErroApiResponse> loginInvalido(LoginInvalidoException e) {
@@ -55,7 +49,6 @@ public class TratadorDeErros {
         return resposta(HttpStatus.LOCKED, e.getMessage());
     }
 
-    // ===== 422: os dados chegaram certos, mas não passam nas regras =====
 
     @ExceptionHandler(ResponsavelInvalidoException.class)
     public ResponseEntity<ErroApiResponse> responsavelInvalido(ResponsavelInvalidoException e) {
@@ -73,12 +66,10 @@ public class TratadorDeErros {
         List<CampoComErro> campos = e.getBindingResult().getFieldErrors().stream()
                 .map(erro -> new CampoComErro(erro.getField(), erro.getDefaultMessage()))
                 .toList();
-        // A mensagem principal é a do primeiro campo, para o app ter algo útil para mostrar.
         String mensagem = campos.isEmpty() ? "Dados inválidos." : campos.get(0).message();
         return resposta(HttpStatus.UNPROCESSABLE_CONTENT, mensagem, campos);
     }
 
-    // ===== 400: a requisição veio malformada =====
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErroApiResponse> jsonInvalido(HttpMessageNotReadableException e) {
@@ -105,7 +96,6 @@ public class TratadorDeErros {
                 List.of(new CampoComErro(e.getName(), mensagem)));
     }
 
-    // ===== 404 e 405: endereço =====
 
     @ExceptionHandler(RegistroNaoEncontradoException.class)
     public ResponseEntity<ErroApiResponse> naoEncontrado(RegistroNaoEncontradoException e) {
@@ -122,18 +112,16 @@ public class TratadorDeErros {
         return resposta(HttpStatus.METHOD_NOT_ALLOWED, "Operação não permitida neste endereço.");
     }
 
-    // ===== 409 e 500: banco e inesperados =====
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErroApiResponse> violacaoNoBanco(DataIntegrityViolationException e) {
-        // Só o tipo do erro: a mensagem do banco pode conter dados de clientes.
         log.warn("Violação de integridade no banco ({})", e.getMostSpecificCause().getClass().getSimpleName());
         return resposta(HttpStatus.CONFLICT, "A operação conflita com dados já existentes.");
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErroApiResponse> erroInesperado(Exception e) {
-        log.error("Erro inesperado", e); // o detalhe fica só no log do servidor
+        log.error("Erro inesperado", e);
         return resposta(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno. Tente novamente mais tarde.");
     }
 }

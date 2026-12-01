@@ -5,12 +5,10 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** POST /api/outflows → { supplierId, description, amount, date, responsibleId } */
 public record SaidaRequest(
         @NotNull(message = "O fornecedor é obrigatório.")
         Long supplierId,
 
-        // Opcional.
         @Size(max = 255, message = "A descrição deve ter no máximo 255 caracteres.")
         String description,
 

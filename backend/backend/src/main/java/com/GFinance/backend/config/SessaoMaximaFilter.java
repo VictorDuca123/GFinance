@@ -10,10 +10,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.time.Duration;
 
-/**
- * O Tomcat já derruba a sessão depois de 30 min parada (server.servlet.session.timeout).
- * Este filtro coloca o outro limite: no máximo 8 h desde o login, mesmo se a pessoa estiver usando.
- */
 public class SessaoMaximaFilter extends OncePerRequestFilter {
 
     public static final String ATRIBUTO_LOGIN_EM = "GFINANCE_LOGIN_EM";
@@ -26,7 +22,7 @@ public class SessaoMaximaFilter extends OncePerRequestFilter {
         if (sessao != null) {
             Object loginEm = sessao.getAttribute(ATRIBUTO_LOGIN_EM);
             if (loginEm instanceof Long inicio && System.currentTimeMillis() - inicio > DURACAO_MAXIMA_MS) {
-                sessao.invalidate(); // passou de 8 h: a pessoa precisa entrar de novo
+                sessao.invalidate();
             }
         }
         chain.doFilter(request, response);
