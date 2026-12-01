@@ -87,5 +87,7 @@ export interface RecebimentoForm {
 }
 export interface SaidaForm { fornecedorId: ID; descricao: string; valor: number; data: string }
 export interface Responsavel { id: ID; nome: string }
+/** Quem entrou no app (login). Diferente do responsável, que é escolhido a cada alteração. */
+export interface Usuario { usuario: string }
 /** Erros de validação por campo, com o nome do campo na API (ex.: "amount"). */
 export type ErrosCampo = Record<string, string>;

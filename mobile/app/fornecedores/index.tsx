@@ -6,7 +6,7 @@ import { BackButton } from '../../src/components/BackButton';
 import { Badge } from '../../src/components/Badge';
 import { Button } from '../../src/components/Button';
 import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
-import { GradientBackground } from '../../src/components/GradientBackground';
+import { FundoMusgo } from '../../src/components/FundoMusgo';
 import { IconClose, IconPlus, IconSearch } from '../../src/components/icons';
 import { ListRow } from '../../src/components/ListRow';
 import { colors, fonts, gutter, radius, shadow, touch } from '../../src/constants/theme';
@@ -15,6 +15,7 @@ import { useScreenData } from '../../src/hooks/useScreenData';
 import { fornecedoresApi } from '../../src/services/api';
 import { Fornecedor } from '../../src/types';
 import { formatCurrency } from '../../src/utils/format';
+import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
 
 /*
  * "Pagamentos" é só o nome na tela; rota, código e API continuam "fornecedores".
@@ -25,7 +26,7 @@ import { formatCurrency } from '../../src/utils/format';
 const LARGURA_LARGA = 900;
 const LARGURA_ESTREITA = 600;
 
-export default function PagamentosScreen() {
+function PagamentosScreenConteudo() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -43,7 +44,7 @@ export default function PagamentosScreen() {
   return (
     <View style={styles.tela}>
       <Stack.Screen options={{ headerShown: false, title: 'Pagamentos' }} />
-      <GradientBackground />
+      <FundoMusgo />
 
       <View style={[styles.conteudo, { paddingHorizontal: margem, paddingTop: insets.top + 24 }]}>
         <View style={styles.linhaTitulo}>
@@ -157,3 +158,12 @@ const styles = StyleSheet.create({
   nome: { width: 300, fontFamily: fonts.bold, fontSize: 22, color: colors.ink },
   nomeEmpilhado: { width: '100%' },
 });
+
+/** Aberta pela transição em círculo da tela inicial: fade de entrada e de saída por cima do fundo musgo. */
+export default function PagamentosScreen() {
+  return (
+    <EntradaPorCirculo>
+      <PagamentosScreenConteudo />
+    </EntradaPorCirculo>
+  );
+}

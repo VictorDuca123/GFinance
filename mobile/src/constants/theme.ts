@@ -53,6 +53,15 @@ export const colors = {
   red: '#C0392B', // saídas e seta de saídas
   redSoft: '#E0735F', // ícone de saídas
   redTint: '#FDE8E6',
+  errorFieldBg: '#FDF1EF', // fundo do campo com erro no login (canvas, tela 15)
+  // Login e mini calendário (canvas, telas 14 a 16)
+  textSoft: '#4A4F47', // subtítulos sobre branco
+  textFaint: '#6A7066', // rodapés, dias da semana
+  fieldBg: '#F5F7F4', // campo do login sem foco
+  fieldBorder: '#E3E8DF',
+  lucroClaro: '#D6EBC8', // "+30%" no cartão de vidro do login
+  outroMes: '#B5BAB2', // dias de outro mês no calendário
+  linhaSuave: '#EEF1EB',
   redTintSoft: '#FDF1EF',
   redBorder: '#F4CBC6',
   error: '#B3261E',
@@ -60,6 +69,10 @@ export const colors = {
   // Sobre o degradê
   onDark: '#FFFFFF',
   onDarkMuted: 'rgba(255,255,255,0.85)',
+  onDarkSoft: 'rgba(255,255,255,0.82)', // "Sair" da tela inicial, textos do painel do login
+  onDarkPressed: 'rgba(255,255,255,0.12)', // botão claro pressionado sobre o degradê; cartão de vidro do login
+  glassEdge: 'rgba(255,255,255,0.24)', // borda do cartão de vidro do login
+  veuClaro: 'rgba(14,34,21,0.10)', // véu atrás do mini calendário
   glass: 'rgba(14,34,21,0.55)', // cápsulas escuras sobre o degradê
   glassBorder: 'rgba(255,255,255,0.35)',
   glassLight: 'rgba(255,255,255,0.2)',
@@ -74,12 +87,12 @@ export const colors = {
   summaryBorder: '#D6E3CF',
 };
 
-/** Degradê musgo das faixas e do fundo das telas (115°, do escuro para o claro). */
+/** Degradê musgo do fundo das telas (115°, do escuro para o claro). Use pelo <FundoMusgo />. */
 export const heroGradient = {
   colors: ['#0E2215', '#1A3A20', '#2A5530', '#3F6F3C'] as const,
   locations: [0, 0.35, 0.68, 1] as const,
-  start: { x: 0, y: 0.3 },
-  end: { x: 1, y: 0.7 },
+  start: { x: 0, y: 0.18 },
+  end: { x: 1, y: 0.82 },
 };
 
 /** Brilho suave por cima do degradê: claro no topo, sombra na base (dá profundidade sem chamar atenção). */
@@ -151,6 +164,16 @@ export const shadow = {
   button: {
     shadowColor: '#2A5530', shadowOpacity: 0.35, shadowRadius: 28,
     shadowOffset: { width: 0, height: 12 }, elevation: 5,
+  },
+  /** Janelas sobre véu ("Quem vai fazer…", confirmação de salvo). */
+  dialog: {
+    shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 60,
+    shadowOffset: { width: 0, height: 24 }, elevation: 16,
+  },
+  /** Mini calendário suspenso. */
+  popover: {
+    shadowColor: '#0E2215', shadowOpacity: 0.28, shadowRadius: 44,
+    shadowOffset: { width: 0, height: 18 }, elevation: 14,
   },
   /** Cartões grandes e janelas. */
   sheet: {

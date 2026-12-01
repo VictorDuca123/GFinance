@@ -1,5 +1,8 @@
-import { ReactNode, useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { ReactNode, useEffect } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
+} from 'react-native-reanimated';
 import { colors, fonts, radius, shadow } from '../constants/theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { Button } from './Button';
@@ -10,27 +13,23 @@ import { IconProps, IconUsers, IconWifiOff } from './icons';
 /** Linhas cinza no formato da lista enquanto os dados chegam. Pulsam, a não ser que o sistema peça menos movimento. */
 export function Esqueleto({ linhas = 6 }: { linhas?: number }) {
   const reduzir = useReduceMotion();
-  const opacidade = useRef(new Animated.Value(1)).current;
+  const opacidade = useSharedValue(1);
 
   useEffect(() => {
     if (reduzir) {
-      opacidade.setValue(1);
+      opacidade.set(1);
       return;
     }
-    const pulso = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacidade, { toValue: 0.45, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.timing(opacidade, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      ]),
-    );
-    pulso.start();
-    return () => pulso.stop();
+    const passo = { duration: 700, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.Never };
+    opacidade.set(withRepeat(withSequence(withTiming(0.45, passo), withTiming(1, passo)), -1));
+    return () => cancelAnimation(opacidade);
   }, [reduzir, opacidade]);
+  const estiloPulso = useAnimatedStyle(() => ({ opacity: opacidade.get() }));
 
   return (
     <View style={styles.esqueleto} accessible accessibilityLabel="Carregando" accessibilityLiveRegion="polite">
       {Array.from({ length: linhas }, (_, i) => (
-        <Animated.View key={i} style={[styles.linhaEsqueleto, { opacity: opacidade }]}>
+        <Animated.View key={i} style={[styles.linhaEsqueleto, estiloPulso]}>
           <View style={styles.barras}>
             <View style={[styles.barra, { width: '40%' }]} />
           </View>

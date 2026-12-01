@@ -8,6 +8,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { IdentificacaoProvider } from '../src/components/IdentificacaoProvider';
+import { SessaoProvider } from '../src/components/SessaoProvider';
 import { colors } from '../src/constants/theme';
 
 // Segura a tela de abertura até as fontes carregarem, para o texto não "pular" de fonte.
@@ -27,6 +28,8 @@ export default function RootLayout() {
   if (!pronto) return null;
 
   return (
+    // Login (sessão por cookie) por fora de tudo: sem sessão, a tela de login cobre o app.
+    <SessaoProvider>
     <IdentificacaoProvider>
       <StatusBar style="light" />
       <Stack
@@ -36,7 +39,19 @@ export default function RootLayout() {
           // Fundo musgo por trás das telas: na troca de tela nada pisca em branco.
           contentStyle: { backgroundColor: colors.forest },
         }}
-      />
+      >
+        {/*
+          Telas abertas pela transição em círculo da tela inicial: sem animação do sistema (no Android não dá
+          para escolher a duração do fade). O fade de 200 ms é feito pelo app (EntradaPorCirculo).
+        */}
+        <Stack.Screen name="clientes/index" options={{ animation: 'none' }} />
+        <Stack.Screen name="relatorios/index" options={{ animation: 'none' }} />
+        <Stack.Screen name="fornecedores/index" options={{ animation: 'none' }} />
+        <Stack.Screen name="historico/index" options={{ animation: 'none' }} />
+        <Stack.Screen name="recebimentos/novo" options={{ animation: 'none' }} />
+        <Stack.Screen name="saidas/novo" options={{ animation: 'none' }} />
+      </Stack>
     </IdentificacaoProvider>
+    </SessaoProvider>
   );
 }

@@ -1,20 +1,44 @@
 import {
   Atividade, Cliente, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados,
-  Recebimento, RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro,
+  Recebimento, RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro, Usuario,
 } from '../types';
-import { ApiError } from './http';
+import { ApiError, MSG_BLOQUEADO, MSG_CREDENCIAIS, MSG_SESSAO_EXPIRADA } from './http';
+import { avisarSessaoExpirada } from './sessao';
 
 /* CAMADA DE DADOS FICTÍCIA: imita o formato e as regras da API real (httpApi.ts). */
 export const MOCK_FORCAR_ERRO = false;
 export const MOCK_FORCAR_ERRO_RESPONSAVEIS = false;
+/** true = a sessão do mock expira 30 s depois de cada login (para testar o aviso de sessão expirada). */
+export const MOCK_FORCAR_SESSAO_EXPIRADA = false;
 const LATENCIA_MS = 400;
+
+/*
+ * Login fictício: qualquer usuário de teste (ex.: "ana.teste") com a senha de teste abaixo.
+ * Senha errada → 401; 5 erros seguidos → 423 por 15 minutos. Nada disso vale para a API real.
+ */
+const SENHA_DE_TESTE = 'teste12345';
+const MAX_TENTATIVAS = 5;
+const BLOQUEIO_MS = 15 * 60 * 1000;
+const EXPIRA_FORCADO_MS = 30 * 1000;
+let sessao: { usuario: string; desde: number } | null = null;
+const falhas = new Map<string, { erros: number; bloqueadoAte: number }>();
 
 async function simularLatencia(): Promise<void> {
   await new Promise<void>((r) => setTimeout(r, LATENCIA_MS));
 }
 
+/** Imita o backend: sem sessão (ou com ela vencida), qualquer rota de dados responde 401. */
+function exigirSessao(): void {
+  if (sessao && MOCK_FORCAR_SESSAO_EXPIRADA && Date.now() - sessao.desde > EXPIRA_FORCADO_MS) sessao = null;
+  if (!sessao) {
+    avisarSessaoExpirada();
+    throw new ApiError(MSG_SESSAO_EXPIRADA, 'sessao_expirada', 401);
+  }
+}
+
 async function simularRede(): Promise<void> {
   await simularLatencia();
+  exigirSessao();
   if (MOCK_FORCAR_ERRO) throw new ApiError('Falha de conexão simulada.', 'conexao');
 }
 
@@ -137,10 +161,40 @@ function registrar(
   });
 }
 
+export const authApi = {
+  async entrar(usuario: string, senha: string): Promise<void> {
+    await simularLatencia();
+    const chave = usuario.trim().toLowerCase();
+    const f = falhas.get(chave) ?? { erros: 0, bloqueadoAte: 0 };
+    if (f.bloqueadoAte > Date.now()) throw new ApiError(MSG_BLOQUEADO, 'bloqueado', 423);
+    if (!chave || senha !== SENHA_DE_TESTE) {
+      f.erros += 1;
+      if (f.erros >= MAX_TENTATIVAS) {
+        falhas.set(chave, { erros: 0, bloqueadoAte: Date.now() + BLOQUEIO_MS });
+        throw new ApiError(MSG_BLOQUEADO, 'bloqueado', 423);
+      }
+      falhas.set(chave, f);
+      throw new ApiError(MSG_CREDENCIAIS, 'credenciais', 401);
+    }
+    falhas.delete(chave);
+    sessao = { usuario: usuario.trim(), desde: Date.now() };
+  },
+  async sair(): Promise<void> {
+    await simularLatencia();
+    sessao = null;
+  },
+  async quemSouEu(): Promise<Usuario | null> {
+    await simularLatencia();
+    if (sessao && MOCK_FORCAR_SESSAO_EXPIRADA && Date.now() - sessao.desde > EXPIRA_FORCADO_MS) sessao = null;
+    return sessao ? { usuario: sessao.usuario } : null;
+  },
+};
+
 export const responsaveisApi = {
   // Devolve cópias para nenhuma tela conseguir alterar a lista original.
   async listar(): Promise<Responsavel[]> {
     await simularLatencia();
+    exigirSessao();
     if (MOCK_FORCAR_ERRO_RESPONSAVEIS) throw new ApiError('Falha de conexão simulada.', 'conexao');
     return responsaveis.map((r) => ({ ...r }));
   },

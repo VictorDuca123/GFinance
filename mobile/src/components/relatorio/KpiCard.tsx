@@ -1,7 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming,
+} from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { colors, fonts, shadow } from '../../constants/theme';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 
 export type TomKpi = 'entradas' | 'saidas' | 'receber' | 'lucro' | 'prejuizo';
 
@@ -28,6 +33,27 @@ export function KpiCard({ tom, rotulo, valor, rodape, seta }: Props) {
   const escuro = tom === 'lucro';
   const t = escuro ? null : TONS[tom];
   const corRodape = escuro ? colors.onDark : t!.rodape;
+
+  // Troca de período: valor e rodapé entram com fade + 6 dp de baixo para cima (300 ms).
+  // Com "Remover animações": só fade de 150 ms. No primeiro desenho não anima.
+  const reduzir = useReduceMotion();
+  const entrada = useSharedValue(1);
+  const primeiro = useRef(true);
+  useEffect(() => {
+    if (primeiro.current) {
+      primeiro.current = false;
+      return;
+    }
+    entrada.set(0);
+    entrada.set(withTiming(1, {
+      duration: reduzir ? 150 : 300, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never,
+    }));
+  }, [valor, rodape, reduzir, entrada]);
+  const estiloTroca = useAnimatedStyle(() => ({
+    opacity: entrada.get(),
+    transform: [{ translateY: reduzir ? 0 : (1 - entrada.get()) * 6 }],
+  }));
+
   return (
     <View
       style={[styles.cartao, escuro ? styles.cartaoLucro : { backgroundColor: t!.fundo, borderColor: t!.borda }]}
@@ -44,6 +70,7 @@ export function KpiCard({ tom, rotulo, valor, rodape, seta }: Props) {
         />
       )}
       <Text style={[styles.rotulo, escuro && styles.rotuloClaro]}>{rotulo.toLocaleUpperCase('pt-BR')}</Text>
+      <Animated.View style={[styles.troca, estiloTroca]}>
       <Text style={[styles.valor, escuro && styles.valorClaro]} numberOfLines={1} adjustsFontSizeToFit>{valor}</Text>
       <View style={styles.linhaRodape}>
         {seta && (
@@ -53,6 +80,7 @@ export function KpiCard({ tom, rotulo, valor, rodape, seta }: Props) {
         )}
         <Text style={[styles.rodape, { color: corRodape }]} numberOfLines={2}>{rodape}</Text>
       </View>
+      </Animated.View>
     </View>
   );
 }
@@ -79,6 +107,7 @@ const styles = StyleSheet.create({
   rotuloClaro: { color: 'rgba(255,255,255,0.92)' },
   valor: { fontFamily: fonts.heavy, fontSize: 30, color: colors.ink, fontVariant: ['tabular-nums'] },
   valorClaro: { color: colors.onDark },
+  troca: { gap: 8 },
   linhaRodape: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rodape: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 16 },
 });

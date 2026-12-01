@@ -19,6 +19,7 @@ import {
   variacao,
 } from '../../src/utils/relatorio';
 import { exportarRelatorioPdf } from '../../src/utils/relatorioPdf';
+import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
 
 type Opcao = AtalhoPeriodo | 'personalizado';
 
@@ -52,7 +53,7 @@ interface Totais {
 
 type Grafico = { estado: 'carregando' } | { estado: 'ok'; meses: MesGrafico[] } | { estado: 'erro' };
 
-export default function RelatoriosScreen() {
+function RelatoriosScreenConteudo() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const margem = width >= 900 ? 24 : 20;
@@ -177,6 +178,7 @@ export default function RelatoriosScreen() {
                     accessibilityLabel={o.rotulo}
                     onPress={() => escolher(o.id)}
                     hitSlop={{ top: 2, bottom: 2 }}
+                    android_ripple={{ color: colors.ripple }}
                     style={({ pressed }) => [styles.segmento, ativo && styles.segmentoAtivo, pressed && !ativo && styles.segmentoPressionado]}
                   >
                     <Text style={[styles.textoSegmento, ativo && styles.textoSegmentoAtivo]}>{o.rotulo}</Text>
@@ -207,7 +209,8 @@ export default function RelatoriosScreen() {
 
         {erro ? (
           <EstadoErro mensagem={erro} onRetry={tentarDeNovo} />
-        ) : !totais || carregando ? (
+        ) : !totais ? (
+          // Só na primeira carga. Ao trocar de período, os cartões ficam e os valores trocam com fade (KpiCard).
           <View style={styles.carregando} accessible accessibilityLabel="Carregando relatório" accessibilityLiveRegion="polite">
             <Text style={styles.textoCarregando}>Carregando relatório…</Text>
             <View style={styles.grade}>
@@ -304,7 +307,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 4,
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderSoft, borderRadius: 28,
   },
-  segmento: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, justifyContent: 'center' },
+  // overflow: a onda do toque fica dentro da pílula.
+  segmento: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, justifyContent: 'center', overflow: 'hidden' },
   segmentoAtivo: { backgroundColor: colors.action },
   segmentoPressionado: { backgroundColor: colors.tint },
   textoSegmento: { fontFamily: fonts.bold, fontSize: 16, color: colors.muted },
@@ -330,3 +334,12 @@ const styles = StyleSheet.create({
   graficoErro: { alignItems: 'flex-start', gap: 12, paddingVertical: 24 },
   textoGraficoErro: { fontFamily: fonts.semibold, fontSize: 17, color: colors.muted, paddingVertical: 24 },
 });
+
+/** Aberta pela transição em círculo da tela inicial: fade de entrada e de saída por cima do fundo musgo. */
+export default function RelatoriosScreen() {
+  return (
+    <EntradaPorCirculo>
+      <RelatoriosScreenConteudo />
+    </EntradaPorCirculo>
+  );
+}

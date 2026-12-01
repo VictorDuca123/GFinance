@@ -16,31 +16,43 @@ export function formatDateTime(iso: string): string {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+const FUSO = 'America/Sao_Paulo';
+
+/**
+ * Hoje no fuso de São Paulo, em ISO (aaaa-mm-dd). Se o aparelho não souber converter o fuso,
+ * usa a data local do tablet (que no Brasil é a mesma na prática).
+ */
 export function todayISO(): string {
+  try {
+    const partes = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(new Date());
+    const pega = (t: string) => partes.find((p) => p.type === t)?.value;
+    const [a, m, d] = [pega('year'), pega('month'), pega('day')];
+    if (a && m && d) return `${a}-${m}-${d}`;
+  } catch {
+    // segue para a data local
+  }
   const n = new Date();
   return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`;
 }
 
-// Máscara dd/mm/aaaa enquanto a pessoa digita.
-export function maskDate(texto: string): string {
-  const d = texto.replace(/\D/g, '').slice(0, 8);
-  if (d.length <= 2) return d;
-  if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`;
-  return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
+/** Soma (ou subtrai) dias a uma data ISO, sem passar por UTC: "2026-12-01", -1 → "2026-11-30". */
+export function addDaysISO(iso: string, dias: number): string {
+  const [a, m, d] = iso.split('-').map(Number);
+  const dt = new Date(a, m - 1, d + dias);
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
 }
 
-// "05/11/2026" -> "2026-11-05"; devolve null se a data não existir (ex.: 31/02).
-export function dateBRToISO(texto: string): string | null {
-  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto);
-  if (!m) return null;
-  const [, dd, mm, yyyy] = m;
-  const dt = new Date(Number(yyyy), Number(mm) - 1, Number(dd));
-  const valida =
-    dt.getFullYear() === Number(yyyy) &&
-    dt.getMonth() === Number(mm) - 1 &&
-    dt.getDate() === Number(dd);
-  return valida ? `${yyyy}-${mm}-${dd}` : null;
+/** "2026-11-26" → "26 de novembro de 2026" (para o leitor de tela). */
+export function formatDateLong(iso: string): string {
+  const [a, m, d] = iso.split('-').map(Number);
+  return `${d} de ${MESES[m - 1]} de ${a}`;
 }
+
+const MESES = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+];
 
 // Aceita "1.234,56", "1234,56" e "12.5". Devolve null se inválido.
 export function parseMoney(texto: string): number | null {

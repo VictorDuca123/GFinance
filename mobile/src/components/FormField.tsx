@@ -1,5 +1,8 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import Animated, {
+  interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming,
+} from 'react-native-reanimated';
 import { colors, fonts, radius, touch } from '../constants/theme';
 import { IconWarning } from './icons';
 
@@ -15,23 +18,34 @@ interface Props extends Omit<TextInputProps, 'style'> {
 }
 
 /**
- * Campo (canvas): rótulo visível acima; em foco, borda musgo com um anel suave em volta;
+ * Campo (canvas): rótulo visível acima; em foco, borda musgo com um anel suave em volta
+ * (os dois aparecem com transição de 180 ms; é só cor e fade, então vale igual com "Remover animações");
  * com erro, borda vermelha de 3 dp + triângulo + mensagem (nunca só a cor).
  */
 export function FormField({ label, error, prefix, minHeight = touch, children, onFocus, onBlur, multiline, ...input }: Props) {
   const [foco, setFoco] = useState(false);
+  const comErro = !!error;
+  const realce = useSharedValue(0); // 0 = sem foco, 1 = em foco
+  useEffect(() => {
+    realce.set(withTiming(foco && !comErro ? 1 : 0, { duration: 180, reduceMotion: ReduceMotion.Never }));
+  }, [foco, comErro, realce]);
+  const estiloBorda = useAnimatedStyle(() => ({
+    borderColor: comErro ? colors.error : interpolateColor(realce.get(), [0, 1], [colors.border, colors.moss]),
+  }));
+  const estiloAnel = useAnimatedStyle(() => ({ opacity: realce.get() }));
+
   return (
     <View style={styles.bloco}>
       <Text style={styles.rotulo}>{label}</Text>
-      <View
+      <Animated.View
         style={[
           styles.campo,
           { minHeight, borderRadius: radius.field },
-          foco && !error && styles.campoFoco,
-          !!error && styles.campoErro,
+          comErro && styles.campoErro,
+          estiloBorda,
         ]}
       >
-        {foco && !error && <View style={styles.anel} pointerEvents="none" />}
+        <Animated.View style={[styles.anel, estiloAnel]} pointerEvents="none" />
         {!!prefix && <Text style={styles.prefixo} accessibilityElementsHidden importantForAccessibility="no">{prefix}</Text>}
         <TextInput
           {...input}
@@ -43,7 +57,7 @@ export function FormField({ label, error, prefix, minHeight = touch, children, o
           onBlur={(e) => { setFoco(false); onBlur?.(e); }}
           style={[styles.entrada, multiline && styles.entradaMultilinha, { minHeight: minHeight - 6 }]}
         />
-      </View>
+      </Animated.View>
       {!!error && (
         <View style={styles.erro} accessibilityRole="alert" accessibilityLiveRegion="polite">
           <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
@@ -67,7 +81,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  campoFoco: { borderColor: colors.moss },
   // Anel de 4 dp em volta do campo em foco (o "box-shadow" do canvas).
   anel: {
     position: 'absolute', top: -6, left: -6, right: -6, bottom: -6,

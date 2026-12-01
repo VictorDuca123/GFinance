@@ -3,8 +3,8 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-nativ
 import { APP_NAME } from '../constants/config';
 import { colors, fonts } from '../constants/theme';
 
-/** Marca do canvas (carteira em degradê) + nome "GFinance" em Philosopher. */
-export function LogoMark() {
+/** Marca do canvas (carteira em degradê) + nome "GFinance" em Philosopher. `escuro`: nome escuro, para fundo branco. */
+export function LogoMark({ escuro = false }: { escuro?: boolean }) {
   return (
     <View style={styles.linha} accessible accessibilityRole="header" accessibilityLabel={APP_NAME}>
       <Svg width={44} height={44} viewBox="0 0 48 48" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -23,7 +23,7 @@ export function LogoMark() {
         <Rect x={23} y={20} width={17} height={9} rx={4.5} fill="#C5D9BC" />
         <Circle cx={28} cy={24.5} r={1.9} fill={colors.action} />
       </Svg>
-      <Text style={styles.nome}>{APP_NAME}</Text>
+      <Text style={[styles.nome, escuro && styles.nomeEscuro]}>{APP_NAME}</Text>
     </View>
   );
 }
@@ -31,4 +31,5 @@ export function LogoMark() {
 const styles = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   nome: { fontFamily: fonts.logo, fontSize: 28, color: colors.onDark },
+  nomeEscuro: { color: colors.ink },
 });

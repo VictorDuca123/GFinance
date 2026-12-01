@@ -1,7 +1,10 @@
-import { API_KEY, API_URL } from '../constants/config';
+import { API_SEM_ENDERECO, API_URL } from '../constants/config';
 import { ErrosCampo } from '../types';
+import { avisarSessaoExpirada, lerCsrfDaResposta, tokenCsrf } from './sessao';
 
-export type TipoErro = 'conexao' | 'validacao' | 'nao_autorizado' | 'nao_encontrado' | 'servidor' | 'desconhecido';
+export type TipoErro =
+  | 'conexao' | 'validacao' | 'credenciais' | 'sessao_expirada' | 'bloqueado'
+  | 'nao_encontrado' | 'servidor' | 'desconhecido';
 
 export class ApiError extends Error {
   constructor(
@@ -16,11 +19,13 @@ export class ApiError extends Error {
   }
 }
 
-type Metodo = 'GET' | 'POST' | 'PUT';
+type Metodo = 'GET' | 'POST' | 'PUT' | 'DELETE';
 type Params = Record<string, string | number | boolean | null | undefined>;
 
 const TEMPO_LIMITE_MS = 15000;
-const MSG_NAO_AUTORIZADO = 'Acesso não autorizado. Fale com o responsável pelo sistema.';
+export const MSG_CREDENCIAIS = 'Usuário ou senha incorretos. Confira e tente de novo.';
+export const MSG_BLOQUEADO = 'Muitas tentativas. Tente de novo em 15 minutos.';
+export const MSG_SESSAO_EXPIRADA = 'Sua sessão expirou. Entre de novo para continuar.';
 
 function montarUrl(caminho: string, params?: Params): string {
   const qs = Object.entries(params ?? {})
@@ -55,10 +60,22 @@ function lerErro(corpo: unknown): { mensagem: string | null; campos: ErrosCampo 
   return { mensagem, campos };
 }
 
-interface Opcoes { params?: Params; body?: unknown; cabecalhos?: Record<string, string> }
+interface Opcoes {
+  params?: Params;
+  body?: unknown;
+  cabecalhos?: Record<string, string>;
+  /**
+   * Rotas de login e de "quem sou eu": um 401 nelas NÃO é sessão expirada
+   * (é senha errada, ou simplesmente ainda não entrou), então não chama a tela de "sessão expirada".
+   */
+  rotaDeAcesso?: boolean;
+}
 
-async function requisitar<T>(metodo: Metodo, caminho: string, { params, body, cabecalhos }: Opcoes = {}): Promise<T> {
-  if (!API_URL) throw new ApiError('O endereço da API não está configurado.', 'desconhecido');
+async function requisitar<T>(metodo: Metodo, caminho: string, { params, body, cabecalhos, rotaDeAcesso }: Opcoes = {}): Promise<T> {
+  if (API_SEM_ENDERECO) throw new ApiError('O endereço da API não está configurado.', 'desconhecido');
+
+  // Anti-CSRF: o token do cookie XSRF-TOKEN volta num cabeçalho em toda gravação.
+  const csrf = metodo !== 'GET' ? tokenCsrf() : null;
 
   const controlador = new AbortController();
   const timer = setTimeout(() => controlador.abort(), TEMPO_LIMITE_MS);
@@ -67,23 +84,30 @@ async function requisitar<T>(metodo: Metodo, caminho: string, { params, body, ca
   try {
     resposta = await fetch(montarUrl(caminho, params), {
       method: metodo,
+      // Envia e recebe o cookie de sessão (HttpOnly). O app nunca lê nem guarda esse cookie.
+      credentials: 'include',
       headers: {
         Accept: 'application/json',
-        // A chave vai em todas as requisições, e só para a API_URL.
-        ...(API_KEY ? { 'X-API-Key': API_KEY } : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(csrf ? { 'X-XSRF-TOKEN': csrf } : {}),
         ...cabecalhos,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controlador.signal,
     });
+    lerCsrfDaResposta(resposta);
     texto = await resposta.text();
   } catch {
     // Sem nova tentativa automática: quem decide tentar de novo é a pessoa (RF14).
+    // Entrada e saída (com Idempotency-Key) e edições (PUT) podem ser repetidas sem duplicar;
+    // um cadastro novo (POST sem chave) precisa ser conferido na lista antes.
+    const repetirEhSeguro = metodo === 'PUT' || !!cabecalhos?.['Idempotency-Key'];
     throw new ApiError(
-      metodo === 'GET'
+      metodo === 'GET' || rotaDeAcesso
         ? 'Sem conexão com o servidor. Verifique a internet e tente novamente.'
-        : 'Não foi possível confirmar o envio. Confira na lista se o registro foi salvo antes de tentar de novo.',
+        : repetirEhSeguro
+          ? 'Não foi possível confirmar o envio. Verifique a internet e tente de novo: se já tinha sido salvo, não será registrado duas vezes.'
+          : 'Não foi possível confirmar o envio. Confira na lista se o cadastro foi salvo antes de tentar de novo.',
       'conexao',
     );
   } finally {
@@ -102,8 +126,18 @@ async function requisitar<T>(metodo: Metodo, caminho: string, { params, body, ca
   if (resposta.ok) return corpo as T;
 
   const { status } = resposta;
-  // Chave ausente ou errada: mensagem fixa e nenhuma nova tentativa.
-  if (status === 401) throw new ApiError(MSG_NAO_AUTORIZADO, 'nao_autorizado', status);
+  if (status === 401) {
+    if (rotaDeAcesso) throw new ApiError(MSG_CREDENCIAIS, 'credenciais', status);
+    // Fora do login: a sessão acabou. A tela de login aparece por cima, sem desmontar o que estava aberto.
+    avisarSessaoExpirada();
+    throw new ApiError(MSG_SESSAO_EXPIRADA, 'sessao_expirada', status);
+  }
+  // 403 sem papéis no sistema = token anti-CSRF ausente ou vencido: entrar de novo resolve.
+  if (status === 403 && !rotaDeAcesso) {
+    avisarSessaoExpirada();
+    throw new ApiError(MSG_SESSAO_EXPIRADA, 'sessao_expirada', status);
+  }
+  if (status === 423) throw new ApiError(MSG_BLOQUEADO, 'bloqueado', status);
   const { mensagem, campos } = lerErro(corpo);
   if (status === 404) throw new ApiError(mensagem ?? 'Registro não encontrado.', 'nao_encontrado', status);
   if (status === 400 || status === 409 || status === 422) {
@@ -113,11 +147,15 @@ async function requisitar<T>(metodo: Metodo, caminho: string, { params, body, ca
   throw new ApiError('O servidor não conseguiu concluir a operação. Tente novamente em instantes.', 'servidor', status);
 }
 
+interface OpcoesEnvio { cabecalhos?: Record<string, string>; rotaDeAcesso?: boolean }
+
 export const http = {
-  get: <T>(caminho: string, params?: Params) => requisitar<T>('GET', caminho, { params }),
-  post: <T>(caminho: string, body: unknown, cabecalhos?: Record<string, string>) =>
-    requisitar<T>('POST', caminho, { body, cabecalhos }),
+  get: <T>(caminho: string, params?: Params, opcoes: { rotaDeAcesso?: boolean } = {}) =>
+    requisitar<T>('GET', caminho, { params, ...opcoes }),
+  post: <T>(caminho: string, body?: unknown, opcoes: OpcoesEnvio = {}) =>
+    requisitar<T>('POST', caminho, { body, ...opcoes }),
   put: <T>(caminho: string, body: unknown) => requisitar<T>('PUT', caminho, { body }),
+  delete: <T>(caminho: string) => requisitar<T>('DELETE', caminho),
 };
 
 /** Erros de campo de um erro qualquer (vazio se não for erro de validação da API). */

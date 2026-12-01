@@ -7,7 +7,7 @@ import { Badge } from '../../src/components/Badge';
 import { Button } from '../../src/components/Button';
 import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
 import { FilterChip } from '../../src/components/FilterChip';
-import { GradientBackground } from '../../src/components/GradientBackground';
+import { FundoMusgo } from '../../src/components/FundoMusgo';
 import { IconClose, IconPlus, IconSearch } from '../../src/components/icons';
 import { ListRow } from '../../src/components/ListRow';
 import { colors, fonts, gutter, radius, shadow, touch } from '../../src/constants/theme';
@@ -16,11 +16,12 @@ import { useScreenData } from '../../src/hooks/useScreenData';
 import { clientesApi } from '../../src/services/api';
 import { Cliente } from '../../src/types';
 import { formatCurrency } from '../../src/utils/format';
+import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
 
 const LARGURA_LARGA = 900;
 const LARGURA_ESTREITA = 600; // abaixo disso o nome fica em cima dos selos
 
-export default function ClientesScreen() {
+function ClientesScreenConteudo() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -54,7 +55,7 @@ export default function ClientesScreen() {
   return (
     <View style={styles.tela}>
       <Stack.Screen options={{ headerShown: false, title: 'Clientes' }} />
-      <GradientBackground />
+      <FundoMusgo />
 
       <View style={[styles.conteudo, { paddingHorizontal: margem, paddingTop: insets.top + 24 }]}>
         <View style={styles.linhaTitulo}>
@@ -218,3 +219,12 @@ const styles = StyleSheet.create({
   nomeEmpilhado: { width: '100%' },
   selos: { gap: 6, alignItems: 'flex-start' },
 });
+
+/** Aberta pela transição em círculo da tela inicial: fade de entrada e de saída por cima do fundo musgo. */
+export default function ClientesScreen() {
+  return (
+    <EntradaPorCirculo>
+      <ClientesScreenConteudo />
+    </EntradaPorCirculo>
+  );
+}
