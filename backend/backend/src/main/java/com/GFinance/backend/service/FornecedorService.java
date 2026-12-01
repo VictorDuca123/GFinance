@@ -6,6 +6,7 @@ import com.GFinance.backend.model.Fornecedor;
 import com.GFinance.backend.model.Responsavel;
 import com.GFinance.backend.repository.FornecedorRepository;
 import com.GFinance.backend.repository.SaidaRepository;
+import com.GFinance.backend.repository.PadraoDeBusca;
 import com.GFinance.backend.repository.TotalPorId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,10 +48,9 @@ public class FornecedorService {
 
     @Transactional(readOnly = true)
     public List<FornecedorResponse> listar(String busca) {
-        String texto = (busca == null) ? "" : busca.trim();
         Map<Long, BigDecimal> pagoPorFornecedor = saidaRepository.somarPorTodosOsFornecedores().stream()
                 .collect(Collectors.toMap(TotalPorId::id, TotalPorId::total));
-        return repository.findByNomeContainingIgnoreCaseOrderByNomeAsc(texto).stream()
+        return repository.buscarPorNome(PadraoDeBusca.textoLiteral(busca)).stream()
                 .map(f -> paraResponse(f, pagoPorFornecedor.getOrDefault(f.getId(), BigDecimal.ZERO)))
                 .toList();
     }

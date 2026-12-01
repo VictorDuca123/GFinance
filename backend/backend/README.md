@@ -2,7 +2,7 @@
 
 API REST e servidor do site web do GFinance.
 
-- Spring Boot 4.2, Java 21, MySQL 8, Flyway
+- Spring Boot 4.2, Java 21, PostgreSQL 17, Flyway
 - Contrato da API para o app: [API.md](API.md)
 
 ## Variáveis de ambiente
@@ -11,8 +11,9 @@ Nada sensível fica no código. Tudo vem do ambiente:
 
 | Variável | Uso |
 |---|---|
-| `DB_USER`, `DB_PASSWORD` | usuário e senha do MySQL |
-| `SPRING_DATASOURCE_URL` | opcional; padrão `jdbc:mysql://localhost:3306/sgf` |
+| `DB_USER`, `DB_PASSWORD` | usuário e senha do PostgreSQL usados pela aplicação |
+| `DB_MIGRATION_USER`, `DB_MIGRATION_PASSWORD` | opcional; usuário dono das tabelas, usado só pelo Flyway. Sem eles, o Flyway usa `DB_USER` |
+| `SPRING_DATASOURCE_URL` | opcional; padrão `jdbc:postgresql://localhost:5432/sgf` |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | criam o primeiro login, **só** se a tabela `app_users` estiver vazia. Senha com pelo menos 10 caracteres |
 | `SPRING_PROFILES_ACTIVE` | `dev` no seu computador; `prod` no servidor |
 | `NVD_API_KEY` | só para a verificação de dependências |
@@ -38,7 +39,11 @@ cd backend\backend
 ```
 As tabelas são criadas e atualizadas pelo Flyway na subida.
 
-**Migrações:** nunca edite uma migração já aplicada (`V1` a `V4`). Mudanças no banco vão sempre numa migração nova (`V5__...`), sem comentários.
+**Primeira vez no PC:** instale o PostgreSQL 17 e rode `powershell -ExecutionPolicy Bypass -File .\ops\local\preparar-postgres-local.ps1` num terminal com `DB_USER` e `DB_PASSWORD` definidos. Ele cria o usuário (sem privilégios de administrador) e os bancos `sgf` e `sgf_test`.
+
+**Migrações:** ficam em `db/migration/postgresql/`. Nunca edite uma migração já aplicada; mudanças no banco vão sempre numa migração nova (próxima: `V2__...`), sem comentários.
+
+As migrações antigas do MySQL (`V1` a `V4`) estão guardadas sem alteração em `db/migration/mysql/`, apenas como histórico: o projeto não usa mais MySQL.
 
 ## Site web
 
@@ -54,7 +59,7 @@ Regras de entrega, cache e CSP: veja a seção "Site web" do [API.md](API.md).
 .\mvnw.cmd clean verify
 ```
 
-- Usam **sempre** o banco `sgf_test` (criado sozinho no MySQL local). A URL é fixada pelos próprios testes e ignora `SPRING_DATASOURCE_URL`.
+- Usam **sempre** o banco `sgf_test` do PostgreSQL local. A URL é fixada pelos próprios testes e ignora `SPRING_DATASOURCE_URL`.
 - Antes de cada teste há uma trava: se o banco conectado não terminar em `_test`, o teste para **sem apagar nada**.
 - O usuário de teste usa uma senha aleatória gerada a cada execução. Nenhum dado real é usado.
 - Cobrem: login, bloqueio, sessão, CSRF, 401/403/404/405/422, cabeçalhos de segurança, CORS, cálculo do pendente, idempotência (inclusive pedidos simultâneos), relatórios, histórico, site com fallback e logs sem dados sensíveis.

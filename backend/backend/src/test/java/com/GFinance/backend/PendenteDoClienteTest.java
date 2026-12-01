@@ -80,6 +80,31 @@ class PendenteDoClienteTest extends TesteDeIntegracao {
     }
 
     @Test
+    void buscaIgnoraAcentosEMaiusculas() throws Exception {
+        criarCliente(sessao, "João Conceição", "10");
+        criarCliente(sessao, "Maria", "10");
+        criarFornecedor(sessao, "Distribuidora São José");
+
+        mvc.perform(logado(get("/api/clients").param("search", "JOAO conceicao"), sessao))
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].name").value("João Conceição"));
+        mvc.perform(logado(get("/api/suppliers").param("search", "sao jose"), sessao))
+                .andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void curingasDigitadosNaBuscaSaoTratadosComoTexto() throws Exception {
+        criarCliente(sessao, "Cliente Comum", "10");
+        criarCliente(sessao, "Desconto 10% Off", "10");
+
+        mvc.perform(logado(get("/api/clients").param("search", "%"), sessao))
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].name").value("Desconto 10% Off"));
+        mvc.perform(logado(get("/api/clients").param("search", "_"), sessao))
+                .andExpect(jsonPath("$.items", hasSize(0)));
+    }
+
+    @Test
     void fornecedorSomaOTotalPago() throws Exception {
         long fornecedor = criarFornecedor(sessao, "Fornecedor Soma");
         mvc.perform(logado(post("/api/outflows"), sessao).content(saida(fornecedor, "30.50", HOJE)))

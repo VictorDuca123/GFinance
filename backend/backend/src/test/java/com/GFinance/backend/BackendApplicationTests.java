@@ -8,7 +8,7 @@ class BackendApplicationTests extends TesteDeIntegracao {
 
 	@Test
 	void contextLoadsNoBancoDeTeste() {
-		assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).isEqualTo(BANCO_DE_TESTE);
+		assertThat(jdbc.queryForObject("SELECT current_database()", String.class)).isEqualTo(BANCO_DE_TESTE);
 	}
 
 }

@@ -7,6 +7,7 @@ import com.GFinance.backend.model.Cliente;
 import com.GFinance.backend.model.Responsavel;
 import com.GFinance.backend.repository.ClienteRepository;
 import com.GFinance.backend.repository.RecebimentoRepository;
+import com.GFinance.backend.repository.PadraoDeBusca;
 import com.GFinance.backend.repository.TotalPorId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,12 +50,11 @@ public class ClienteService {
 
     @Transactional(readOnly = true)
     public ClienteListaResponse listar(String busca, boolean somentePendentes) {
-        String texto = (busca == null) ? "" : busca.trim();
 
         Map<Long, BigDecimal> recebidoPorCliente = recebimentoRepository.somarPorTodosOsClientes().stream()
                 .collect(Collectors.toMap(TotalPorId::id, TotalPorId::total));
 
-        List<ClienteResponse> itens = repository.findByNomeContainingIgnoreCaseOrderByNomeAsc(texto).stream()
+        List<ClienteResponse> itens = repository.buscarPorNome(PadraoDeBusca.textoLiteral(busca)).stream()
                 .map(c -> paraResponse(c, recebidoPorCliente.getOrDefault(c.getId(), BigDecimal.ZERO)))
                 .filter(c -> !somentePendentes || c.pendingAmount().signum() > 0)
                 .toList();

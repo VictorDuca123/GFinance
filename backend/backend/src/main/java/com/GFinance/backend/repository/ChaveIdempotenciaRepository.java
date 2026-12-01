@@ -14,7 +14,7 @@ public interface ChaveIdempotenciaRepository extends JpaRepository<ChaveIdempote
 
     @Query(value = "SELECT * FROM idempotency_keys " +
             "WHERE idempotency_key = :chave AND route = :rota " +
-            "AND created_at >= NOW() - INTERVAL 24 HOUR", nativeQuery = true)
+            "AND created_at >= LOCALTIMESTAMP - INTERVAL '24 hours'", nativeQuery = true)
     Optional<ChaveIdempotencia> buscarValida(@Param("chave") String chave, @Param("rota") String rota);
 
     @Transactional
@@ -35,11 +35,12 @@ public interface ChaveIdempotenciaRepository extends JpaRepository<ChaveIdempote
     @Modifying
     @Query(value = "DELETE FROM idempotency_keys " +
             "WHERE idempotency_key = :chave AND route = :rota " +
-            "AND created_at < NOW() - INTERVAL 24 HOUR", nativeQuery = true)
+            "AND created_at < LOCALTIMESTAMP - INTERVAL '24 hours'", nativeQuery = true)
     void apagarSeExpirada(@Param("chave") String chave, @Param("rota") String rota);
 
     @Transactional
     @Modifying
-    @Query(value = "DELETE FROM idempotency_keys WHERE created_at < NOW() - INTERVAL 24 HOUR", nativeQuery = true)
+    @Query(value = "DELETE FROM idempotency_keys WHERE created_at < LOCALTIMESTAMP - INTERVAL '24 hours'",
+            nativeQuery = true)
     int apagarExpiradas();
 }

@@ -69,7 +69,7 @@ class AutenticacaoTest extends TesteDeIntegracao {
         tentarLogin(USUARIO_DE_TESTE, "senha-errada-123", 423);
         tentarLogin(USUARIO_DE_TESTE, SENHA_DE_TESTE, 423);
 
-        jdbc.update("UPDATE app_users SET locked_until = NOW() - INTERVAL 1 MINUTE WHERE username = ?",
+        jdbc.update("UPDATE app_users SET locked_until = LOCALTIMESTAMP - INTERVAL '1 minute' WHERE username = ?",
                 USUARIO_DE_TESTE);
 
         tentarLogin(USUARIO_DE_TESTE, SENHA_DE_TESTE, 204);

@@ -12,6 +12,6 @@ id_ed25519*
 logs/
 backups/
 *.sql
-!backend/backend/src/main/resources/db/migration/*.sql
+!backend/backend/src/main/resources/db/migration/**/*.sql
 *.sql.gz
 *.dump

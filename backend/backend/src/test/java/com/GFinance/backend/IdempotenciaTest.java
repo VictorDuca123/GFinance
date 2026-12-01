@@ -170,7 +170,7 @@ class IdempotenciaTest extends TesteDeIntegracao {
     @Test
     void chaveComMaisDe24HorasEhTratadaComoNova() throws Exception {
         enviarEntrada("chave-antiga", "50", 201);
-        jdbc.update("UPDATE idempotency_keys SET created_at = NOW() - INTERVAL 25 HOUR WHERE idempotency_key = ?",
+        jdbc.update("UPDATE idempotency_keys SET created_at = LOCALTIMESTAMP - INTERVAL '25 hours' WHERE idempotency_key = ?",
                 "chave-antiga");
 
         enviarEntrada("chave-antiga", "60", 201);
@@ -182,7 +182,7 @@ class IdempotenciaTest extends TesteDeIntegracao {
     void limpezaAgendadaApagaSomenteChavesComMaisDe24Horas() throws Exception {
         enviarEntrada("chave-recente", "10", 201);
         enviarEntrada("chave-expirada", "20", 201);
-        jdbc.update("UPDATE idempotency_keys SET created_at = NOW() - INTERVAL 25 HOUR WHERE idempotency_key = ?",
+        jdbc.update("UPDATE idempotency_keys SET created_at = LOCALTIMESTAMP - INTERVAL '25 hours' WHERE idempotency_key = ?",
                 "chave-expirada");
 
         limpeza.apagarChavesExpiradas();

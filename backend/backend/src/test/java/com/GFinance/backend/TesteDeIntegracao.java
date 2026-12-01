@@ -55,14 +55,16 @@ public abstract class TesteDeIntegracao {
     @DynamicPropertySource
     static void usarSomenteBancoDeTeste(DynamicPropertyRegistry registro) {
         registro.add("spring.datasource.url",
-                () -> "jdbc:mysql://localhost:3306/" + BANCO_DE_TESTE + "?createDatabaseIfNotExist=true");
+                () -> "jdbc:postgresql://localhost:5432/" + BANCO_DE_TESTE);
+        registro.add("spring.flyway.user", () -> System.getenv("DB_USER"));
+        registro.add("spring.flyway.password", () -> System.getenv("DB_PASSWORD"));
         registro.add("gfinance.admin.username", () -> USUARIO_DE_TESTE);
         registro.add("gfinance.admin.password", () -> SENHA_DE_TESTE);
     }
 
     @BeforeEach
     void prepararBancoDeTeste() {
-        String bancoConectado = jdbc.queryForObject("SELECT DATABASE()", String.class);
+        String bancoConectado = jdbc.queryForObject("SELECT current_database()", String.class);
         assertThat(bancoConectado)
                 .as("Os testes só podem apagar dados de um banco terminado em _test")
                 .isEqualTo(BANCO_DE_TESTE)
@@ -75,7 +77,8 @@ public abstract class TesteDeIntegracao {
         jdbc.update("DELETE FROM cliente");
         jdbc.update("DELETE FROM fornecedor");
 
-        jdbc.update("INSERT IGNORE INTO responsavel (nome, ativo) VALUES ('Responsavel Inativo Teste', FALSE)");
+        jdbc.update("INSERT INTO responsavel (nome, ativo) VALUES ('Responsavel Inativo Teste', FALSE) "
+                + "ON CONFLICT (nome) DO NOTHING");
         responsavelInativo = jdbc.queryForObject(
                 "SELECT id_responsavel FROM responsavel WHERE nome = 'Responsavel Inativo Teste'", Long.class);
 
