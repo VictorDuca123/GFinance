@@ -1,0 +1,16 @@
+**/.git
+**/.github
+.idea
+GFinance-main
+**/node_modules
+**/target
+**/dist
+**/.expo
+**/.env
+**/.env.*
+**/*.log
+**/*.pem
+**/*.key
+**/*.sql.gz
+**/*.dump
+backend/backend/src/main/resources/static
