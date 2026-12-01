@@ -2,10 +2,11 @@ package com.GFinance.backend.controller;
 
 import com.GFinance.backend.dto.RecebimentoRequest;
 import com.GFinance.backend.dto.RecebimentoResponse;
+import com.GFinance.backend.service.IdempotenciaService;
 import com.GFinance.backend.service.RecebimentoService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -15,16 +16,20 @@ import java.util.List;
 @RequestMapping("/api/receipts")
 public class RecebimentoController {
 
-    private final RecebimentoService service;
+    private static final String ROTA_DE_CRIACAO = "POST /api/receipts";
 
-    public RecebimentoController(RecebimentoService service) {
+    private final RecebimentoService service;
+    private final IdempotenciaService idempotencia;
+
+    public RecebimentoController(RecebimentoService service, IdempotenciaService idempotencia) {
         this.service = service;
+        this.idempotencia = idempotencia;
     }
 
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public RecebimentoResponse criar(@Valid @RequestBody RecebimentoRequest dados) {
-        return service.criar(dados);
+    public ResponseEntity<?> criar(@RequestHeader(name = IdempotenciaService.CABECALHO, required = false) String chave,
+                                   @Valid @RequestBody RecebimentoRequest dados) {
+        return idempotencia.criarUmaVez(chave, ROTA_DE_CRIACAO, dados, () -> service.criar(dados));
     }
 
     @GetMapping

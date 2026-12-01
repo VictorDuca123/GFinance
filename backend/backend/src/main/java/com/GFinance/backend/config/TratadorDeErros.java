@@ -2,6 +2,8 @@ package com.GFinance.backend.config;
 
 import com.GFinance.backend.dto.ErroApiResponse;
 import com.GFinance.backend.dto.ErroApiResponse.CampoComErro;
+import com.GFinance.backend.service.ChaveIdempotenciaInvalidaException;
+import com.GFinance.backend.service.IdempotenciaService;
 import com.GFinance.backend.service.LoginInvalidoException;
 import com.GFinance.backend.service.RegistroNaoEncontradoException;
 import com.GFinance.backend.service.RegraDeNegocioException;
@@ -54,6 +56,12 @@ public class TratadorDeErros {
     public ResponseEntity<ErroApiResponse> responsavelInvalido(ResponsavelInvalidoException e) {
         return resposta(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage(),
                 List.of(new CampoComErro("responsibleId", e.getMessage())));
+    }
+
+    @ExceptionHandler(ChaveIdempotenciaInvalidaException.class)
+    public ResponseEntity<ErroApiResponse> chaveIdempotenciaInvalida(ChaveIdempotenciaInvalidaException e) {
+        return resposta(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage(),
+                List.of(new CampoComErro(IdempotenciaService.CABECALHO, e.getMessage())));
     }
 
     @ExceptionHandler(RegraDeNegocioException.class)

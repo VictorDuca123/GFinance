@@ -2,10 +2,11 @@ package com.GFinance.backend.controller;
 
 import com.GFinance.backend.dto.SaidaRequest;
 import com.GFinance.backend.dto.SaidaResponse;
+import com.GFinance.backend.service.IdempotenciaService;
 import com.GFinance.backend.service.SaidaService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -15,16 +16,20 @@ import java.util.List;
 @RequestMapping("/api/outflows")
 public class SaidaController {
 
-    private final SaidaService service;
+    private static final String ROTA_DE_CRIACAO = "POST /api/outflows";
 
-    public SaidaController(SaidaService service) {
+    private final SaidaService service;
+    private final IdempotenciaService idempotencia;
+
+    public SaidaController(SaidaService service, IdempotenciaService idempotencia) {
         this.service = service;
+        this.idempotencia = idempotencia;
     }
 
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public SaidaResponse criar(@Valid @RequestBody SaidaRequest dados) {
-        return service.criar(dados);
+    public ResponseEntity<?> criar(@RequestHeader(name = IdempotenciaService.CABECALHO, required = false) String chave,
+                                   @Valid @RequestBody SaidaRequest dados) {
+        return idempotencia.criarUmaVez(chave, ROTA_DE_CRIACAO, dados, () -> service.criar(dados));
     }
 
     @GetMapping
