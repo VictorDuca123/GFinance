@@ -4,6 +4,7 @@ API REST e servidor do site web do GFinance.
 
 - Spring Boot 4.2, Java 21, PostgreSQL 17, Flyway
 - Contrato da API para o app: [API.md](API.md)
+- Hospedagem gratuita (Render + Aiven + UptimeRobot): [ops/HOSPEDAGEM.md](ops/HOSPEDAGEM.md)
 
 ## Variáveis de ambiente
 
@@ -16,6 +17,8 @@ Nada sensível fica no código. Tudo vem do ambiente:
 | `SPRING_DATASOURCE_URL` | opcional; padrão `jdbc:postgresql://localhost:5432/sgf` |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | criam o primeiro login, **só** se a tabela `app_users` estiver vazia. Senha com pelo menos 10 caracteres |
 | `SPRING_PROFILES_ACTIVE` | `dev` no seu computador; `prod` no servidor |
+| `PORT` | porta HTTP; o Render define sozinho (padrão `8080`) |
+| `DB_CA_CERT` | só em produção: certificado (PEM) da autoridade do Aiven, usado no SSL `verify-full` |
 | `NVD_API_KEY` | só para a verificação de dependências |
 
 No IntelliJ: Run > Edit Configurations > Environment variables.
@@ -29,7 +32,7 @@ No IntelliJ: Run > Edit Configurations > Environment variables.
 | CORS | só `http://localhost:8081`, com credenciais | nenhum |
 | Swagger | `/swagger-ui.html` | desligado |
 
-Em produção o app escuta só em `127.0.0.1` atrás do Caddy. O Tomcat confia nos cabeçalhos `X-Forwarded-*` apenas quando vêm de `127.0.0.1`/`::1`.
+Em produção (Render) o app roda no contêiner da imagem Docker, na porta `PORT`, atrás do proxy https do Render. No perfil `prod` o Tomcat confia nos cabeçalhos `X-Forwarded-*` vindos da rede interna (faixas privadas), o que faz o cookie `Secure` e o HSTS funcionarem. A conexão com o banco usa SSL `verify-full`, com o certificado do Aiven na variável `DB_CA_CERT`.
 
 ## Rodar localmente
 
