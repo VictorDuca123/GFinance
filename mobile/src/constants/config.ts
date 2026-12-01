@@ -20,12 +20,12 @@ export type Modulo =
 
 /** true = o módulo usa a API real; false = usa os dados fictícios. Liga-se um módulo por vez. */
 export const MODULOS_REAIS: Record<Modulo, boolean> = {
-  responsaveis: false,
-  clientes: false,
-  fornecedores: false,
-  recebimentos: false,
-  saidas: false,
-  relatorios: false,
-  historico: false,
-  auth: false,
+  responsaveis: true,
+  clientes: true,
+  fornecedores: true,
+  recebimentos: true,
+  saidas: true,
+  relatorios: true,
+  historico: true,
+  auth: true,
 };

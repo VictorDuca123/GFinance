@@ -49,8 +49,16 @@ jobs:
       - name: Conferir se o backup está configurado
         id: configuracao
         run: |
-          if [ -z "$PGHOST" ] || [ -z "$PGPASSWORD" ] || [ -z "$CERTIFICADO_DO_BANCO" ] || [ -z "$CHAVE_PUBLICA_DO_BACKUP" ]; then
-            echo "::notice::Backup ainda não configurado: faltam os secrets BACKUP_DB_* ou a variável BACKUP_AGE_RECIPIENT."
+          FALTANDO=""
+          [ -n "$PGHOST" ] || FALTANDO="$FALTANDO secret:BACKUP_DB_HOST"
+          [ -n "$PGPORT" ] || FALTANDO="$FALTANDO secret:BACKUP_DB_PORT"
+          [ -n "$PGDATABASE" ] || FALTANDO="$FALTANDO secret:BACKUP_DB_NAME"
+          [ -n "$PGUSER" ] || FALTANDO="$FALTANDO secret:BACKUP_DB_USER"
+          [ -n "$PGPASSWORD" ] || FALTANDO="$FALTANDO secret:BACKUP_DB_PASSWORD"
+          [ -n "$CERTIFICADO_DO_BANCO" ] || FALTANDO="$FALTANDO secret:BACKUP_DB_CA_CERT"
+          [ -n "$CHAVE_PUBLICA_DO_BACKUP" ] || FALTANDO="$FALTANDO variable:BACKUP_AGE_RECIPIENT"
+          if [ -n "$FALTANDO" ]; then
+            echo "::warning::Backup ainda não configurado. Faltam:$FALTANDO"
             echo "pronto=false" >> "$GITHUB_OUTPUT"
           else
             echo "pronto=true" >> "$GITHUB_OUTPUT"
