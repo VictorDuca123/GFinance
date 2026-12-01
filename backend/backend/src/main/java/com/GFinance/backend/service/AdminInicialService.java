@@ -69,6 +69,6 @@ public class AdminInicialService implements ApplicationRunner {
             return;
         }
         repository.save(new Usuario(adminUsername, hash, LocalDateTime.now(FUSO)));
-        log.info("Administrador criado.");
+        log.info("Administrador inicial criado.");
     }
 }
