@@ -57,6 +57,6 @@ public class AdminInicialService implements ApplicationRunner {
 
         String hash = passwordEncoder.encode(adminPassword);
         repository.save(new Usuario(adminUsername, hash, LocalDateTime.now(FUSO)));
-        log.info("Administrador inicial '{}' criado.", adminUsername);
+        log.info("Administrador inicial criado.");
     }
 }

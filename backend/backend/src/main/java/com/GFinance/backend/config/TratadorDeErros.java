@@ -31,6 +31,16 @@ public class TratadorDeErros {
 
     private static final Logger log = LoggerFactory.getLogger(TratadorDeErros.class);
 
+    private static Throwable semMensagens(Throwable original) {
+        Throwable copia = new Throwable(original.getClass().getName());
+        copia.setStackTrace(original.getStackTrace());
+        Throwable causa = original.getCause();
+        if (causa != null && causa != original) {
+            copia.initCause(semMensagens(causa));
+        }
+        return copia;
+    }
+
     private ResponseEntity<ErroApiResponse> resposta(HttpStatus status, String mensagem) {
         return resposta(status, mensagem, List.of());
     }
@@ -129,7 +139,7 @@ public class TratadorDeErros {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErroApiResponse> erroInesperado(Exception e) {
-        log.error("Erro inesperado", e);
+        log.error("Erro inesperado", semMensagens(e));
         return resposta(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno. Tente novamente mais tarde.");
     }
 }
