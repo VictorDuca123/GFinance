@@ -1,13 +1,7 @@
 package com.GFinance.backend.dto;
 
-import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
-public record FornecedorResponse(
-        Long id,
-        String nome,
-        String outrasInformacoes,
-        LocalDateTime dataHoraRegistro,
-        Long responsavelId,
-        String responsavelNome
-) {
+/** SupplierDTO = { id, name, otherInfo, totalPaid } */
+public record FornecedorResponse(Long id, String name, String otherInfo, BigDecimal totalPaid) {
 }

@@ -15,7 +15,7 @@ public class Saida {
     @Column(name = "id_saida")
     private Long id;
 
-    @Column(name = "descricao", nullable = false, length = 255)
+    @Column(name = "descricao", length = 255)
     private String descricao;
 
     @Column(name = "valor", nullable = false, precision = 12, scale = 2)
@@ -31,8 +31,8 @@ public class Saida {
     @JoinColumn(name = "id_responsavel", nullable = false)
     private Responsavel responsavel;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_fornecedor")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_fornecedor", nullable = false)
     private Fornecedor fornecedor;
 
     public Long getId() { return id; }

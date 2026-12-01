@@ -7,5 +7,5 @@ import java.util.List;
 
 public interface FornecedorRepository extends JpaRepository<Fornecedor, Long> {
 
-    List<Fornecedor> findAllByOrderByNomeAsc();
+    List<Fornecedor> findByNomeContainingIgnoreCaseOrderByNomeAsc(String texto);
 }
