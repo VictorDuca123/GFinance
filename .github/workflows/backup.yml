@@ -109,6 +109,13 @@ jobs:
         run: |
           age --recipient "$CHAVE_PUBLICA_DO_BACKUP" --output "${{ steps.backup.outputs.arquivo }}.age" "${{ steps.backup.outputs.arquivo }}"
           shred -u "${{ steps.backup.outputs.arquivo }}"
+          {
+            echo "### Backup do banco"
+            echo "- Arquivo: \`${{ steps.backup.outputs.nome }}.age\`"
+            echo "- Tamanho criptografado: $(du -h "${{ steps.backup.outputs.arquivo }}.age" | cut -f1)"
+            echo "- Restauração conferida num banco temporário"
+            echo "- Disponível em Artifacts por 7 dias"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Guardar o backup criptografado por 7 dias
         if: steps.configuracao.outputs.pronto == 'true'
