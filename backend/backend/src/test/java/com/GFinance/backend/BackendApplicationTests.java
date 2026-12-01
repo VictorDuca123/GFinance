@@ -1,13 +1,14 @@
 package com.GFinance.backend;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
-class BackendApplicationTests {
+import static org.assertj.core.api.Assertions.assertThat;
+
+class BackendApplicationTests extends TesteDeIntegracao {
 
 	@Test
-	void contextLoads() {
+	void contextLoadsNoBancoDeTeste() {
+		assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).isEqualTo(BANCO_DE_TESTE);
 	}
 
 }
