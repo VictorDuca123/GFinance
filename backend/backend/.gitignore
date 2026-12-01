@@ -32,3 +32,6 @@ build/
 ### VS Code ###
 .vscode/
 .env
+
+### Site web (copiado a cada publicação) ###
+src/main/resources/static/

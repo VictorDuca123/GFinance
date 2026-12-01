@@ -1,0 +1,17 @@
+.idea/
+GFinance-main/
+
+.env
+.env.*
+*.pem
+*.key
+*.ppk
+id_rsa*
+id_ed25519*
+*.log
+logs/
+backups/
+*.sql
+!backend/backend/src/main/resources/db/migration/*.sql
+*.sql.gz
+*.dump
