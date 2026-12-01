@@ -9,7 +9,7 @@ Onde aparecer `PREENCHA_...`, use o valor do seu painel. **Nenhum desses valores
 
 1. Crie a conta em <https://console.aiven.io/signup> (pode entrar com o GitHub). Não informe cartão.
 2. **Create service** → **PostgreSQL** → plano **Free**.
-   - Versão: **17** (a mesma do PC e do backup). Se só houver outra versão, anote qual.
+   - Versão: **18** (a mesma dos testes e do backup no GitHub Actions).
    - Região: a mais próxima do Brasil entre as oferecidas no plano grátis.
    - Nome: `gfinance-db` → **Create service**. Espere ficar **Running**.
 3. Na página do serviço, em **Connection information**, anote **Host** e **Port**.
@@ -108,7 +108,7 @@ O Render grátis dorme após 15 minutos sem acesso. Com o monitor a cada 5 minut
    cd C:\Users\WIN\DEV\GFinance-main\backend\backend
    powershell -ExecutionPolicy Bypass -File .\ops\backup\restaurar-backup.ps1 -Arquivo C:\caminho\gfinance-AAAAMMDD-HHMMSS.dump.age -ChavePrivada C:\Users\WIN\gfinance-backup\chave-privada-backup.txt -Age C:\Users\WIN\gfinance-backup\age.exe -BancoNovo sgf_restaurado
    ```
-   Restaura num banco **novo** do PostgreSQL do PC. Para voltar o sistema a partir dele, restaure no Aiven num banco novo com o usuário `gfinance_migracao`, rode de novo o `preparar-banco-aiven.ps1` (ele reaplica as permissões) e troque o nome do banco na `SPRING_DATASOURCE_URL` do Render.
+   Precisa do PostgreSQL **18** no PC (o `pg_restore` 17 não abre backups do 18). Restaura num banco **novo** do PostgreSQL do PC. Para voltar o sistema a partir dele, restaure no Aiven num banco novo com o usuário `gfinance_migracao`, rode de novo o `preparar-banco-aiven.ps1` (ele reaplica as permissões) e troque o nome do banco na `SPRING_DATASOURCE_URL` do Render.
 
 ## 6. Checklist final
 

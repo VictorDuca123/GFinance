@@ -2,7 +2,7 @@
 
 API REST e servidor do site web do GFinance.
 
-- Spring Boot 4.2, Java 21, PostgreSQL 17, Flyway
+- Spring Boot 4.2, Java 21, PostgreSQL 18 (o PC pode usar o 17), Flyway
 - Contrato da API para o app: [API.md](API.md)
 - Hospedagem gratuita (Render + Aiven + UptimeRobot): [ops/HOSPEDAGEM.md](ops/HOSPEDAGEM.md)
 

@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_USER: conferencia
           POSTGRES_DB: conferencia
@@ -44,7 +44,7 @@ jobs:
       PGPASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
       CERTIFICADO_DO_BANCO: ${{ secrets.BACKUP_DB_CA_CERT }}
       CHAVE_PUBLICA_DO_BACKUP: ${{ vars.BACKUP_AGE_RECIPIENT }}
-      PG_BIN: /usr/lib/postgresql/17/bin
+      PG_BIN: /usr/lib/postgresql/18/bin
     steps:
       - name: Conferir se o backup está configurado
         id: configuracao
@@ -62,13 +62,13 @@ jobs:
           persist-credentials: false
           sparse-checkout: backend/backend/ops/backup
 
-      - name: Instalar cliente PostgreSQL 17 e age
+      - name: Instalar cliente PostgreSQL 18 e age
         if: steps.configuracao.outputs.pronto == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-common age > /dev/null
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
-          sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+          sudo apt-get install -y -qq postgresql-client-18 > /dev/null
 
       - name: Gerar o backup com SSL verificado
         id: backup
@@ -87,7 +87,7 @@ jobs:
         if: steps.configuracao.outputs.pronto == 'true'
         env:
           CONEXAO_RESTAURADA: host=localhost port=5432 user=conferencia dbname=restaurado sslmode=disable
-          PSQL: /usr/lib/postgresql/17/bin/psql
+          PSQL: /usr/lib/postgresql/18/bin/psql
         run: |
           export PGSSLMODE=verify-full PGSSLROOTCERT="$RUNNER_TEMP/certificado-do-banco.pem"
           LOCAL="env -u PGPASSWORD -u PGSSLMODE -u PGSSLROOTCERT -u PGHOST -u PGPORT -u PGUSER -u PGDATABASE"
