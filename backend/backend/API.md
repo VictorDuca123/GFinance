@@ -1,55 +1,99 @@
 # GFinance API
 
-Documentação para integração do aplicativo (Pessoa B) com o backend (Pessoa A).
+Contrato entre o aplicativo (tablet e web, Pessoa B) e o backend (Pessoa A).
+Nomes de rotas e campos JSON são exatamente os desta página.
 
-- **Endereço local:** `http://localhost:8080`
-- **Documentação interativa (Swagger):** `http://localhost:8080/swagger-ui.html`
-- **Formato:** JSON, com `Content-Type: application/json`
+- **Produção:** o site e a API ficam no **mesmo endereço** (`https://SEU_DOMINIO`). Na web, chame `/api/...` com caminho relativo.
+- **Local:** `http://localhost:8080`
+- **Swagger (só no perfil `dev`):** `http://localhost:8080/swagger-ui.html`
+- **Formato:** JSON UTF-8, com `Content-Type: application/json`
 
 ## Regras gerais
 
 | Assunto | Regra |
 |---|---|
-| Datas | `AAAA-MM-DD`, ex.: `"2026-11-29"` |
-| Data e hora | `AAAA-MM-DDTHH:MM:SS`, horário de Brasília, gerada pelo backend |
-| Valores | número com ponto e até 2 casas, ex.: `150.50`. Sempre maior que zero |
-| Responsável | toda inclusão e edição envia `responsibleId`, escolhido da lista de `GET /api/responsibles`. Nunca enviar nome digitado |
-| Histórico | é gravado automaticamente pelo backend em toda inclusão e edição |
+| Datas | `AAAA-MM-DD`, ex.: `"2026-11-30"` |
+| Data e hora | ISO 8601 com fuso de Brasília, ex.: `"2026-11-30T18:56:33-03:00"`. Gerada pelo backend |
+| Valores | número com ponto e até 2 casas, ex.: `150.50`. Respostas sempre com 2 casas |
+| Valores enviados | `amount` sempre **maior que zero**; `totalToReceive` **zero ou maior** |
+| Responsável | toda inclusão e edição envia `responsibleId`, escolhido em `GET /api/responsibles` |
+| Histórico | gravado automaticamente pelo backend em toda inclusão e edição |
 
-## Evitar cadastro duplicado (Idempotency-Key)
+---
 
-Os POSTs de clientes, fornecedores, recebimentos e saídas aceitam o cabeçalho opcional `Idempotency-Key` (até 64 caracteres).
+## Login, sessão e CSRF
 
-1. Ao **abrir a tela de cadastro**, o app gera um UUID novo.
-2. Envia esse UUID no cabeçalho em **toda tentativa** de salvar aquela tela.
-3. Se o mesmo UUID chegar de novo, o backend **não cria outro registro** e devolve o já criado.
-4. Depois de salvar com sucesso, a próxima tela de cadastro gera um UUID novo.
+Toda rota `/api` exige login, **exceto** `POST /api/auth/login`.
+
+| Item | Como funciona |
+|---|---|
+| Sessão | cookie `JSESSIONID` (HttpOnly, SameSite=Lax, Secure em produção). Cai após **30 min parado** e, no máximo, **8 h** depois do login |
+| CSRF | o backend envia o cookie `XSRF-TOKEN` (legível pelo app). Em todo `POST`, `PUT` e no logout, envie o mesmo valor no cabeçalho `X-XSRF-TOKEN` |
+| Credenciais | no `fetch`, use `credentials: 'include'` |
+| Novo token | o login troca o id da sessão **e** o `XSRF-TOKEN`: leia o cookie de novo depois de entrar |
+| Bloqueio | 5 senhas erradas seguidas bloqueiam o usuário por **15 min** (`423`), mesmo com a senha certa |
+
+### `POST /api/auth/login`
+```json
+{ "username": "usuario", "password": "senha" }
+```
+- `204` sem corpo: entrou.
+- `401`: usuário ou senha incorretos (mesma mensagem nos dois casos).
+- `422`: campo vazio. `423`: bloqueado.
+
+### `POST /api/auth/logout`
+`204` sem corpo. Exige `X-XSRF-TOKEN`.
+
+### `GET /api/auth/me`
+`200` com `{ "username": "usuario" }`, ou `401` se não houver sessão. O app pode chamar ao abrir para saber se já está logado.
+
+---
 
 ## Formato de erro
 
-Todo erro tem este formato:
-
 ```json
-{ "status": 400, "erro": "O valor deve ser maior que zero.", "dataHora": "2026-11-29T22:30:00" }
+{
+  "status": 422,
+  "message": "O valor deve ser maior que zero.",
+  "errors": [ { "field": "amount", "message": "O valor deve ser maior que zero." } ]
+}
 ```
+
+`errors` vem vazio (`[]`) quando o erro não é de um campo. Nunca há detalhes técnicos na resposta.
 
 | Status | Quando acontece |
 |---|---|
-| 400 | campo obrigatório vazio, valor inválido, JSON ou data mal formatados, responsável inexistente ou inativo, regra de negócio |
-| 404 | registro ou endereço não encontrado |
-| 405 | método HTTP não permitido no endereço |
+| 400 | JSON malformado, número ou data em formato errado, parâmetro obrigatório da URL faltando |
+| 401 | sem login, sessão expirada, ou usuário/senha incorretos |
+| 403 | `X-XSRF-TOKEN` ausente ou diferente do cookie |
+| 404 | registro ou rota `/api` inexistente |
+| 405 | método não permitido no endereço |
 | 409 | conflito com dados já existentes |
+| 422 | validação de campos, responsável inexistente ou inativo (`field: "responsibleId"`), regra de negócio, `Idempotency-Key` inválida ou reutilizada |
+| 423 | usuário bloqueado por tentativas |
 | 500 | erro interno inesperado |
+
+---
+
+## Evitar lançamento duplicado (`Idempotency-Key`)
+
+Só em **`POST /api/receipts`** e **`POST /api/outflows`**. O cabeçalho é opcional.
+
+1. Ao **abrir a tela** de nova entrada/saída, gere um UUID.
+2. Envie `Idempotency-Key: <uuid>` em **toda tentativa** de salvar essa tela (ex.: repetir após falha de rede).
+3. Mesma chave + mesmo corpo em até **24 h**: o backend devolve **a mesma resposta** (status e corpo) e **não grava de novo**.
+4. Mesma chave com **corpo diferente**: `422` no campo `Idempotency-Key`. Gere uma chave nova.
+5. Se o pedido deu erro (ex.: `404`, `422`), nada é guardado: pode tentar de novo com a mesma chave.
+6. Formato: 1 a 64 caracteres entre `A-Z a-z 0-9 - _` (um UUID serve).
 
 ---
 
 ## Responsáveis
 
 ### `GET /api/responsibles`
-Lista os responsáveis **ativos**, em ordem de nome.
-
+Responsáveis **ativos**, em ordem de nome.
 ```json
-[ { "id": 1, "nome": "Ricardo" }, { "id": 2, "nome": "Rafael" } ]
+[ { "id": 1, "name": "Responsável 1" }, { "id": 2, "name": "Responsável 2" } ]
 ```
 
 ---
@@ -58,8 +102,8 @@ Lista os responsáveis **ativos**, em ordem de nome.
 
 | Método | Endereço | O que faz |
 |---|---|---|
-| POST | `/api/clients` | cadastra |
-| GET | `/api/clients` | lista em ordem de nome |
+| POST | `/api/clients` | cadastra (`201`) |
+| GET | `/api/clients?search=maria&onlyPending=true` | lista em ordem de nome. Os dois parâmetros são opcionais |
 | GET | `/api/clients/{id}` | consulta um |
 | PUT | `/api/clients/{id}` | edita |
 
@@ -67,22 +111,31 @@ Lista os responsáveis **ativos**, em ordem de nome.
 
 | Campo | Obrigatório | Regra |
 |---|---|---|
-| `nome` | sim | até 150 caracteres |
-| `outrasInformacoes` | não | até 255 caracteres |
+| `name` | sim | até 150 caracteres |
+| `otherInfo` | não | até 255 caracteres |
+| `totalToReceive` | não | zero ou maior, até 2 casas. Se não vier: `0` no POST; no PUT mantém o valor atual |
 | `responsibleId` | sim | responsável ativo |
 
 ```json
-{ "nome": "Maria Souza", "outrasInformacoes": "Paga às sextas", "responsibleId": 1 }
+{ "name": "Maria Souza", "otherInfo": "Paga às sextas", "totalToReceive": 100.00, "responsibleId": 1 }
 ```
 
-**Resposta:**
+**Resposta (um cliente):**
 ```json
-{
-  "id": 1, "nome": "Maria Souza", "outrasInformacoes": "Paga às sextas",
-  "totalAReceber": 0.00, "dataHoraRegistro": "2026-11-29T17:07:50",
-  "responsavelId": 1, "responsavelNome": "Ricardo"
-}
+{ "id": 1, "name": "Maria Souza", "otherInfo": "Paga às sextas",
+  "totalToReceive": 100.00, "totalReceived": 130.00, "pendingAmount": 0.00 }
 ```
+
+- `totalReceived`: soma das entradas do cliente.
+- `pendingAmount` = `max(totalToReceive - totalReceived, 0)`. **Nunca negativo**: quem pagou a mais fica com pendente `0` (não existe crédito).
+- `onlyPending=true`: só clientes com `pendingAmount > 0`.
+
+**Resposta da lista:**
+```json
+{ "items": [ { "id": 2, "name": "João", "otherInfo": null, "totalToReceive": 20.00, "totalReceived": 0.00, "pendingAmount": 20.00 } ],
+  "totalPending": 20.00 }
+```
+`totalPending` é a soma dos `pendingAmount` dos itens devolvidos.
 
 ---
 
@@ -90,53 +143,46 @@ Lista os responsáveis **ativos**, em ordem de nome.
 
 | Método | Endereço | O que faz |
 |---|---|---|
-| POST | `/api/suppliers` | cadastra |
-| GET | `/api/suppliers` | lista em ordem de nome |
+| POST | `/api/suppliers` | cadastra (`201`) |
+| GET | `/api/suppliers?search=dist` | lista em ordem de nome. `search` é opcional |
 | GET | `/api/suppliers/{id}` | consulta um |
 | PUT | `/api/suppliers/{id}` | edita |
 
-**Envio:** mesmos campos de clientes (`nome`, `outrasInformacoes`, `responsibleId`).
+**Envio:** `name` (obrigatório, até 150), `otherInfo` (opcional, até 255), `responsibleId` (obrigatório).
 
 **Resposta:**
 ```json
-{
-  "id": 1, "nome": "Distribuidora X", "outrasInformacoes": null,
-  "dataHoraRegistro": "2026-11-29T18:00:00", "responsavelId": 3, "responsavelNome": "Romilton"
-}
+{ "id": 1, "name": "Distribuidora X", "otherInfo": null, "totalPaid": 50.00 }
 ```
+`totalPaid`: soma das saídas do fornecedor.
 
 ---
 
-## Recebimentos
+## Entradas (recebimentos)
 
 | Método | Endereço | O que faz |
 |---|---|---|
-| POST | `/api/receipts` | registra |
-| GET | `/api/receipts` | lista, mais recentes primeiro |
-| GET | `/api/receipts?clienteId=1` | lista de um cliente |
-| GET | `/api/receipts/{id}` | consulta um |
+| POST | `/api/receipts` | registra (`201`). Aceita `Idempotency-Key` |
+| GET | `/api/receipts?clientId=1&startDate=2026-11-01&endDate=2026-11-30` | lista, mais recentes primeiro. Parâmetros opcionais |
+| GET | `/api/receipts/{id}` | consulta uma |
 
 **Envio:**
 
 | Campo | Obrigatório | Regra |
 |---|---|---|
-| `clienteId` | sim | cliente existente |
-| `valor` | sim | maior que zero, até 2 casas |
-| `dataRecebimento` | sim | `AAAA-MM-DD` |
-| `informacoesAdicionais` | não | até 255 caracteres |
+| `clientId` | sim | cliente existente (`404` se não existir) |
+| `amount` | sim | maior que zero, até 2 casas. **Pode ser maior que o pendente** |
+| `date` | sim | `AAAA-MM-DD` |
+| `additionalInfo` | não | até 255 caracteres |
 | `responsibleId` | sim | responsável ativo |
 
 ```json
-{ "clienteId": 1, "valor": 150.50, "dataRecebimento": "2026-11-29", "responsibleId": 1 }
+{ "clientId": 1, "amount": 50.00, "date": "2026-11-30", "additionalInfo": "Pix", "responsibleId": 1 }
 ```
 
 **Resposta:**
 ```json
-{
-  "id": 1, "clienteId": 1, "clienteNome": "Maria Souza", "valor": 150.50,
-  "dataRecebimento": "2026-11-29", "informacoesAdicionais": null,
-  "dataHoraRegistro": "2026-11-29T21:00:00", "responsavelId": 1, "responsavelNome": "Ricardo"
-}
+{ "id": 1, "clientId": 1, "clientName": "Maria Souza", "amount": 50.00, "date": "2026-11-30", "additionalInfo": "Pix" }
 ```
 
 ---
@@ -145,68 +191,92 @@ Lista os responsáveis **ativos**, em ordem de nome.
 
 | Método | Endereço | O que faz |
 |---|---|---|
-| POST | `/api/expenses` | registra |
-| GET | `/api/expenses` | lista, mais recentes primeiro |
-| GET | `/api/expenses/{id}` | consulta uma |
+| POST | `/api/outflows` | registra (`201`). Aceita `Idempotency-Key` |
+| GET | `/api/outflows?startDate=2026-11-01&endDate=2026-11-30` | lista, mais recentes primeiro. Parâmetros opcionais |
+| GET | `/api/outflows/{id}` | consulta uma |
 
 **Envio:**
 
 | Campo | Obrigatório | Regra |
 |---|---|---|
-| `descricao` | sim | até 255 caracteres |
-| `valor` | sim | maior que zero, até 2 casas |
-| `dataSaida` | sim | `AAAA-MM-DD` |
-| `fornecedorId` | não | fornecedor existente, se enviado |
+| `supplierId` | **sim** | fornecedor existente |
+| `description` | não | até 255 caracteres |
+| `amount` | sim | maior que zero, até 2 casas |
+| `date` | sim | `AAAA-MM-DD` |
 | `responsibleId` | sim | responsável ativo |
 
 ```json
-{ "descricao": "Compra de material", "valor": 80.00, "dataSaida": "2026-11-29", "fornecedorId": 1, "responsibleId": 2 }
+{ "supplierId": 1, "description": "Compra de material", "amount": 80.00, "date": "2026-11-30", "responsibleId": 2 }
 ```
 
 **Resposta:**
 ```json
-{
-  "id": 1, "descricao": "Compra de material", "valor": 80.00, "dataSaida": "2026-11-29",
-  "fornecedorId": 1, "fornecedorNome": "Distribuidora X",
-  "dataHoraRegistro": "2026-11-29T21:05:00", "responsavelId": 2, "responsavelNome": "Rafael"
-}
+{ "id": 1, "supplierId": 1, "supplierName": "Distribuidora X", "description": "Compra de material", "amount": 80.00, "date": "2026-11-30" }
 ```
 
 ---
 
-## Relatório por período
+## Relatórios
 
-### `GET /api/reports/summary?inicio=2026-11-01&fim=2026-11-30`
-Ambos os parâmetros são obrigatórios. `inicio` não pode ser depois de `fim`. As datas das pontas entram na soma.
-
+### `GET /api/reports/period?startDate=2026-11-01&endDate=2026-11-30`
+Os dois parâmetros são obrigatórios (`400` se faltar). `startDate` depois de `endDate`: `422`. As datas das pontas entram na soma.
 ```json
-{ "inicio": "2026-11-01", "fim": "2026-11-30", "totalRecebimentos": 150.50, "totalSaidas": 200.00, "resultado": -49.50 }
+{ "startDate": "2026-11-01", "endDate": "2026-11-30", "totalReceipts": 130.50, "totalOutflows": 40.00, "result": 90.50 }
 ```
+`result` = entradas − saídas. Negativo: saiu mais do que entrou.
 
-`resultado` = recebimentos − saídas. Negativo significa que saiu mais do que entrou.
+### `GET /api/reports/monthly?months=6`
+Últimos `months` meses (1 a 24, padrão 6), do mais antigo ao **mês atual**, incluindo meses sem movimento.
+```json
+[ { "month": "2026-10", "totalReceipts": 200.00, "totalOutflows": 15.00, "result": 185.00 },
+  { "month": "2026-11", "totalReceipts": 130.50, "totalOutflows": 40.00, "result": 90.50 } ]
+```
 
 ---
 
 ## Histórico
 
-### `GET /api/history`
-Lista do mais recente para o mais antigo.
-
+### `GET /api/activities?page=0&size=50&startDate=2026-11-01&endDate=2026-11-30`
+Mais recente primeiro. `page` começa em **0** (padrão 0); `size` de 1 a 100 (padrão 50). Datas opcionais.
 ```json
-[
-  {
-    "id": 2, "dataHora": "2026-11-29T17:08:53", "responsavelId": 2, "responsavelNome": "Rafael",
-    "acao": "EDICAO", "tipoRegistro": "CLIENTE", "idRegistro": 1
-  }
-]
+{
+  "items": [
+    { "id": 9, "responsibleName": "Responsável 1", "action": "INCLUSAO", "recordType": "SAIDA",
+      "recordId": 2, "recordName": "Distribuidora X", "amount": 19.50, "dateTime": "2026-11-30T22:41:08-03:00" }
+  ],
+  "page": 0, "size": 50, "totalItems": 9
+}
 ```
+- `action`: `INCLUSAO` ou `EDICAO`
+- `recordType`: `CLIENTE`, `FORNECEDOR`, `RECEBIMENTO` ou `SAIDA`
+- `recordName`: nome do cliente (cliente e entrada) ou do fornecedor (fornecedor e saída)
+- `amount`: valor da entrada/saída; `null` em cadastro de cliente/fornecedor
 
-- `acao`: `INCLUSAO` ou `EDICAO`
-- `tipoRegistro`: `CLIENTE`, `FORNECEDOR`, `RECEBIMENTO` ou `SAIDA`
-- `idRegistro`: o `id` do registro afetado
+---
 
-## Como rodar o backend localmente
+## Site web (versão para navegador)
 
-1. Ter Java e MySQL instalados, com o banco `sgf` criado.
-2. Definir as variáveis de ambiente `DB_USER` e `DB_PASSWORD` (no IntelliJ: Run > Edit Configurations > Environment variables).
-3. Rodar `BackendApplication`. As tabelas são criadas automaticamente pelo Flyway.
+O backend serve o site gerado por `npx expo export -p web`, no mesmo endereço da API.
+
+| Pedido | Resposta |
+|---|---|
+| Arquivo que existe (`/_expo/...`, `/assets/...`, `/favicon.ico`) | o arquivo |
+| Qualquer outra rota que não começa com `/api` (ex.: `/clientes/5`) | o `index.html` (o Expo Router assume a rota) |
+| Rota `/api` que não existe | `404` em JSON (`401` se não estiver logado) |
+| `/_expo/static/*` e `/assets/*` | cache de 1 ano (nomes têm hash) |
+| `index.html` | sem cache: uma publicação nova aparece no próximo carregamento |
+
+**Antes de exportar o site:** em `mobile/src/constants/config.ts`, todos os itens de `MODULOS_REAIS` precisam estar `true`. Com `false`, o site usa dados fictícios e não fala com o backend.
+
+**Política de segurança (CSP)** enviada em todas as respostas:
+```
+default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;
+font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+```
+Na prática: nada de script inline, CDN externa, fonte do Google por URL ou chamada a outro domínio. Fontes e imagens devem vir no próprio export (como o `@expo-google-fonts` já faz).
+
+## Desenvolvimento do app no navegador
+
+- **Recomendado:** `npx expo start --web` com o proxy do `metro.config.js` (`API_PROXY_TARGET=http://localhost:8080` no `.env` do app). Assim o site e a API ficam no mesmo endereço, igual à produção.
+- **Sem proxy:** no perfil `dev` o backend aceita CORS **só** de `http://localhost:8081`, com credenciais, métodos `GET`, `POST`, `PUT`, `OPTIONS` e cabeçalhos `Content-Type`, `X-XSRF-TOKEN`, `Idempotency-Key`. Fora do `dev` não há CORS.
+- **Android (APK):** o endereço completo vem de `EXPO_PUBLIC_API_URL` (ex.: `https://SEU_DOMINIO`).
