@@ -95,17 +95,20 @@ export function TelaExclusao(p: Props) {
       setEnvio({ ...pedido, fase: 'ok' });
       AccessibilityInfo.announceForAccessibility(`${nome} foi excluído`);
     } catch (e) {
+      // Senha errada: a janela fica aberta com o motivo (não some sem dar tempo de ler)
+      // e, ao voltar, o campo da senha aparece marcado.
       const porCampo = errosDoFormulario(errosDeCampo(e), CAMPOS_EXCLUSAO);
       if (porCampo.senha) {
         setErroSenha(porCampo.senha);
-        setEnvio(null);
-        AccessibilityInfo.announceForAccessibility(porCampo.senha);
+        setSenha('');
+        setEnvio({ ...pedido, fase: 'erro', erro: `${porCampo.senha} Nada foi excluído.` });
         return;
       }
       setEnvio({
         ...pedido,
         fase: 'erro',
         erro: e instanceof Error ? e.message : 'Não foi possível excluir. Confira a lista antes de tentar de novo.',
+
       });
     }
   }
@@ -227,8 +230,12 @@ export function TelaExclusao(p: Props) {
         <SaveConfirmation
           fase={envio.fase}
           tituloOk={`${p.tipo === 'cliente' ? 'Cliente' : 'Fornecedor'} excluído com sucesso`}
-          resumo={`${envio.nome} foi excluído`}
-          detalhe={`Feito por ${envio.responsavel.nome}`}
+          tituloEnviando="Excluindo…"
+          tituloErro="Não foi possível excluir"
+          textoVoltar="Voltar"
+          // Só diz "foi excluído" depois que o servidor confirmou.
+          resumo={envio.fase === 'ok' ? `${envio.nome} foi excluído` : envio.nome}
+          detalhe={envio.fase === 'ok' ? `Feito por ${envio.responsavel.nome}` : undefined}
           erro={envio.erro}
           // O cadastro não existe mais: volta para a lista, não para a tela dele.
           onConcluir={() => router.dismissTo(t.lista)}
