@@ -106,6 +106,7 @@ Responsáveis **ativos**, em ordem de nome.
 | GET | `/api/clients?search=maria&onlyPending=true` | lista em ordem de nome. Os dois parâmetros são opcionais |
 | GET | `/api/clients/{id}` | consulta um |
 | PUT | `/api/clients/{id}` | edita |
+| POST | `/api/clients/{id}/delete` | exclui (`204`). Ver [Excluir cliente ou fornecedor](#excluir-cliente-ou-fornecedor) |
 
 **Envio (POST e PUT):**
 
@@ -147,6 +148,7 @@ Responsáveis **ativos**, em ordem de nome.
 | GET | `/api/suppliers?search=dist` | lista em ordem de nome. `search` é opcional |
 | GET | `/api/suppliers/{id}` | consulta um |
 | PUT | `/api/suppliers/{id}` | edita |
+| POST | `/api/suppliers/{id}/delete` | exclui (`204`). Ver [Excluir cliente ou fornecedor](#excluir-cliente-ou-fornecedor) |
 
 **Envio:** `name` (obrigatório, até 150), `otherInfo` (opcional, até 255), `responsibleId` (obrigatório).
 
@@ -155,6 +157,28 @@ Responsáveis **ativos**, em ordem de nome.
 { "id": 1, "name": "Distribuidora X", "otherInfo": null, "totalPaid": 50.00 }
 ```
 `totalPaid`: soma das saídas do fornecedor.
+
+---
+
+## Excluir cliente ou fornecedor
+
+`POST /api/clients/{id}/delete` e `POST /api/suppliers/{id}/delete`. É POST (e não DELETE) porque leva a senha no corpo.
+
+| Campo | Obrigatório | Regra |
+|---|---|---|
+| `password` | sim | a **senha de exclusão** do servidor (variável `DELETE_PASSWORD`), separada do login |
+| `deleteRecords` | não (`false`) | apaga as linhas dele **e das entradas/saídas dele** no histórico |
+| `deleteReports` | não (`false`) | apaga as entradas (cliente) ou saídas (fornecedor) dele: os valores **saem dos relatórios** |
+| `responsibleId` | sim | responsável ativo |
+
+```json
+{ "password": "••••••", "deleteRecords": false, "deleteReports": true, "responsibleId": 1 }
+```
+
+- Sem marcar nada: **só o cadastro sai**. As entradas/saídas continuam nos relatórios, com `clientId`/`supplierId` `null` e nome `"Cliente excluído"` / `"Fornecedor excluído"`.
+- A exclusão sempre fica no histórico, com `action: "EXCLUSAO"` (e `recordName` nulo, porque o nome saiu junto).
+- Senha errada: `422` no campo `password`. Depois de 5 erros seguidos, a exclusão fica bloqueada por 5 minutos (`422`, mensagem "Muitas senhas erradas…").
+- Servidor sem `DELETE_PASSWORD`: `422` "A exclusão ainda não foi configurada no servidor".
 
 ---
 
@@ -250,7 +274,7 @@ Mais recente primeiro. `page` começa em **0** (padrão 0); `size` de 1 a 100 (p
   "page": 0, "size": 50, "totalItems": 9
 }
 ```
-- `action`: `INCLUSAO` ou `EDICAO`
+- `action`: `INCLUSAO`, `EDICAO` ou `EXCLUSAO`
 - `recordType`: `CLIENTE`, `FORNECEDOR`, `RECEBIMENTO` ou `SAIDA`
 - `recordName`: nome do cliente (cliente e entrada) ou do fornecedor (fornecedor e saída)
 - `amount`: valor da entrada/saída; `null` em cadastro de cliente/fornecedor

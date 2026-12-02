@@ -76,14 +76,16 @@ public class HistoricoService {
                 case "RECEBIMENTO" -> {
                     Recebimento r = recebimentos.get(h.getIdRegistro());
                     if (r != null) {
-                        nome = r.getCliente().getNome();
+                        nome = r.getCliente() == null
+                                ? RecebimentoService.NOME_CLIENTE_EXCLUIDO : r.getCliente().getNome();
                         valor = Dinheiro.duasCasas(r.getValor());
                     }
                 }
                 case "SAIDA" -> {
                     Saida s = saidas.get(h.getIdRegistro());
                     if (s != null) {
-                        nome = s.getFornecedor().getNome();
+                        nome = s.getFornecedor() == null
+                                ? SaidaService.NOME_FORNECEDOR_EXCLUIDO : s.getFornecedor().getNome();
                         valor = Dinheiro.duasCasas(s.getValor());
                     }
                 }

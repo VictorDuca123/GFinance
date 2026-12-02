@@ -1,5 +1,7 @@
 package com.GFinance.backend.controller;
 
+import com.GFinance.backend.dto.ExclusaoRequest;
+import com.GFinance.backend.service.ExclusaoService;
 import com.GFinance.backend.dto.ClienteListaResponse;
 import com.GFinance.backend.dto.ClienteRequest;
 import com.GFinance.backend.dto.ClienteResponse;
@@ -12,10 +14,13 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/clients")
 public class ClienteController {
 
+    private final ExclusaoService exclusao;
+
     private final ClienteService service;
 
-    public ClienteController(ClienteService service) {
+    public ClienteController(ClienteService service, ExclusaoService exclusao) {
         this.service = service;
+        this.exclusao = exclusao;
     }
 
     @PostMapping
@@ -38,5 +43,12 @@ public class ClienteController {
     @PutMapping("/{id}")
     public ClienteResponse editar(@PathVariable Long id, @Valid @RequestBody ClienteRequest dados) {
         return service.editar(id, dados);
+    }
+
+    /** POST (não DELETE) porque leva a senha e as opções no corpo. Responde 204. */
+    @PostMapping("/{id}/delete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@PathVariable Long id, @Valid @RequestBody ExclusaoRequest pedido) {
+        exclusao.excluirCliente(id, pedido);
     }
 }

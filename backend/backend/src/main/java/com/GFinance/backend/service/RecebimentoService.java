@@ -18,6 +18,8 @@ import java.util.List;
 @Service
 public class RecebimentoService {
 
+    public static final String NOME_CLIENTE_EXCLUIDO = "Cliente excluído";
+
     private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
 
     private final RecebimentoRepository repository;
@@ -79,8 +81,8 @@ public class RecebimentoService {
     private RecebimentoResponse paraResponse(Recebimento r, BigDecimal pendenteLancado) {
         return new RecebimentoResponse(
                 r.getId(),
-                r.getCliente().getId(),
-                r.getCliente().getNome(),
+                r.getCliente() == null ? null : r.getCliente().getId(),
+                r.getCliente() == null ? NOME_CLIENTE_EXCLUIDO : r.getCliente().getNome(),
                 Dinheiro.duasCasas(r.getValor()),
                 pendenteLancado,
                 r.getDataRecebimento(),
