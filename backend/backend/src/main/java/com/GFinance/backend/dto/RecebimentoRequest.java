@@ -5,14 +5,21 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+/**
+ * Uma entrada pode trazer o valor recebido, o valor que o cliente passou a dever, ou os dois.
+ * Os dois começam em zero no app; pelo menos um precisa ser maior que zero.
+ */
 public record RecebimentoRequest(
         @NotNull(message = "O cliente é obrigatório.")
         Long clientId,
 
-        @NotNull(message = "O valor é obrigatório.")
-        @Positive(message = "O valor deve ser maior que zero.")
+        @PositiveOrZero(message = "O valor não pode ser negativo.")
         @Digits(integer = 10, fraction = 2, message = "O valor deve ter no máximo 2 casas decimais.")
         BigDecimal amount,
+
+        @PositiveOrZero(message = "O valor pendente não pode ser negativo.")
+        @Digits(integer = 10, fraction = 2, message = "O valor pendente deve ter no máximo 2 casas decimais.")
+        BigDecimal pendingAmount,
 
         @NotNull(message = "A data do recebimento é obrigatória.")
         LocalDate date,
@@ -23,4 +30,16 @@ public record RecebimentoRequest(
         @NotNull(message = "O responsável é obrigatório.")
         Long responsibleId
 ) {
+    public BigDecimal valorRecebido() {
+        return amount == null ? BigDecimal.ZERO : amount;
+    }
+
+    public BigDecimal valorPendente() {
+        return pendingAmount == null ? BigDecimal.ZERO : pendingAmount;
+    }
+
+    @AssertTrue(message = "Informe o valor recebido ou o valor pendente.")
+    public boolean isAmountInformed() {
+        return valorRecebido().signum() > 0 || valorPendente().signum() > 0;
+    }
 }

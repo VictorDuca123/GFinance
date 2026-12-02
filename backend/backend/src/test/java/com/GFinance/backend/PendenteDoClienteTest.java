@@ -67,6 +67,49 @@ class PendenteDoClienteTest extends TesteDeIntegracao {
     }
 
     @Test
+    void entradaComPendenteSomaNaDividaEAsEntradasSeguintesAbatem() throws Exception {
+        long cliente = criarCliente(sessao, "Cliente Fiado", "0");
+
+        // Venda de 100: pagou 60 e ficou devendo 40.
+        mvc.perform(logado(post("/api/receipts"), sessao).content("{\"clientId\":" + cliente
+                        + ",\"amount\":60,\"pendingAmount\":40,\"date\":\"" + HOJE + "\",\"responsibleId\":1}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amount").value(60.0))
+                .andExpect(jsonPath("$.pendingAdded").value(40.0));
+        mvc.perform(logado(get("/api/clients/" + cliente), sessao))
+                .andExpect(jsonPath("$.pendingAmount").value(40.0));
+
+        // Só pendente: nenhum recebimento é gravado.
+        mvc.perform(logado(post("/api/receipts"), sessao).content("{\"clientId\":" + cliente
+                        + ",\"pendingAmount\":10,\"date\":\"" + HOJE + "\",\"responsibleId\":1}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.amount").value(0.0));
+        mvc.perform(logado(get("/api/clients/" + cliente), sessao))
+                .andExpect(jsonPath("$.pendingAmount").value(50.0));
+
+        mvc.perform(logado(post("/api/receipts"), sessao).content(entrada(cliente, "30", HOJE)))
+                .andExpect(status().isCreated());
+        mvc.perform(logado(get("/api/clients/" + cliente), sessao))
+                .andExpect(jsonPath("$.totalToReceive").value(110.0))
+                .andExpect(jsonPath("$.totalReceived").value(90.0))
+                .andExpect(jsonPath("$.pendingAmount").value(20.0));
+    }
+
+    @Test
+    void pendenteNovoNaoEAbatidoPorQuemPagouAMaisAntes() throws Exception {
+        long cliente = criarCliente(sessao, "Pagou Antes", "100");
+        mvc.perform(logado(post("/api/receipts"), sessao).content(entrada(cliente, "130", HOJE)))
+                .andExpect(status().isCreated());
+
+        mvc.perform(logado(post("/api/receipts"), sessao).content("{\"clientId\":" + cliente
+                        + ",\"pendingAmount\":40,\"date\":\"" + HOJE + "\",\"responsibleId\":1}"))
+                .andExpect(status().isCreated());
+        mvc.perform(logado(get("/api/clients/" + cliente), sessao))
+                .andExpect(jsonPath("$.pendingAmount").value(40.0));
+    }
+
+    @Test
     void editarOTotalAReceberRecalculaOPendente() throws Exception {
         long cliente = criarCliente(sessao, "Cliente Editado", "100");
         mvc.perform(logado(post("/api/receipts"), sessao).content(entrada(cliente, "30", HOJE)))

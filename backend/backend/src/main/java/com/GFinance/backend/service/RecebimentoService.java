@@ -9,6 +9,7 @@ import com.GFinance.backend.repository.RecebimentoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -34,35 +35,49 @@ public class RecebimentoService {
     public RecebimentoResponse criar(RecebimentoRequest dados) {
         Responsavel responsavel = responsavelService.buscarAtivo(dados.responsibleId());
         Cliente cliente = clienteService.buscarEntidade(dados.clientId());
+        BigDecimal pendente = Dinheiro.duasCasas(dados.valorPendente());
+        BigDecimal recebido = Dinheiro.duasCasas(dados.valorRecebido());
+
+        // O pendente lançado soma na dívida do cliente; a edição fica no histórico pelo gatilho do cliente.
+        if (pendente.signum() > 0) {
+            clienteService.somarAoTotalAReceber(cliente, pendente, responsavel);
+        }
+
+        if (recebido.signum() == 0) {
+            return new RecebimentoResponse(null, cliente.getId(), cliente.getNome(), BigDecimal.ZERO.setScale(2),
+                    pendente, dados.date(), dados.additionalInfo());
+        }
+
         Recebimento recebimento = new Recebimento();
         recebimento.setCliente(cliente);
-        recebimento.setValor(dados.amount());
+        recebimento.setValor(recebido);
         recebimento.setDataRecebimento(dados.date());
         recebimento.setInformacoesAdicionais(dados.additionalInfo());
         recebimento.setResponsavel(responsavel);
         recebimento.setDataHoraRegistro(LocalDateTime.now(FUSO));
-        return paraResponse(repository.save(recebimento));
+        return paraResponse(repository.save(recebimento), pendente);
     }
 
     @Transactional(readOnly = true)
     public List<RecebimentoResponse> listar(Long clienteId, LocalDate inicio, LocalDate fim) {
         Periodo.validar(inicio, fim);
-        return repository.filtrar(clienteId, inicio, fim).stream().map(this::paraResponse).toList();
+        return repository.filtrar(clienteId, inicio, fim).stream().map(r -> paraResponse(r, BigDecimal.ZERO.setScale(2))).toList();
     }
 
     @Transactional(readOnly = true)
     public RecebimentoResponse buscar(Long id) {
         return repository.findById(id)
-                .map(this::paraResponse)
+                .map(r -> paraResponse(r, BigDecimal.ZERO.setScale(2)))
                 .orElseThrow(() -> new RegistroNaoEncontradoException("Recebimento não encontrado."));
     }
 
-    private RecebimentoResponse paraResponse(Recebimento r) {
+    private RecebimentoResponse paraResponse(Recebimento r, BigDecimal pendenteLancado) {
         return new RecebimentoResponse(
                 r.getId(),
                 r.getCliente().getId(),
                 r.getCliente().getNome(),
                 Dinheiro.duasCasas(r.getValor()),
+                pendenteLancado,
                 r.getDataRecebimento(),
                 r.getInformacoesAdicionais()
         );

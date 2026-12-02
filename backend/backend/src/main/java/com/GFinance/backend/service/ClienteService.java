@@ -86,6 +86,16 @@ public class ClienteService {
         return paraResponse(salvo, recebimentoRepository.somarPorCliente(id));
     }
 
+    /** Lança uma dívida nova: o pendente do cliente aumenta e cai de novo com as entradas. */
+    @Transactional
+    public void somarAoTotalAReceber(Cliente cliente, BigDecimal valor, Responsavel responsavel) {
+        // Não existe crédito: o que alguém pagou a mais antes não abate a dívida nova.
+        BigDecimal base = cliente.getTotalAReceber().max(recebimentoRepository.somarPorCliente(cliente.getId()));
+        cliente.setTotalAReceber(base.add(valor));
+        cliente.setResponsavel(responsavel);
+        repository.save(cliente);
+    }
+
     public Cliente buscarEntidade(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RegistroNaoEncontradoException("Cliente não encontrado."));
