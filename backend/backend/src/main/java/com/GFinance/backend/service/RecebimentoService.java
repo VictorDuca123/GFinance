@@ -38,9 +38,14 @@ public class RecebimentoService {
         BigDecimal pendente = Dinheiro.duasCasas(dados.valorPendente());
         BigDecimal recebido = Dinheiro.duasCasas(dados.valorRecebido());
 
-        // O pendente lançado soma na dívida do cliente; a edição fica no histórico pelo gatilho do cliente.
+        // Regra da entrada: dívida depois = max(dívida atual - recebido, 0) + pendente lançado.
+        // O recebido abate só o que o cliente já devia; o pendente novo só cai nas próximas entradas.
         if (pendente.signum() > 0) {
-            clienteService.somarAoTotalAReceber(cliente, pendente, responsavel);
+            BigDecimal jaRecebido = Dinheiro.duasCasas(repository.somarPorCliente(cliente.getId()));
+            BigDecimal pendenteDepois = clienteService.pendenteAtual(cliente).subtract(recebido)
+                    .max(BigDecimal.ZERO).add(pendente);
+            // A edição do cliente fica no histórico pelo gatilho do banco.
+            clienteService.definirPendente(cliente, jaRecebido.add(recebido), pendenteDepois, responsavel);
         }
 
         if (recebido.signum() == 0) {

@@ -97,6 +97,25 @@ class PendenteDoClienteTest extends TesteDeIntegracao {
     }
 
     @Test
+    void recebidoAbateSoADividaQueJaExistiaEOPendenteNovoEntraInteiro() throws Exception {
+        long cliente = criarCliente(sessao, "Devia Cinquenta", "50");
+
+        // Devia 50, pagou 30 e levou mais 20 fiado: fica devendo 20 + 20 = 40.
+        mvc.perform(logado(post("/api/receipts"), sessao).content("{\"clientId\":" + cliente
+                        + ",\"amount\":30,\"pendingAmount\":20,\"date\":\"" + HOJE + "\",\"responsibleId\":1}"))
+                .andExpect(status().isCreated());
+        mvc.perform(logado(get("/api/clients/" + cliente), sessao))
+                .andExpect(jsonPath("$.pendingAmount").value(40.0));
+
+        // Pagou 100 e ficou devendo 10 de novo: o que passou dos 40 não abate os 10 novos.
+        mvc.perform(logado(post("/api/receipts"), sessao).content("{\"clientId\":" + cliente
+                        + ",\"amount\":100,\"pendingAmount\":10,\"date\":\"" + HOJE + "\",\"responsibleId\":1}"))
+                .andExpect(status().isCreated());
+        mvc.perform(logado(get("/api/clients/" + cliente), sessao))
+                .andExpect(jsonPath("$.pendingAmount").value(10.0));
+    }
+
+    @Test
     void pendenteNovoNaoEAbatidoPorQuemPagouAMaisAntes() throws Exception {
         long cliente = criarCliente(sessao, "Pagou Antes", "100");
         mvc.perform(logado(post("/api/receipts"), sessao).content(entrada(cliente, "130", HOJE)))

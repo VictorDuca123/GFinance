@@ -172,7 +172,7 @@ Responsáveis **ativos**, em ordem de nome.
 |---|---|---|
 | `clientId` | sim | cliente existente (`404` se não existir) |
 | `amount` | não | valor recebido agora: zero ou maior, até 2 casas. **Pode ser maior que o pendente** |
-| `pendingAmount` | não | quanto o cliente **passou a dever** nesta entrada: zero ou maior, até 2 casas. Soma no `totalToReceive` do cliente (o que ele pagou a mais antes não abate) |
+| `pendingAmount` | não | quanto o cliente **passou a dever** nesta entrada: zero ou maior, até 2 casas. Depois da entrada, o cliente fica devendo `max(pendente atual - amount, 0) + pendingAmount`: o `amount` abate só a dívida que já existia, e o pendente lançado só cai nas próximas entradas |
 | `date` | sim | `AAAA-MM-DD` |
 | `additionalInfo` | não | até 255 caracteres |
 | `responsibleId` | sim | responsável ativo |

@@ -40,6 +40,10 @@ public record RecebimentoRequest(
 
     @AssertTrue(message = "Informe o valor recebido ou o valor pendente.")
     public boolean isAmountInformed() {
+        // Valor negativo já tem a própria mensagem no campo; aqui só o caso "os dois em zero".
+        if (valorRecebido().signum() < 0 || valorPendente().signum() < 0) {
+            return true;
+        }
         return valorRecebido().signum() > 0 || valorPendente().signum() > 0;
     }
 }
