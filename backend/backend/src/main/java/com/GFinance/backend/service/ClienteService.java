@@ -86,6 +86,24 @@ public class ClienteService {
         return paraResponse(salvo, recebimentoRepository.somarPorCliente(id));
     }
 
+    /** Pendente de agora: max(total a receber - total recebido, 0). */
+    @Transactional(readOnly = true)
+    public BigDecimal pendenteAtual(Cliente cliente) {
+        return paraResponse(cliente, recebimentoRepository.somarPorCliente(cliente.getId())).pendingAmount();
+    }
+
+    /**
+     * Ajusta o total a receber para o cliente ficar devendo exatamente {@code pendenteDepois},
+     * dado o total já recebido (incluindo a entrada que acabou de ser gravada).
+     */
+    @Transactional
+    public void definirPendente(Cliente cliente, BigDecimal totalRecebido, BigDecimal pendenteDepois,
+                                Responsavel responsavel) {
+        cliente.setTotalAReceber(Dinheiro.duasCasas(totalRecebido.add(pendenteDepois)));
+        cliente.setResponsavel(responsavel);
+        repository.save(cliente);
+    }
+
     public Cliente buscarEntidade(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RegistroNaoEncontradoException("Cliente não encontrado."));

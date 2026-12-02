@@ -1,5 +1,5 @@
 import {
-  AcaoHistorico, Atividade, Cliente, Fornecedor, ID, PaginaHistorico, PessoaDados, Recebimento,
+  AcaoHistorico, Atividade, Cliente, EntradaRegistrada, Fornecedor, ID, PaginaHistorico, PessoaDados, Recebimento,
   RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro,
 } from '../types';
 
@@ -22,6 +22,8 @@ export interface FornecedorDTO { id: ID; name: string; otherInfo?: string | null
 export interface RecebimentoDTO {
   id: ID; clientId: ID; clientName: string; amount: Dinheiro; date: string; additionalInfo?: string | null;
 }
+/** POST /api/receipts: id nulo quando só foi lançado pendente; pendingAdded = quanto somou na dívida. */
+export interface EntradaRegistradaDTO extends Omit<RecebimentoDTO, 'id'> { id: ID | null; pendingAdded?: Dinheiro | null }
 /** supplierId e supplierName: NOVOS (pedido à Pessoa A). description passou a ser opcional. */
 export interface SaidaDTO {
   id: ID; supplierId: ID; supplierName: string; description?: string | null; amount: Dinheiro; date: string;
@@ -68,6 +70,13 @@ export const paraRecebimento = (d: RecebimentoDTO): Recebimento => ({
   valor: num(d.amount),
   data: d.date.slice(0, 10),
   informacoesAdicionais: opt(d.additionalInfo),
+});
+
+export const paraEntradaRegistrada = (d: EntradaRegistradaDTO): EntradaRegistrada => ({
+  recebimentoId: d.id,
+  valor: num(d.amount),
+  pendenteLancado: d.pendingAdded == null ? 0 : num(d.pendingAdded),
+  data: d.date.slice(0, 10),
 });
 
 export const paraSaida = (d: SaidaDTO): Saida => ({
@@ -128,6 +137,7 @@ export const corpoCliente = (d: PessoaDados, responsavelId: ID) => ({
 export const corpoRecebimento = (f: RecebimentoForm, responsavelId: ID) => ({
   clientId: f.clienteId,
   amount: f.valor,
+  pendingAmount: f.pendente,
   date: f.data,
   additionalInfo: f.informacoesAdicionais || null,
   responsibleId: responsavelId,

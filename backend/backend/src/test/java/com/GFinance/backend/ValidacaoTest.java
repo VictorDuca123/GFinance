@@ -58,13 +58,23 @@ class ValidacaoTest extends TesteDeIntegracao {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"0", "-10", "10.555"})
-    void entradaComValorZeroNegativoOuComTresCasasResponde422(String valor) throws Exception {
+    @ValueSource(strings = {"-10", "10.555"})
+    void entradaComValorNegativoOuComTresCasasResponde422(String valor) throws Exception {
         long cliente = criarCliente(sessao, "Cliente", "100");
 
         mvc.perform(logado(post("/api/receipts"), sessao).content(entrada(cliente, valor, HOJE)))
                 .andExpect(status().is(422))
                 .andExpect(jsonPath("$.errors[0].field").value("amount"));
+        assertThat(contar("recebimento")).isZero();
+    }
+
+    @Test
+    void entradaSemValorRecebidoESemPendenteResponde422() throws Exception {
+        long cliente = criarCliente(sessao, "Cliente", "100");
+
+        mvc.perform(logado(post("/api/receipts"), sessao).content(entrada(cliente, "0", HOJE)))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.message").value("Informe o valor recebido ou o valor pendente."));
         assertThat(contar("recebimento")).isZero();
     }
 

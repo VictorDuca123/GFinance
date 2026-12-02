@@ -136,7 +136,7 @@ class IdempotenciaTest extends TesteDeIntegracao {
 
     @Test
     void dezPedidosSimultaneosComAMesmaChaveGravamUmaVezSo() throws Exception {
-        RecebimentoRequest pedido = new RecebimentoRequest(cliente, new BigDecimal("3.33"),
+        RecebimentoRequest pedido = new RecebimentoRequest(cliente, new BigDecimal("3.33"), null,
                 LocalDate.parse(HOJE), null, RESPONSAVEL_ATIVO);
         int pedidos = 10;
         CountDownLatch largada = new CountDownLatch(1);

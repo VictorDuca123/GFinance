@@ -15,7 +15,7 @@ Nomes de rotas e campos JSON são exatamente os desta página.
 | Datas | `AAAA-MM-DD`, ex.: `"2026-11-30"` |
 | Data e hora | ISO 8601 com fuso de Brasília, ex.: `"2026-11-30T18:56:33-03:00"`. Gerada pelo backend |
 | Valores | número com ponto e até 2 casas, ex.: `150.50`. Respostas sempre com 2 casas |
-| Valores enviados | `amount` sempre **maior que zero**; `totalToReceive` **zero ou maior** |
+| Valores enviados | `amount` **maior que zero** (na entrada pode ser zero se vier `pendingAmount`); `totalToReceive` **zero ou maior** |
 | Responsável | toda inclusão e edição envia `responsibleId`, escolhido em `GET /api/responsibles` |
 | Histórico | gravado automaticamente pelo backend em toda inclusão e edição |
 
@@ -171,18 +171,21 @@ Responsáveis **ativos**, em ordem de nome.
 | Campo | Obrigatório | Regra |
 |---|---|---|
 | `clientId` | sim | cliente existente (`404` se não existir) |
-| `amount` | sim | maior que zero, até 2 casas. **Pode ser maior que o pendente** |
+| `amount` | não | valor recebido agora: zero ou maior, até 2 casas. **Pode ser maior que o pendente** |
+| `pendingAmount` | não | quanto o cliente **passou a dever** nesta entrada: zero ou maior, até 2 casas. Depois da entrada, o cliente fica devendo `max(pendente atual - amount, 0) + pendingAmount`: o `amount` abate só a dívida que já existia, e o pendente lançado só cai nas próximas entradas |
 | `date` | sim | `AAAA-MM-DD` |
 | `additionalInfo` | não | até 255 caracteres |
 | `responsibleId` | sim | responsável ativo |
 
 ```json
-{ "clientId": 1, "amount": 50.00, "date": "2026-11-30", "additionalInfo": "Pix", "responsibleId": 1 }
+{ "clientId": 1, "amount": 60.00, "pendingAmount": 40.00, "date": "2026-11-30", "additionalInfo": "Pix", "responsibleId": 1 }
 ```
+
+Pelo menos um de `amount` e `pendingAmount` precisa ser maior que zero (senão `422`: "Informe o valor recebido ou o valor pendente."). Só com `pendingAmount`, nenhum recebimento é gravado e a resposta vem com `id: null`.
 
 **Resposta:**
 ```json
-{ "id": 1, "clientId": 1, "clientName": "Maria Souza", "amount": 50.00, "date": "2026-11-30", "additionalInfo": "Pix" }
+{ "id": 1, "clientId": 1, "clientName": "Maria Souza", "amount": 60.00, "pendingAdded": 40.00, "date": "2026-11-30", "additionalInfo": "Pix" }
 ```
 
 ---

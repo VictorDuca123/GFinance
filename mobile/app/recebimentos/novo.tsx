@@ -6,7 +6,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, useVoltar } from '../../src/components/BackButton';
-import { Badge } from '../../src/components/Badge';
 import { Button } from '../../src/components/Button';
 import { ClientePicker } from '../../src/components/ClientePicker';
 import { FormField } from '../../src/components/FormField';
@@ -32,6 +31,8 @@ interface Envio {
   fase: FaseEnvio;
   cliente: Cliente;
   valor: number;
+  /** Quanto o cliente passou a dever nesta entrada. */
+  pendente: number;
   data: string; // ISO
   info: string;
   responsavel: Responsavel;
@@ -41,10 +42,15 @@ interface Envio {
 }
 
 const arred = (n: number) => Math.round(n * 100) / 100;
-/** 1234.5 → "1234,50" (o formato que o teclado edita). */
-const paraTexto = (n: number) => n.toFixed(2).replace('.', ',');
 
 const LARGURA_DUAS_COLUNAS = 1000;
+
+function resumoDoEnvio(e: Envio) {
+  const partes = [];
+  if (e.valor > 0) partes.push(`${formatCurrency(e.valor)} recebido`);
+  if (e.pendente > 0) partes.push(`${formatCurrency(e.pendente)} pendente`);
+  return `${partes.join(' + ')} de ${e.cliente.nome}`;
+}
 
 function NovoRecebimentoScreenConteudo() {
   const voltar = useVoltar();
@@ -80,34 +86,26 @@ function NovoRecebimentoScreenConteudo() {
   const hoje = todayISO();
   const ontem = ontemISO();
   const pendenteAtual = cliente?.valorPendente ?? 0;
-  const semPendencia = !!cliente && pendenteAtual <= 0;
 
-  // Os dois mostradores são ligados: digitar o recebido calcula o pendente, e vice-versa.
-  // Só para mostrar: quem calcula o valor oficial é o servidor.
-  const pendenteDigitado = parseMoney(pendenteTxt);
-  const valor = campo === 'recebido'
-    ? parseMoney(valorTxt)
-    : pendenteDigitado === null ? null : arred(pendenteAtual - pendenteDigitado);
-  const valorValido = valor !== null && valor > 0;
-  // O valor da entrada é livre (pode passar do pendente). O pendente aqui é só informação; a dívida fica em Clientes.
-  const pendenteDepois = cliente && valor !== null && valor >= 0 ? Math.max(arred(pendenteAtual - valor), 0) : null;
+  // Os dois mostradores são independentes e começam em zero:
+  // "Valor recebido" é o que o cliente pagou agora; "Valor pendente" é o que ele passou a dever hoje.
+  // Só para mostrar: quem calcula o pendente oficial é o servidor.
+  const valor = valorTxt === '' ? 0 : parseMoney(valorTxt);
+  const pendente = pendenteTxt === '' ? 0 : parseMoney(pendenteTxt);
+  const algumValor = valor !== null && pendente !== null && (valor > 0 || pendente > 0);
+  // Regra (igual à do servidor): o recebido abate só a dívida que já existia;
+  // o pendente lançado entra inteiro e só cai nas próximas entradas.
+  const dividaAoVivo = arred(Math.max(pendenteAtual - (valor ?? 0), 0) + (pendente ?? 0));
+  const pendenteDepois = cliente && algumValor ? dividaAoVivo : null;
 
-  const textoRecebido = campo === 'recebido' ? valorTxt : valor !== null && valor >= 0 ? paraTexto(valor) : '';
-  const textoPendente = campo === 'pendente' ? pendenteTxt
-    : cliente ? paraTexto(pendenteDepois ?? pendenteAtual) : '';
+  const podeSalvar = !!cliente && algumValor;
 
-  const podeSalvar = !!cliente && valorValido;
-
-  // O Salvar fica desabilitado enquanto falta algo, então o erro do valor aparece pelo que foi digitado:
-  // depois de apagar tudo, ou com um valor que dá zero/negativo. Não acende enquanto a pessoa ainda
-  // está digitando "0", "0," ou "0,0" (o começo de um valor como 0,50).
-  const textoAtivo = campo === 'recebido' ? valorTxt : pendenteTxt;
-  const digitandoZero = /^0(,0?)?$/.test(textoAtivo);
-  const faltaValor = !valorValido && (textoAtivo === '' ? tocouValor : !digitandoZero);
+  // O erro só acende depois que a pessoa mexeu no teclado e apagou tudo (os dois em zero).
+  const faltaValor = tocouValor && !algumValor && !/^0(,0?)?$/.test(campo === 'recebido' ? valorTxt : pendenteTxt);
   const motivoDesabilitado = podeSalvar ? null
-    : !cliente && !valorValido ? 'Para salvar, escolha o cliente e informe o valor.'
+    : !cliente && !algumValor ? 'Para salvar, escolha o cliente e informe um valor.'
     : !cliente ? 'Para salvar, escolha o cliente.'
-    : 'Para salvar, informe o valor.';
+    : 'Para salvar, informe o valor recebido ou o pendente.';
 
   function tecla(t: Tecla) {
     setTocouValor(true);
@@ -122,13 +120,9 @@ function NovoRecebimentoScreenConteudo() {
     else setPendenteTxt('');
   }
 
-  // Trocar de mostrador: o tocado começa vazio e o outro passa a ser calculado.
+  // Trocar de mostrador: o teclado passa a editar o outro; o que já foi digitado fica.
   function editar(novo: Campo) {
-    if (novo === campo) return;
-    if (novo === 'pendente') setPendenteTxt('');
-    else setValorTxt('');
-    setTocouValor(false); // o mostrador recém-tocado começa vazio sem acender erro
-    setCampo(novo);
+    if (novo !== campo) setCampo(novo);
   }
 
   function trocarCliente(c: Cliente) {
@@ -142,7 +136,7 @@ function NovoRecebimentoScreenConteudo() {
 
   async function salvar() {
     const data = dataISO;
-    if (!podeSalvar || !cliente || valor === null || !data) return;
+    if (!podeSalvar || !cliente || valor === null || pendente === null || !data) return;
 
     setIdentificando(true);
     const responsavel = await consumirResponsavel();
@@ -150,19 +144,22 @@ function NovoRecebimentoScreenConteudo() {
     if (!responsavel) return; // cancelou: nada foi enviado e o formulário continua preenchido
 
     // Escolheu o nome: envia na hora. Gravações nunca são repetidas automaticamente (RF14).
-    const pedido: Envio = { fase: 'enviando', cliente, valor, data, info: info.trim(), responsavel };
+    const pedido: Envio = { fase: 'enviando', cliente, valor, pendente, data, info: info.trim(), responsavel };
     setEnvio(pedido);
     // Mesmos dados depois de falha de rede = mesma operação = mesma Idempotency-Key (o servidor não duplica).
-    const chave = idempotencia.chavePara(JSON.stringify([cliente.id, valor, data, pedido.info]));
+    const chave = idempotencia.chavePara(JSON.stringify([cliente.id, valor, pendente, data, pedido.info]));
     try {
       const salvo = await recebimentosApi.criar(
-        { clienteId: pedido.cliente.id, valor: pedido.valor, data: pedido.data, informacoesAdicionais: pedido.info },
+        {
+          clienteId: pedido.cliente.id, valor: pedido.valor, pendente: pedido.pendente,
+          data: pedido.data, informacoesAdicionais: pedido.info,
+        },
         pedido.responsavel.id,
         chave,
       );
       // O saldo vem do servidor; se a consulta falhar, não mostramos número.
       const saldo = await clientesApi.obter(pedido.cliente.id).then((c) => c.valorPendente).catch(() => null);
-      setEnvio({ ...pedido, valor: salvo.valor, data: salvo.data, saldo, fase: 'ok' });
+      setEnvio({ ...pedido, valor: salvo.valor, pendente: salvo.pendenteLancado, data: salvo.data, saldo, fase: 'ok' });
       AccessibilityInfo.announceForAccessibility('Entrada registrada com sucesso');
     } catch (e) {
       if (foiFalhaDeRede(e)) idempotencia.falhouPorRede();
@@ -190,13 +187,8 @@ function NovoRecebimentoScreenConteudo() {
   const folhaDados = (
     <View style={[styles.folha, largo && styles.folhaDados]}>
       <View style={styles.grupo}>
-        <ClientePicker selecionado={cliente} onSelect={trocarCliente} erro={errosServidor.cliente} />
-        {cliente && (
-          <View style={styles.linhaPendente} accessible accessibilityLabel={`Total pendente do cliente: ${formatCurrency(pendenteAtual)}`}>
-            <Text style={styles.rotuloPendente}>Total pendente do cliente</Text>
-            {semPendencia ? <Badge tipo="ok" /> : <Badge tipo="pending" valor={pendenteAtual} />}
-          </View>
-        )}
+        <ClientePicker selecionado={cliente} onSelect={trocarCliente} erro={errosServidor.cliente}
+          pendente={cliente ? dividaAoVivo : null} />
       </View>
 
       <View style={styles.linhaData}>
@@ -223,7 +215,7 @@ function NovoRecebimentoScreenConteudo() {
 
       {largo && <View style={styles.espaco} />}
 
-      {pendenteDepois !== null && valorValido && (
+      {pendenteDepois !== null && (
         <View style={styles.resumo} accessible accessibilityLiveRegion="polite">
           <View style={styles.circuloResumo}>
             {pendenteDepois === 0
@@ -251,30 +243,24 @@ function NovoRecebimentoScreenConteudo() {
     <View style={[styles.folha, styles.folhaValor, largo && styles.folhaValorLarga]}>
       <ValueDisplay
         rotulo="Valor recebido"
-        valor={textoRecebido}
+        valor={valorTxt}
         ativo={campo === 'recebido'}
         erro={(faltaValor || !!errosServidor.valor) && campo === 'recebido'}
         onPress={() => editar('recebido')}
       />
       <ValueDisplay
         rotulo="Valor pendente"
-        valor={textoPendente}
+        valor={pendenteTxt}
         ativo={campo === 'pendente'}
         erro={faltaValor && campo === 'pendente'}
-        // Só dá para calcular a partir do pendente quando o cliente deve algo.
-        onPress={cliente && !semPendencia ? () => editar('pendente') : undefined}
+        onPress={() => editar('pendente')}
       />
 
       {(faltaValor || !!errosServidor.valor) && (
         <View style={styles.erroValor} accessibilityRole="alert" accessibilityLiveRegion="polite">
           <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
           <Text style={styles.textoErroValor}>
-            {!faltaValor ? errosServidor.valor
-              : campo === 'recebido'
-              ? 'Informe o valor recebido.'
-              : textoAtivo === ''
-                ? 'Digite quanto fica pendente.'
-                : `O valor pendente precisa ser menor que o atual (${formatCurrency(pendenteAtual)}).`}
+            {!faltaValor ? errosServidor.valor : 'Informe o valor recebido ou o valor pendente.'}
           </Text>
         </View>
       )}
@@ -326,7 +312,7 @@ function NovoRecebimentoScreenConteudo() {
         <SaveConfirmation
           fase={envio.fase}
           tituloOk="Registro de entrada concluído com sucesso"
-          resumo={`${formatCurrency(envio.valor)} de ${envio.cliente.nome}`}
+          resumo={resumoDoEnvio(envio)}
           detalhe={`${envio.fase === 'ok' ? 'Registrado' : 'Feito'} por ${envio.responsavel.nome} · ${formatDate(envio.data)}`}
           extraOk={envio.saldo != null && (
             <View style={styles.saldo} accessible accessibilityLabel={`Saldo restante: ${formatCurrency(envio.saldo)}`}>
@@ -365,8 +351,6 @@ const styles = StyleSheet.create({
   espaco: { flex: 1 },
 
   grupo: { gap: 8 },
-  linhaPendente: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  rotuloPendente: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },
 
   linhaData: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
   campoData: { flexGrow: 1, flexBasis: 220 },

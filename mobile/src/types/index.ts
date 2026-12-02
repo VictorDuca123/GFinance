@@ -79,9 +79,19 @@ export interface PessoaDados {
   /** Só clientes: "Valor que deve" (vazio = 0). */
   totalAReceber?: number;
 }
+/** Resposta ao registrar uma entrada. recebimentoId é null quando só foi lançado pendente. */
+export interface EntradaRegistrada {
+  recebimentoId: ID | null;
+  valor: number;
+  pendenteLancado: number;
+  data: string;
+}
 export interface RecebimentoForm {
   clienteId: ID;
+  /** Quanto o cliente pagou agora (pode ser 0 se só lançou pendente). */
   valor: number;
+  /** Quanto o cliente passou a dever: soma no pendente dele (pode ser 0). */
+  pendente: number;
   data: string;
   informacoesAdicionais: string;
 }

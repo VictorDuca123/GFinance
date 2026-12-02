@@ -16,10 +16,15 @@ interface Props {
   selecionado: Cliente | null;
   onSelect: (cliente: Cliente) => void;
   erro?: string | null;
+  /**
+   * Quando informado, mostra ao lado do nome quanto o cliente deve (selo amarelo, não clicável).
+   * A tela passa o valor já atualizado com o que está sendo digitado.
+   */
+  pendente?: number | null;
 }
 
 /** Campo "Cliente": abre uma lista com busca para escolher o cliente do lançamento. */
-export function ClientePicker({ selecionado, onSelect, erro }: Props) {
+export function ClientePicker({ selecionado, onSelect, erro, pendente }: Props) {
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState('');
   const termo = useDebounce(busca);
@@ -47,6 +52,18 @@ export function ClientePicker({ selecionado, onSelect, erro }: Props) {
         <Text style={[styles.valor, !selecionado && styles.valorVazio]} numberOfLines={1}>
           {selecionado ? selecionado.nome : 'Toque para escolher o cliente'}
         </Text>
+        {selecionado && pendente != null && (
+          <View
+            style={[styles.deve, pendente <= 0 && styles.emDia]}
+            accessible
+            accessibilityLiveRegion="polite"
+            accessibilityLabel={pendente > 0 ? `Deve ${formatCurrency(pendente)}` : 'Em dia, sem valor pendente'}
+          >
+            <Text style={[styles.textoDeve, pendente <= 0 && styles.textoEmDia]} numberOfLines={1}>
+              {pendente > 0 ? `deve ${formatCurrency(pendente)}` : 'em dia'}
+            </Text>
+          </View>
+        )}
         <IconChevronDown size={26} color={colors.action} strokeWidth={2.6} />
       </Pressable>
       {!!erro && (
@@ -124,6 +141,10 @@ const styles = StyleSheet.create({
   campoErro: { borderWidth: 3, borderColor: colors.error, paddingLeft: 21 },
   valor: { flex: 1, fontFamily: fonts.semibold, fontSize: 20, color: colors.ink },
   valorVazio: { color: colors.muted },
+  deve: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.chip, backgroundColor: colors.pendingBg },
+  emDia: { backgroundColor: colors.tint },
+  textoDeve: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink, fontVariant: ['tabular-nums'] },
+  textoEmDia: { color: colors.action },
   erro: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   textoErro: { flex: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.error },
 
