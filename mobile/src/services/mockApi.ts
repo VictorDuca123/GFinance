@@ -302,11 +302,12 @@ export const recebimentosApi = {
     if (pendente < 0) throw erroDeCampo('pendingAmount', 'O valor pendente não pode ser negativo.');
     if (!(valor > 0) && !(pendente > 0)) throw erroDeCampo('amountInformed', 'Informe o valor recebido ou o valor pendente.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.data)) throw erroDeCampo('date', 'Informe uma data válida.');
-    // O pendente lançado soma na dívida do cliente; as entradas abatem.
+    // Regra da entrada: dívida depois = max(dívida atual - recebido, 0) + pendente lançado.
     if (pendente > 0) {
-      // Não existe crédito: o que pagou a mais antes não abate a dívida nova.
-      const jaRecebido = recebimentos.filter((x) => x.clienteId === cliente.id).reduce((t, x) => t + x.valor, 0);
-      cliente.totalAReceber = arred(Math.max(cliente.totalAReceber, jaRecebido) + pendente);
+      const jaRecebido = arred(recebimentos.filter((x) => x.clienteId === cliente.id).reduce((t, x) => t + x.valor, 0));
+      const atual = Math.max(arred(cliente.totalAReceber - jaRecebido), 0);
+      const depois = arred(Math.max(atual - valor, 0) + pendente);
+      cliente.totalAReceber = arred(jaRecebido + valor + depois);
       registrar('EDICAO', 'CLIENTE', cliente.id, responsavel, cliente.nome, cliente.totalAReceber);
     }
     let recebimentoId: ID | null = null;

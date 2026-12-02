@@ -93,9 +93,10 @@ function NovoRecebimentoScreenConteudo() {
   const valor = valorTxt === '' ? 0 : parseMoney(valorTxt);
   const pendente = pendenteTxt === '' ? 0 : parseMoney(pendenteTxt);
   const algumValor = valor !== null && pendente !== null && (valor > 0 || pendente > 0);
-  const pendenteDepois = cliente && algumValor
-    ? Math.max(arred(pendenteAtual + (pendente ?? 0) - (valor ?? 0)), 0)
-    : null;
+  // Regra (igual à do servidor): o recebido abate só a dívida que já existia;
+  // o pendente lançado entra inteiro e só cai nas próximas entradas.
+  const dividaAoVivo = arred(Math.max(pendenteAtual - (valor ?? 0), 0) + (pendente ?? 0));
+  const pendenteDepois = cliente && algumValor ? dividaAoVivo : null;
 
   const podeSalvar = !!cliente && algumValor;
 
@@ -186,7 +187,8 @@ function NovoRecebimentoScreenConteudo() {
   const folhaDados = (
     <View style={[styles.folha, largo && styles.folhaDados]}>
       <View style={styles.grupo}>
-        <ClientePicker selecionado={cliente} onSelect={trocarCliente} erro={errosServidor.cliente} mostrarPendente />
+        <ClientePicker selecionado={cliente} onSelect={trocarCliente} erro={errosServidor.cliente}
+          pendente={cliente ? dividaAoVivo : null} />
       </View>
 
       <View style={styles.linhaData}>

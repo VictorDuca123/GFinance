@@ -16,12 +16,15 @@ interface Props {
   selecionado: Cliente | null;
   onSelect: (cliente: Cliente) => void;
   erro?: string | null;
-  /** Mostra, ao lado do nome, quanto o cliente deve hoje (selo amarelo discreto). */
-  mostrarPendente?: boolean;
+  /**
+   * Quando informado, mostra ao lado do nome quanto o cliente deve (selo amarelo, não clicável).
+   * A tela passa o valor já atualizado com o que está sendo digitado.
+   */
+  pendente?: number | null;
 }
 
 /** Campo "Cliente": abre uma lista com busca para escolher o cliente do lançamento. */
-export function ClientePicker({ selecionado, onSelect, erro, mostrarPendente }: Props) {
+export function ClientePicker({ selecionado, onSelect, erro, pendente }: Props) {
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState('');
   const termo = useDebounce(busca);
@@ -49,16 +52,15 @@ export function ClientePicker({ selecionado, onSelect, erro, mostrarPendente }: 
         <Text style={[styles.valor, !selecionado && styles.valorVazio]} numberOfLines={1}>
           {selecionado ? selecionado.nome : 'Toque para escolher o cliente'}
         </Text>
-        {mostrarPendente && selecionado && (
+        {selecionado && pendente != null && (
           <View
-            style={[styles.deve, selecionado.valorPendente <= 0 && styles.emDia]}
+            style={[styles.deve, pendente <= 0 && styles.emDia]}
             accessible
-            accessibilityLabel={selecionado.valorPendente > 0
-              ? `Deve ${formatCurrency(selecionado.valorPendente)}`
-              : 'Em dia, sem valor pendente'}
+            accessibilityLiveRegion="polite"
+            accessibilityLabel={pendente > 0 ? `Deve ${formatCurrency(pendente)}` : 'Em dia, sem valor pendente'}
           >
-            <Text style={[styles.textoDeve, selecionado.valorPendente <= 0 && styles.textoEmDia]} numberOfLines={1}>
-              {selecionado.valorPendente > 0 ? `deve ${formatCurrency(selecionado.valorPendente)}` : 'em dia'}
+            <Text style={[styles.textoDeve, pendente <= 0 && styles.textoEmDia]} numberOfLines={1}>
+              {pendente > 0 ? `deve ${formatCurrency(pendente)}` : 'em dia'}
             </Text>
           </View>
         )}
