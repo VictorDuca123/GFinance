@@ -16,6 +16,7 @@ export default function FornecedorDetalheScreen() {
   const { data, loading, error, reload } = useScreenData(() => fornecedoresApi.obter(fornecedorId), [fornecedorId]);
   // As duas ações perguntam "Quem vai fazer essa alteração?" só ao salvar.
   const editar = () => router.push({ pathname: '/fornecedores/[id]/editar', params: { id: String(fornecedorId) } });
+  const excluir = () => router.push({ pathname: '/fornecedores/[id]/excluir', params: { id: String(fornecedorId) } });
   const registrarSaida = () => router.push({ pathname: '/saidas/novo', params: { fornecedorId: String(fornecedorId) } });
 
   if (!data) {
@@ -31,6 +32,7 @@ export default function FornecedorDetalheScreen() {
       titulo={data.nome}
       acao={(
         <View style={styles.acoes}>
+          <Button label="Excluir fornecedor" variant="outline" tom="vermelho" onPress={excluir} />
           <Button label="Editar pagamento" variant="outline" onPress={editar} />
           <Button label="Registrar saída" tom="vermelho" onPress={registrarSaida} />
         </View>

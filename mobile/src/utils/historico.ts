@@ -21,14 +21,16 @@ const NOME_TIPO: Record<TipoRegistro, string> = {
 export function descreverAtividade(a: Atividade): string {
   const tipo = NOME_TIPO[a.tipoRegistro];
   if (a.acao === 'EDICAO') return `Editou ${tipo}`;
+  if (a.acao === 'EXCLUSAO') return `Excluiu ${tipo}`;
   return a.tipoRegistro === 'CLIENTE' || a.tipoRegistro === 'FORNECEDOR' ? `Cadastrou ${tipo}` : `Registrou ${tipo}`;
 }
 
-export type TomSelo = 'entrada' | 'saida' | 'cadastro' | 'edicao';
+export type TomSelo = 'entrada' | 'saida' | 'cadastro' | 'edicao' | 'exclusao';
 
 /** Selo da linha: o tipo de movimento vem sempre escrito (nunca só a cor). */
 export function seloAtividade(a: Atividade): { tom: TomSelo; texto: string } {
   if (a.acao === 'EDICAO') return { tom: 'edicao', texto: 'Edição' };
+  if (a.acao === 'EXCLUSAO') return { tom: 'exclusao', texto: 'Exclusão' };
   if (a.tipoRegistro === 'RECEBIMENTO') return { tom: 'entrada', texto: 'Entrada' };
   if (a.tipoRegistro === 'SAIDA') return { tom: 'saida', texto: 'Saída' };
   return { tom: 'cadastro', texto: 'Novo cadastro' };
@@ -36,7 +38,11 @@ export function seloAtividade(a: Atividade): { tom: TomSelo; texto: string } {
 
 /** Nome do registro; registros antigos sem nome caem no nº ("nº 12"). */
 export function nomeDoRegistro(a: Atividade): string {
-  return a.nomeRegistro?.trim() || `nº ${a.idRegistro}`;
+  if (a.nomeRegistro?.trim()) return a.nomeRegistro.trim();
+  // Cadastro excluído: o nome saiu junto.
+  if (a.tipoRegistro === 'CLIENTE') return 'Cliente excluído';
+  if (a.tipoRegistro === 'FORNECEDOR') return 'Fornecedor excluído';
+  return `nº ${a.idRegistro}`;
 }
 
 /**

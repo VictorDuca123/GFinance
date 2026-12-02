@@ -1,11 +1,11 @@
 import {
-  Cliente, EntradaRegistrada, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados, Recebimento,
+  Cliente, EntradaRegistrada, FiltroHistorico, OpcoesExclusao, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados, Recebimento,
   RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, Usuario,
 } from '../types';
 import {
   ClienteDTO, EntradaRegistradaDTO, FornecedorDTO, ListaClientesDTO, PaginaAtividadesDTO, RecebimentoDTO, RelatorioDTO,
   RelatorioMesDTO, ResponsavelDTO, SaidaDTO, UsuarioDTO,
-  corpoCliente, corpoPessoa, corpoRecebimento, corpoSaida,
+  corpoCliente, corpoExclusao, corpoPessoa, corpoRecebimento, corpoSaida,
   paraCliente, paraEntradaRegistrada, paraFornecedor, paraPaginaHistorico, paraRecebimento, paraRelatorio, paraRelatorioMes,
   paraResponsavel, paraSaida,
 } from './contrato';
@@ -63,6 +63,9 @@ export const clientesApi = {
   async atualizar(id: ID, d: PessoaDados, responsavelId: ID): Promise<Cliente> {
     return paraCliente(await http.put<ClienteDTO>(`/api/clients/${id}`, corpoCliente(d, responsavelId)));
   },
+  async excluir(id: ID, o: OpcoesExclusao, responsavelId: ID): Promise<void> {
+    await http.post<void>(`/api/clients/${id}/delete`, corpoExclusao(o, responsavelId));
+  },
 };
 
 export const fornecedoresApi = {
@@ -78,6 +81,9 @@ export const fornecedoresApi = {
   },
   async atualizar(id: ID, d: PessoaDados, responsavelId: ID): Promise<Fornecedor> {
     return paraFornecedor(await http.put<FornecedorDTO>(`/api/suppliers/${id}`, corpoPessoa(d, responsavelId)));
+  },
+  async excluir(id: ID, o: OpcoesExclusao, responsavelId: ID): Promise<void> {
+    await http.post<void>(`/api/suppliers/${id}/delete`, corpoExclusao(o, responsavelId));
   },
 };
 

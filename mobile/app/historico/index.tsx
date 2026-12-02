@@ -32,6 +32,7 @@ const CORES_SELO: Record<TomSelo, { fundo: string; texto: string; bolinha: strin
   saida: { fundo: colors.redTint, texto: colors.error, bolinha: colors.error },
   cadastro: { fundo: colors.neutralChip, texto: colors.ink, bolinha: colors.ink },
   edicao: { fundo: colors.neutralChip, texto: colors.ink, bolinha: colors.muted },
+  exclusao: { fundo: colors.redTint, texto: colors.error, bolinha: colors.error },
 };
 
 function HistoricoScreenConteudo() {
