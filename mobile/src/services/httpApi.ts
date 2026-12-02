@@ -1,12 +1,12 @@
 import {
-  Cliente, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados, Recebimento,
+  Cliente, EntradaRegistrada, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados, Recebimento,
   RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, Usuario,
 } from '../types';
 import {
-  ClienteDTO, FornecedorDTO, ListaClientesDTO, PaginaAtividadesDTO, RecebimentoDTO, RelatorioDTO,
+  ClienteDTO, EntradaRegistradaDTO, FornecedorDTO, ListaClientesDTO, PaginaAtividadesDTO, RecebimentoDTO, RelatorioDTO,
   RelatorioMesDTO, ResponsavelDTO, SaidaDTO, UsuarioDTO,
   corpoCliente, corpoPessoa, corpoRecebimento, corpoSaida,
-  paraCliente, paraFornecedor, paraPaginaHistorico, paraRecebimento, paraRelatorio, paraRelatorioMes,
+  paraCliente, paraEntradaRegistrada, paraFornecedor, paraPaginaHistorico, paraRecebimento, paraRelatorio, paraRelatorioMes,
   paraResponsavel, paraSaida,
 } from './contrato';
 import { ApiError, http } from './http';
@@ -91,8 +91,8 @@ export const recebimentosApi = {
     return lista.map(paraRecebimento);
   },
   /** chave: Idempotency-Key da operação (a mesma ao tentar de novo depois de falha de rede). */
-  async criar(f: RecebimentoForm, responsavelId: ID, chave: string): Promise<Recebimento> {
-    return paraRecebimento(await http.post<RecebimentoDTO>(
+  async criar(f: RecebimentoForm, responsavelId: ID, chave: string): Promise<EntradaRegistrada> {
+    return paraEntradaRegistrada(await http.post<EntradaRegistradaDTO>(
       '/api/receipts', corpoRecebimento(f, responsavelId), { cabecalhos: { 'Idempotency-Key': chave } },
     ));
   },

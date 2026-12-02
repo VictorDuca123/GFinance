@@ -1,6 +1,6 @@
 import {
   Atividade, Cliente, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados,
-  Recebimento, RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro, Usuario,
+  EntradaRegistrada, Recebimento, RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro, Usuario,
 } from '../types';
 import { ApiError, MSG_BLOQUEADO, MSG_CREDENCIAIS, MSG_SESSAO_EXPIRADA } from './http';
 import { avisarSessaoExpirada } from './sessao';
@@ -112,7 +112,7 @@ semear({ nomeResponsavel: 'Responsável 2', acao: 'EDICAO', tipoRegistro: 'CLIEN
 semear({ nomeResponsavel: 'Responsável 3', acao: 'INCLUSAO', tipoRegistro: 'SAIDA', idRegistro: 1, nomeRegistro: 'Fornecedor Exemplo X', valor: 120.5, dataHora: '2026-11-05T16:40:00-03:00' });
 
 // Idempotency-Key já processadas: repetir a mesma chave devolve o registro já gravado, sem duplicar.
-const chavesRecebimento = new Map<string, ID>();
+const respostasEntrada = new Map<string, EntradaRegistrada>();
 const chavesSaida = new Map<string, ID>();
 
 function paraCliente(r: ClienteRegistro): Cliente {
@@ -289,24 +289,39 @@ export const recebimentosApi = {
       .sort((a, b) => (a.data === b.data ? b.id - a.id : b.data.localeCompare(a.data)))
       .map(paraRecebimento);
   },
-  async criar(f: RecebimentoForm, responsavelId: ID, chave: string): Promise<Recebimento> {
+  async criar(f: RecebimentoForm, responsavelId: ID, chave: string): Promise<EntradaRegistrada> {
     await simularRede();
-    const repetido = chavesRecebimento.get(chave);
-    const ja = repetido !== undefined && recebimentos.find((r) => r.id === repetido);
-    if (ja) return paraRecebimento(ja); // mesma chave: não grava de novo
+    const repetida = respostasEntrada.get(chave);
+    if (repetida) return repetida; // mesma chave: não grava de novo
     const responsavel = exigirResponsavel(responsavelId);
     const cliente = clientes.find((c) => c.id === f.clienteId);
     if (!cliente) throw erroDeCampo('clientId', 'Cliente não encontrado.');
-    // Valor livre: qualquer valor maior que zero, mesmo acima do pendente.
-    validarLancamento(f.valor, f.data);
-    const r: RecebimentoRegistro = {
-      id: proximo.recebimento++, clienteId: f.clienteId, valor: f.valor, data: f.data,
-      informacoesAdicionais: f.informacoesAdicionais || undefined,
-    };
-    recebimentos.push(r);
-    chavesRecebimento.set(chave, r.id);
-    registrar('INCLUSAO', 'RECEBIMENTO', r.id, responsavel, cliente.nome, r.valor);
-    return paraRecebimento(r);
+    const valor = arred(f.valor || 0);
+    const pendente = arred(f.pendente || 0);
+    if (valor < 0) throw erroDeCampo('amount', 'O valor não pode ser negativo.');
+    if (pendente < 0) throw erroDeCampo('pendingAmount', 'O valor pendente não pode ser negativo.');
+    if (!(valor > 0) && !(pendente > 0)) throw erroDeCampo('amountInformed', 'Informe o valor recebido ou o valor pendente.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.data)) throw erroDeCampo('date', 'Informe uma data válida.');
+    // O pendente lançado soma na dívida do cliente; as entradas abatem.
+    if (pendente > 0) {
+      // Não existe crédito: o que pagou a mais antes não abate a dívida nova.
+      const jaRecebido = recebimentos.filter((x) => x.clienteId === cliente.id).reduce((t, x) => t + x.valor, 0);
+      cliente.totalAReceber = arred(Math.max(cliente.totalAReceber, jaRecebido) + pendente);
+      registrar('EDICAO', 'CLIENTE', cliente.id, responsavel, cliente.nome, cliente.totalAReceber);
+    }
+    let recebimentoId: ID | null = null;
+    if (valor > 0) {
+      const r: RecebimentoRegistro = {
+        id: proximo.recebimento++, clienteId: f.clienteId, valor, data: f.data,
+        informacoesAdicionais: f.informacoesAdicionais || undefined,
+      };
+      recebimentos.push(r);
+      recebimentoId = r.id;
+      registrar('INCLUSAO', 'RECEBIMENTO', r.id, responsavel, cliente.nome, r.valor);
+    }
+    const resposta: EntradaRegistrada = { recebimentoId, valor, pendenteLancado: pendente, data: f.data };
+    respostasEntrada.set(chave, resposta);
+    return resposta;
   },
 };
 
