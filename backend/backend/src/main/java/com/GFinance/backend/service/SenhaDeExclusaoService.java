@@ -2,6 +2,7 @@ package com.GFinance.backend.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -30,6 +31,7 @@ public class SenhaDeExclusaoService {
     private int errosSeguidos;
     private Instant bloqueadaAte = Instant.MIN;
 
+    @Autowired
     public SenhaDeExclusaoService(@Value("${gfinance.exclusao.senha:}") String senha) {
         this(senha, Clock.systemUTC());
     }
