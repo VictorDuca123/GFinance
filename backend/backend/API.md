@@ -23,7 +23,7 @@ Nomes de rotas e campos JSON são exatamente os desta página.
 
 ## Login, sessão e CSRF
 
-Toda rota `/api` exige login, **exceto** `POST /api/auth/login`.
+Toda rota `/api` exige login, **exceto** `POST /api/auth/login` (site) e `POST /api/auth/device-login` (app do iPhone/iPad).
 
 | Item | Como funciona |
 |---|---|
@@ -32,6 +32,8 @@ Toda rota `/api` exige login, **exceto** `POST /api/auth/login`.
 | Credenciais | no `fetch`, use `credentials: 'include'` |
 | Novo token | o login troca o id da sessão **e** o `XSRF-TOKEN`: leia o cookie de novo depois de entrar |
 | Bloqueio | 5 senhas erradas seguidas bloqueiam o usuário por **1 min** (`423`), mesmo com a senha certa |
+| Limite por IP | no máximo **10 logins** e **60 gravações** (`POST`/`PUT`/`DELETE`) por minuto por IP. Passou: `429` com o cabeçalho `Retry-After` (segundos). Consultas (`GET`) não têm limite |
+| Tamanho | o corpo das requisições `/api` tem no máximo **64 KB** (`413`) |
 
 ### `POST /api/auth/login`
 ```json
@@ -46,6 +48,28 @@ Toda rota `/api` exige login, **exceto** `POST /api/auth/login`.
 
 ### `GET /api/auth/me`
 `200` com `{ "username": "usuario" }`, ou `401` se não houver sessão. O app pode chamar ao abrir para saber se já está logado.
+
+### App do iPhone/iPad: sessão por aparelho
+
+O app usa **o mesmo usuário e senha** do site, com o mesmo bloqueio por tentativas. Em vez de cookie, cada aparelho recebe um **token próprio**:
+
+| Item | Como funciona |
+|---|---|
+| Envio | cabeçalho `Authorization: Bearer <token>` em toda requisição. Sem cookie e **sem CSRF** (o cabeçalho não pode ser posto por outro site) |
+| Validade | **30 dias** a partir do login. Depois disso, `401` e o app pede o login de novo |
+| Guarda | o app guarda o token só no Keychain (`expo-secure-store`). No banco fica só o hash SHA-256 |
+| Revogar | "Sair" no app revoga só aquele aparelho. Redefinir a senha do admin (`ADMIN_RESET`) revoga todos |
+
+#### `POST /api/auth/device-login`
+```json
+{ "username": "usuario", "password": "senha", "deviceName": "iPhone 15" }
+```
+`deviceName` é opcional (até 80 caracteres): o app manda o **modelo** do aparelho, não o nome pessoal.
+- `200`: `{ "token": "...", "expiresAt": "2027-01-08T15:00:00-03:00", "username": "usuario" }`. O token só aparece aqui.
+- `401`, `422`, `423`, `429`: como no login do site.
+
+#### `POST /api/auth/device-logout`
+Com `Authorization: Bearer <token>`. `204`: o token deixou de valer.
 
 ---
 
@@ -64,13 +88,15 @@ Toda rota `/api` exige login, **exceto** `POST /api/auth/login`.
 | Status | Quando acontece |
 |---|---|
 | 400 | JSON malformado, número ou data em formato errado, parâmetro obrigatório da URL faltando |
-| 401 | sem login, sessão expirada, ou usuário/senha incorretos |
+| 401 | sem login, sessão expirada, token do aparelho inválido/vencido/revogado, ou usuário/senha incorretos |
 | 403 | `X-XSRF-TOKEN` ausente ou diferente do cookie |
 | 404 | registro ou rota `/api` inexistente |
 | 405 | método não permitido no endereço |
 | 409 | conflito com dados já existentes |
 | 422 | validação de campos, responsável inexistente ou inativo (`field: "responsibleId"`), regra de negócio, `Idempotency-Key` inválida ou reutilizada |
+| 413 | corpo da requisição acima de 64 KB |
 | 423 | usuário bloqueado por tentativas |
+| 429 | muitas tentativas de login ou gravações em pouco tempo (veja `Retry-After`) |
 | 500 | erro interno inesperado |
 
 ---

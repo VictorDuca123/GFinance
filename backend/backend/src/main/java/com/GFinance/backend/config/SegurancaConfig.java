@@ -1,12 +1,11 @@
 package com.GFinance.backend.config;
 
-import com.GFinance.backend.dto.ErroApiResponse;
+import com.GFinance.backend.service.SessaoDeAparelhoService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -25,6 +24,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import tools.jackson.databind.json.JsonMapper;
@@ -61,8 +61,12 @@ public class SegurancaConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    CsrfTokenRepository csrfTokenRepository,
                                                    JsonMapper jsonMapper,
+                                                   SessaoDeAparelhoService sessaoDeAparelhoService,
                                                    @Value("${gfinance.seguranca.hsts:true}") boolean hstsLigado,
-                                                   @Value("${gfinance.cors.origem-permitida:}") String origemCors)
+                                                   @Value("${gfinance.cors.origem-permitida:}") String origemCors,
+                                                   @Value("${gfinance.limite.login-por-minuto:10}") int limiteDeLogin,
+                                                   @Value("${gfinance.limite.escrita-por-minuto:60}") int limiteDeEscrita,
+                                                   @Value("${gfinance.limite.corpo-maximo:64KB}") DataSize corpoMaximo)
             throws Exception {
         if (origemCors.isBlank()) {
             http.cors(cors -> cors.disable());
@@ -91,15 +95,26 @@ public class SegurancaConfig {
                         }))
 
                 .authorizeHttpRequests(regras -> regras
-                        .requestMatchers("/api/auth/login").permitAll()
+                        .requestMatchers("/api/auth/login", "/api/auth/device-login").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
 
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokenRepository)
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
-                        .ignoringRequestMatchers("/api/auth/login"))
+                        .ignoringRequestMatchers("/api/auth/login", "/api/auth/device-login")
+                        // App com token no cabeçalho Authorization: não usa cookie, então não há CSRF a evitar
+                        // (um site de terceiros não consegue pôr esse cabeçalho numa requisição do navegador).
+                        // Token inválido nem chega aqui: o TokenDeAparelhoFilter já respondeu 401.
+                        .ignoringRequestMatchers(TokenDeAparelhoFilter::temToken))
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
+
+                // Antes de tudo que lê o corpo ou consulta o banco: limite por IP (429) e de tamanho (413).
+                .addFilterAfter(new LimiteDeRequisicoesFilter(limiteDeLogin, limiteDeEscrita, jsonMapper),
+                        HeaderWriterFilter.class)
+                .addFilterAfter(new LimiteDeCorpoFilter(corpoMaximo.toBytes(), jsonMapper),
+                        LimiteDeRequisicoesFilter.class)
+                .addFilterBefore(new TokenDeAparelhoFilter(sessaoDeAparelhoService, jsonMapper), CsrfFilter.class)
 
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .addFilterBefore(new SessaoMaximaFilter(), SecurityContextHolderFilter.class)
@@ -137,8 +152,8 @@ public class SegurancaConfig {
     private static UrlBasedCorsConfigurationSource corsSomenteParaDesenvolvimento(String origem) {
         CorsConfiguration regras = new CorsConfiguration();
         regras.setAllowedOrigins(List.of(origem));
-        regras.setAllowedMethods(List.of("GET", "POST", "PUT", "OPTIONS"));
-        regras.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN", "Idempotency-Key"));
+        regras.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        regras.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN", "Idempotency-Key", "Authorization"));
         regras.setAllowCredentials(true);
         regras.setMaxAge(Duration.ofHours(1));
         UrlBasedCorsConfigurationSource fonte = new UrlBasedCorsConfigurationSource();
@@ -148,9 +163,6 @@ public class SegurancaConfig {
 
     private static void escreverErro(HttpServletResponse response, JsonMapper jsonMapper,
                                      HttpStatus status, String mensagem) throws IOException {
-        response.setStatus(status.value());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding("UTF-8");
-        jsonMapper.writeValue(response.getOutputStream(), new ErroApiResponse(status.value(), mensagem));
+        RespostaDeErro.escrever(response, jsonMapper, status, mensagem);
     }
 }

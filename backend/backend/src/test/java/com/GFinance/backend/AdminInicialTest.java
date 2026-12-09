@@ -1,6 +1,7 @@
 package com.GFinance.backend;
 
 import com.GFinance.backend.model.Usuario;
+import com.GFinance.backend.repository.SessaoDeAparelhoRepository;
 import com.GFinance.backend.repository.UsuarioRepository;
 import com.GFinance.backend.service.AdminInicialService;
 import org.junit.jupiter.api.Test;
@@ -18,13 +19,14 @@ class AdminInicialTest {
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
     private final UsuarioRepository repository = mock(UsuarioRepository.class);
+    private final SessaoDeAparelhoRepository sessoes = mock(SessaoDeAparelhoRepository.class);
 
     @Test
     void criaAdminSemEspacosNasPontas() {
         when(repository.count()).thenReturn(0L);
         when(repository.findByUsername("victor")).thenReturn(Optional.empty());
 
-        new AdminInicialService(repository, encoder, " victor\n", "senha-muito-forte\r\n", false).run(null);
+        new AdminInicialService(repository, sessoes, encoder, " victor\n", "senha-muito-forte\r\n", false).run(null);
 
         ArgumentCaptor<Usuario> salvo = ArgumentCaptor.forClass(Usuario.class);
         verify(repository).save(salvo.capture());
@@ -36,7 +38,7 @@ class AdminInicialTest {
     void naoMexeNoAdminExistenteSemRedefinir() {
         when(repository.count()).thenReturn(1L);
 
-        new AdminInicialService(repository, encoder, "victor", "senha-muito-forte", false).run(null);
+        new AdminInicialService(repository, sessoes, encoder, "victor", "senha-muito-forte", false).run(null);
 
         verify(repository, never()).save(any());
     }
@@ -50,7 +52,7 @@ class AdminInicialTest {
         when(repository.count()).thenReturn(1L);
         when(repository.findByUsername("victor")).thenReturn(Optional.of(existente));
 
-        new AdminInicialService(repository, encoder, "victor", "senha-nova-12345", true).run(null);
+        new AdminInicialService(repository, sessoes, encoder, "victor", "senha-nova-12345", true).run(null);
 
         verify(repository).save(existente);
         assertThat(encoder.matches("senha-nova-12345", existente.getSenhaHash())).isTrue();
