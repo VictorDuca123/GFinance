@@ -264,9 +264,10 @@ const styles = StyleSheet.create({
     gap: 16,
     ...shadow.sheet,
   },
-  folhaDados: { flex: 1, minWidth: 0, paddingHorizontal: 36 },
+  folhaDados: { flex: 1, minWidth: 380, paddingHorizontal: 36 },
   folhaValor: { gap: 14, paddingBottom: 24 },
-  folhaValorLarga: { width: 440 },
+  // Com pouco espaço (iPad Pro em pé), o valor cede até 360 para os dados não ficarem espremidos.
+  folhaValorLarga: { width: 440, flexShrink: 1, minWidth: 360 },
   espaco: { flex: 1 },
 
   grupo: { gap: 8 },

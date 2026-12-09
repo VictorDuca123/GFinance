@@ -22,6 +22,9 @@ import {
 import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
 
 const LARGURA_LARGA = 900;
+// Linha em colunas (quem | o quê | valor | selo | hora) só a partir daqui: abaixo disso (iPad em pé)
+// as colunas fixas não deixam espaço para "o quê", e a linha fica empilhada.
+const LARGURA_COLUNAS = 1100;
 
 // "+ R$" verde nas entradas e "− R$" vermelho nas saídas (o sinal vem sempre junto, nunca só a cor).
 const COR_VALOR = { entrada: colors.action, saida: colors.error, neutro: colors.ink } as const;
@@ -39,6 +42,7 @@ function HistoricoScreenConteudo() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const largo = width >= LARGURA_LARGA;
+  const colunas = width >= LARGURA_COLUNAS;
   const margem = largo ? gutter.wide : width >= 600 ? gutter.medium : gutter.narrow;
 
   const [busca, setBusca] = useState('');
@@ -154,7 +158,7 @@ function HistoricoScreenConteudo() {
                 renderSectionHeader={({ section }) => (
                   <Text style={styles.cabecalhoGrupo} accessibilityRole="header">{section.titulo}</Text>
                 )}
-                renderItem={({ item, section }) => <LinhaAtividade a={item} grupo={section.titulo} largo={largo} />}
+                renderItem={({ item, section }) => <LinhaAtividade a={item} grupo={section.titulo} largo={colunas} />}
               />
             </View>
           )}
@@ -265,16 +269,16 @@ const styles = StyleSheet.create({
   },
   linhaEmpilhada: { flexWrap: 'wrap', rowGap: 6, paddingVertical: 12 },
   quem: { fontFamily: fonts.bold, fontSize: 18, color: colors.ink },
-  quemLargo: { width: 150 },
+  quemLargo: { width: 150, flexShrink: 1 },
   oque: { fontFamily: fonts.semibold, fontSize: 18, color: colors.ink },
-  oqueLargo: { flex: 1 },
+  oqueLargo: { flex: 1, minWidth: 140 },
   numero: { fontFamily: fonts.bold },
   valor: { fontFamily: fonts.heavy, fontSize: 18, fontVariant: ['tabular-nums'] },
-  valorLargo: { width: 150, textAlign: 'right' },
+  valorLargo: { width: 150, flexShrink: 1, textAlign: 'right' },
   rodape: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 18 },
   textoRodape: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted, textAlign: 'center', paddingVertical: 12 },
   colunaSelo: { alignItems: 'flex-start' },
-  colunaSeloLarga: { width: 220 },
+  colunaSeloLarga: { width: 220, flexShrink: 1 },
   selo: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     paddingVertical: 4, paddingLeft: 6, paddingRight: 14, borderRadius: 16,
@@ -282,7 +286,7 @@ const styles = StyleSheet.create({
   bolinha: { width: 14, height: 14, borderRadius: 7 },
   textoSelo: { fontFamily: fonts.bold, fontSize: 17 },
   hora: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },
-  horaLarga: { width: 112, textAlign: 'right' },
+  horaLarga: { width: 112, flexShrink: 1, textAlign: 'right' },
 });
 
 /** Aberta pela transição em círculo da tela inicial: fade de entrada e de saída por cima do fundo musgo. */
