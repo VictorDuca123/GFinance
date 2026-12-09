@@ -1,34 +1,64 @@
+import * as Device from 'expo-device';
 import {
   Cliente, EntradaRegistrada, FiltroHistorico, OpcoesExclusao, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados, Recebimento,
   RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, Usuario,
 } from '../types';
 import {
   ClienteDTO, EntradaRegistradaDTO, FornecedorDTO, ListaClientesDTO, PaginaAtividadesDTO, RecebimentoDTO, RelatorioDTO,
-  RelatorioMesDTO, ResponsavelDTO, SaidaDTO, UsuarioDTO,
+  LoginDeAparelhoDTO, RelatorioMesDTO, ResponsavelDTO, SaidaDTO, UsuarioDTO,
   corpoCliente, corpoExclusao, corpoPessoa, corpoRecebimento, corpoSaida,
   paraCliente, paraEntradaRegistrada, paraFornecedor, paraPaginaHistorico, paraRecebimento, paraRelatorio, paraRelatorioMes,
   paraResponsavel, paraSaida,
 } from './contrato';
 import { ApiError, http } from './http';
 import { limparCsrf } from './sessao';
+import { apagarToken, carregarToken, guardarToken, tokenAtual, USA_TOKEN_DE_APARELHO } from './tokenAparelho';
 
 /** Implementação REAL (HTTP). Mesmos nomes, parâmetros e retornos do mockApi.ts. */
 
-/** Login com sessão por cookie (HttpOnly). A senha só passa por aqui, nunca é guardada. */
+/**
+ * Login. Site: sessão por cookie (HttpOnly). Celular: sessão por aparelho, com a chave guardada no Keychain.
+ * A senha só passa por aqui e nunca é guardada.
+ */
 export const authApi = {
-  /** POST /api/auth/login → 204 + cookie de sessão. 401 = usuário ou senha incorretos; 423 = bloqueado. */
+  /**
+   * Site: POST /api/auth/login → 204 + cookie de sessão.
+   * Celular: POST /api/auth/device-login → { token, expiresAt, username }.
+   * 401 = usuário ou senha incorretos; 423 = bloqueado; 429 = tentativas demais no minuto.
+   */
   async entrar(usuario: string, senha: string): Promise<void> {
-    await http.post<void>('/api/auth/login', { username: usuario, password: senha }, { rotaDeAcesso: true });
+    if (!USA_TOKEN_DE_APARELHO) {
+      await http.post<void>('/api/auth/login', { username: usuario, password: senha }, { rotaDeAcesso: true });
+      return;
+    }
+    const d = await http.post<LoginDeAparelhoDTO>('/api/auth/device-login', {
+      username: usuario,
+      password: senha,
+      // Só o modelo ("iPhone 15"), nunca o nome que a pessoa deu ao aparelho.
+      deviceName: Device.modelName ?? undefined,
+    }, { rotaDeAcesso: true });
+    if (!d?.token) throw new ApiError('Não foi possível entrar. Tente de novo.', 'servidor');
+    await guardarToken(d.token);
   },
   async sair(): Promise<void> {
+    if (!USA_TOKEN_DE_APARELHO) {
+      try {
+        await http.post<void>('/api/auth/logout', undefined, { rotaDeAcesso: true });
+      } finally {
+        limparCsrf();
+      }
+      return;
+    }
     try {
-      await http.post<void>('/api/auth/logout', undefined, { rotaDeAcesso: true });
+      // Cancela a chave no servidor; mesmo sem internet, ela some deste aparelho.
+      if (tokenAtual()) await http.post<void>('/api/auth/device-logout', undefined, { rotaDeAcesso: true });
     } finally {
-      limparCsrf();
+      await apagarToken();
     }
   },
-  /** GET /api/auth/me → { username }; null quando não há sessão (401). */
+  /** GET /api/auth/me → { username }; null quando não há sessão (401) ou, no celular, nenhuma chave guardada. */
   async quemSouEu(): Promise<Usuario | null> {
+    if (USA_TOKEN_DE_APARELHO && !(await carregarToken())) return null;
     try {
       const d = await http.get<UsuarioDTO>('/api/auth/me', undefined, { rotaDeAcesso: true });
       return { usuario: d.username };

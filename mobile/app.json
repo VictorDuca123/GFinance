@@ -45,7 +45,20 @@
       ],
       "expo-font",
       "expo-image",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "O GFinance usa o Face ID para proteger as informações financeiras da família neste aparelho.",
+          "configureAndroidBackup": true
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "O GFinance usa o Face ID para proteger as informações financeiras da família neste aparelho."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

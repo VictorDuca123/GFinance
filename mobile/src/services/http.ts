@@ -1,10 +1,11 @@
 import { API_SEM_ENDERECO, API_URL } from '../constants/config';
 import { ErrosCampo } from '../types';
 import { avisarSessaoExpirada, lerCsrfDaResposta, tokenCsrf } from './sessao';
+import { apagarToken, tokenAtual, USA_TOKEN_DE_APARELHO } from './tokenAparelho';
 
 export type TipoErro =
   | 'conexao' | 'validacao' | 'credenciais' | 'sessao_expirada' | 'bloqueado'
-  | 'nao_encontrado' | 'servidor' | 'desconhecido';
+  | 'nao_encontrado' | 'limite' | 'servidor' | 'desconhecido';
 
 export class ApiError extends Error {
   constructor(
@@ -23,8 +24,10 @@ type Metodo = 'GET' | 'POST' | 'PUT' | 'DELETE';
 type Params = Record<string, string | number | boolean | null | undefined>;
 
 const TEMPO_LIMITE_MS = 15000;
+const ROTAS_DE_LOGIN = new Set(['/api/auth/login', '/api/auth/device-login']);
 export const MSG_CREDENCIAIS = 'Usuário ou senha incorretos. Confira e tente de novo.';
 export const MSG_BLOQUEADO = 'Muitas tentativas. Tente de novo em 1 minuto.';
+export const MSG_LIMITE = 'Muitas tentativas em pouco tempo. Aguarde um minuto e tente de novo.';
 export const MSG_SESSAO_EXPIRADA = 'Sua sessão expirou. Entre de novo para continuar.';
 
 function montarUrl(caminho: string, params?: Params): string {
@@ -74,8 +77,11 @@ interface Opcoes {
 async function requisitar<T>(metodo: Metodo, caminho: string, { params, body, cabecalhos, rotaDeAcesso }: Opcoes = {}): Promise<T> {
   if (API_SEM_ENDERECO) throw new ApiError('O endereço da API não está configurado.', 'desconhecido');
 
-  // Anti-CSRF: o token do cookie XSRF-TOKEN volta num cabeçalho em toda gravação.
-  const csrf = metodo !== 'GET' ? tokenCsrf() : null;
+  // Celular: a chave do aparelho vai no cabeçalho Authorization, sem cookie e sem CSRF.
+  // As rotas de login não levam a chave (uma chave velha não pode atrapalhar um login novo).
+  const tokenEnviado = USA_TOKEN_DE_APARELHO && !ROTAS_DE_LOGIN.has(caminho) ? tokenAtual() : null;
+  // Site: o token anti-CSRF do cookie XSRF-TOKEN volta num cabeçalho em toda gravação.
+  const csrf = metodo !== 'GET' && !USA_TOKEN_DE_APARELHO ? tokenCsrf() : null;
 
   const controlador = new AbortController();
   const timer = setTimeout(() => controlador.abort(), TEMPO_LIMITE_MS);
@@ -84,18 +90,20 @@ async function requisitar<T>(metodo: Metodo, caminho: string, { params, body, ca
   try {
     resposta = await fetch(montarUrl(caminho, params), {
       method: metodo,
-      // Envia e recebe o cookie de sessão (HttpOnly). O app nunca lê nem guarda esse cookie.
-      credentials: 'include',
+      // Site: envia e recebe o cookie de sessão (HttpOnly), que o app nunca lê nem guarda.
+      // Celular: nenhum cookie; quem identifica é a chave do aparelho.
+      credentials: USA_TOKEN_DE_APARELHO ? 'omit' : 'include',
       headers: {
         Accept: 'application/json',
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(csrf ? { 'X-XSRF-TOKEN': csrf } : {}),
+        ...(tokenEnviado ? { Authorization: `Bearer ${tokenEnviado}` } : {}),
         ...cabecalhos,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controlador.signal,
     });
-    lerCsrfDaResposta(resposta);
+    if (!USA_TOKEN_DE_APARELHO) lerCsrfDaResposta(resposta);
     texto = await resposta.text();
   } catch {
     // Sem nova tentativa automática: quem decide tentar de novo é a pessoa (RF14).
@@ -127,6 +135,8 @@ async function requisitar<T>(metodo: Metodo, caminho: string, { params, body, ca
 
   const { status } = resposta;
   if (status === 401) {
+    // A chave deste aparelho venceu ou foi cancelada: some do Keychain.
+    if (tokenEnviado) await apagarToken(tokenEnviado);
     if (rotaDeAcesso) throw new ApiError(MSG_CREDENCIAIS, 'credenciais', status);
     // Fora do login: a sessão acabou. A tela de login aparece por cima, sem desmontar o que estava aberto.
     avisarSessaoExpirada();
@@ -139,6 +149,9 @@ async function requisitar<T>(metodo: Metodo, caminho: string, { params, body, ca
   }
   if (status === 423) throw new ApiError(MSG_BLOQUEADO, 'bloqueado', status);
   const { mensagem, campos } = lerErro(corpo);
+  // 429: muitas tentativas no mesmo minuto (limite do servidor por endereço).
+  if (status === 429) throw new ApiError(mensagem ?? MSG_LIMITE, 'limite', status);
+  if (status === 413) throw new ApiError(mensagem ?? 'Os dados enviados são grandes demais.', 'validacao', status);
   if (status === 404) throw new ApiError(mensagem ?? 'Registro não encontrado.', 'nao_encontrado', status);
   if (status === 400 || status === 409 || status === 422) {
     throw new ApiError(mensagem ?? 'Os dados informados são inválidos.', 'validacao', status, campos);

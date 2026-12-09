@@ -1,13 +1,22 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, BackHandler, StyleSheet, View } from 'react-native';
 import { colors } from '../constants/theme';
 import { authApi } from '../services/api';
+import { aparelhoTemTrava, pedirDesbloqueio } from '../services/biometria';
 import { ouvirSessaoExpirada } from '../services/sessao';
+import { carregarToken, tokenAtual, USA_TOKEN_DE_APARELHO } from '../services/tokenAparelho';
 import { FundoMusgo } from './FundoMusgo';
+import { TelaDesbloqueio } from './TelaDesbloqueio';
 import { TelaLogin } from './TelaLogin';
 
+/** No celular: fora do app por mais que isto, pede Face ID (ou o código) de novo ao voltar. */
+const TRAVAR_APOS_MS = 5 * 60 * 1000;
+
 /*
- * Login com sessão por cookie. Ao abrir o app, GET /api/auth/me decide: sem sessão → login; com sessão → app.
+ * Login. Site: sessão por cookie. Celular: sessão por aparelho (chave no Keychain) + Face ID.
+ * Ao abrir o app, GET /api/auth/me decide: sem sessão → login; com sessão → app.
+ * No celular, com uma chave guardada, o Face ID (ou o código do aparelho) vem ANTES de tudo, e volta a ser
+ * pedido quando o app fica mais de 5 minutos em segundo plano. Se não der certo, "Entrar com usuário e senha".
  * Se a sessão expira com o app aberto (qualquer 401 fora do login), a tela de login aparece POR CIMA,
  * sem desmontar a tela que estava aberta: o que a pessoa digitou continua lá depois de entrar de novo.
  * A escolha do responsável a cada alteração ("Quem vai fazer essa alteração?") continua igual.
@@ -35,17 +44,89 @@ export function useSessao(): SessaoContexto {
 
 export function SessaoProvider({ children }: { children: ReactNode }) {
   const [estado, setEstado] = useState<Estado>({ fase: 'verificando' });
+  // Celular: app travado esperando o Face ID (por cima de tudo, inclusive do login).
+  const [travado, setTravado] = useState(false);
+  const [pedindo, setPedindo] = useState(false);
+  const estadoRef = useRef(estado);
+  useEffect(() => { estadoRef.current = estado; }, [estado]);
+  const pedindoRef = useRef(false);
 
-  // Ao abrir: existe sessão?
-  useEffect(() => {
-    let ativo = true;
-    authApi.quemSouEu()
-      .then((u) => ativo && setEstado(u ? { fase: 'dentro', usuario: u.usuario, expirou: false } : { fase: 'fora' }))
-      .catch((e) => ativo && setEstado({
+  const verificar = useCallback(async () => {
+    try {
+      const u = await authApi.quemSouEu();
+      setEstado(u ? { fase: 'dentro', usuario: u.usuario, expirou: false } : { fase: 'fora' });
+    } catch (e) {
+      setEstado({
         fase: 'fora',
         falha: e instanceof Error ? e.message : 'Não foi possível verificar o acesso. Tente entrar de novo.',
-      }));
+      });
+    }
+  }, []);
+
+  /** Mostra o Face ID. Deu certo: destrava (e, se for a abertura do app, confere a sessão). */
+  const desbloquear = useCallback(async () => {
+    if (pedindoRef.current) return;
+    pedindoRef.current = true;
+    setPedindo(true);
+    const ok = await pedirDesbloqueio();
+    pedindoRef.current = false;
+    setPedindo(false);
+    if (!ok) return;
+    setTravado(false);
+    if (estadoRef.current.fase === 'verificando') await verificar();
+  }, [verificar]);
+
+  // Ao abrir: no celular com chave guardada, Face ID primeiro; depois, existe sessão?
+  useEffect(() => {
+    let ativo = true;
+    (async () => {
+      const token = USA_TOKEN_DE_APARELHO ? await carregarToken() : null;
+      if (token && (await aparelhoTemTrava())) {
+        if (!ativo) return;
+        setTravado(true);
+        await desbloquear();
+        return;
+      }
+      if (ativo) await verificar();
+    })();
     return () => { ativo = false; };
+  }, [desbloquear, verificar]);
+
+  // Celular: voltou depois de mais de 5 minutos fora → trava e pede o Face ID de novo.
+  // (O próprio Face ID deixa o app "inativo", não "em segundo plano": não entra em repetição.)
+  useEffect(() => {
+    if (!USA_TOKEN_DE_APARELHO) return;
+    let saiuEm: number | null = null;
+    const sub = AppState.addEventListener('change', (situacao) => {
+      if (situacao === 'background') {
+        saiuEm = Date.now();
+        return;
+      }
+      if (situacao !== 'active' || saiuEm === null) return;
+      const tempoFora = Date.now() - saiuEm;
+      saiuEm = null;
+      if (tempoFora < TRAVAR_APOS_MS || estadoRef.current.fase !== 'dentro' || !tokenAtual()) return;
+      aparelhoTemTrava().then((temTrava) => {
+        if (!temTrava) return;
+        setTravado(true);
+        desbloquear();
+      });
+    });
+    return () => sub.remove();
+  }, [desbloquear]);
+
+  /** Saída de emergência da tela travada: cancela a chave deste aparelho e mostra o login. */
+  const usarSenha = useCallback(async () => {
+    if (pedindoRef.current) return;
+    const atual = estadoRef.current;
+    const usuario = atual.fase === 'dentro' ? atual.usuario : undefined;
+    pedindoRef.current = true;
+    setPedindo(true);
+    await authApi.sair().catch(() => undefined);
+    pedindoRef.current = false;
+    setPedindo(false);
+    setTravado(false);
+    setEstado({ fase: 'fora', usuario });
   }, []);
 
   // Sessão expirou com o app aberto: mostra o login por cima (só se a pessoa estava dentro).
@@ -58,10 +139,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
 
   // Com o login por cima de uma tela aberta, o "voltar" do Android não pode fechar essa tela por trás.
   useEffect(() => {
-    if (!expirou) return;
+    if (!expirou && !travado) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => sub.remove();
-  }, [expirou]);
+  }, [expirou, travado]);
 
   const sair = useCallback(async () => {
     const usuario = estado.fase === 'dentro' ? estado.usuario : undefined;
@@ -78,10 +159,10 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   return (
     <Contexto.Provider value={valor}>
       {/* O app fica montado por baixo; com o login visível, o leitor de tela não o enxerga. */}
-      <View style={styles.app} importantForAccessibility={loginVisivel ? 'no-hide-descendants' : 'auto'}>
+      <View style={styles.app} importantForAccessibility={loginVisivel || travado ? 'no-hide-descendants' : 'auto'}>
         {children}
       </View>
-      {estado.fase === 'verificando' && (
+      {estado.fase === 'verificando' && !travado && (
         <View style={StyleSheet.absoluteFill} accessible accessibilityLabel="Verificando o acesso" accessibilityLiveRegion="polite">
           <FundoMusgo />
           <View style={styles.centro}><ActivityIndicator size="large" color={colors.onDark} /></View>
@@ -96,6 +177,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           />
         </View>
       )}
+      {travado && <TelaDesbloqueio pedindo={pedindo} onDesbloquear={desbloquear} onUsarSenha={usarSenha} />}
     </Contexto.Provider>
   );
 }

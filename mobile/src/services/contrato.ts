@@ -12,6 +12,8 @@ type Dinheiro = number | string; // o Spring pode serializar decimais como núme
 export interface ResponsavelDTO { id: ID; name: string }
 /** GET /api/auth/me */
 export interface UsuarioDTO { username: string }
+/** POST /api/auth/device-login (só no celular). O token nunca vai para log nem para a tela. */
+export interface LoginDeAparelhoDTO { token: string; expiresAt: string; username: string }
 export interface ClienteDTO {
   id: ID; name: string; otherInfo?: string | null;
   totalToReceive: Dinheiro; totalReceived: Dinheiro; pendingAmount: Dinheiro;
