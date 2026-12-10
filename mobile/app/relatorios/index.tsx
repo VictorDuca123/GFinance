@@ -9,12 +9,12 @@ import { FolhaInferior } from '../../src/components/FolhaInferior';
 import { IconChart } from '../../src/components/icons';
 import { BotaoPrincipal, Chip } from '../../src/components/PecasOpcaoC';
 import { PeriodFilter } from '../../src/components/PeriodFilter';
-import { CORES_GRAFICO, GraficoSeisMeses } from '../../src/components/relatorio/GraficoSeisMeses';
+import { GraficoSeisMeses, ModoGrafico } from '../../src/components/relatorio/GraficoSeisMeses';
 import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
 import { useNumeroRolando } from '../../src/hooks/useNumeroRolando';
 import { useEstiloEscala, usePressMotion } from '../../src/hooks/usePressMotion';
 import { useReduceMotion } from '../../src/hooks/useReduceMotion';
-import { clientesApi, relatoriosApi } from '../../src/services/api';
+import { clientesApi, recebimentosApi, relatoriosApi, saidasApi } from '../../src/services/api';
 import { canto, cor, espacamentoTitulo, fonte, movimento } from '../../src/theme/opcaoC';
 import { Periodo, RelatorioPeriodo } from '../../src/types';
 import { formatCurrency, formatCurrencyCurto } from '../../src/utils/format';
@@ -55,6 +55,8 @@ interface Totais {
   anterior: RelatorioPeriodo | null;
   comparacao: string;
   aReceber: { total: number; clientes: number } | null;
+  /** Quantas entradas e saídas no período; null se a consulta falhar. */
+  quantidades: { entradas: number; saidas: number } | null;
 }
 
 type Grafico = { estado: 'carregando' } | { estado: 'ok'; meses: MesGrafico[] } | { estado: 'erro' };
@@ -90,6 +92,8 @@ export default function RelatoriosScreen() {
   const [erro, setErro] = useState<string | null>(null);
   const [grafico, setGrafico] = useState<Grafico>({ estado: 'carregando' });
   const [mesAberto, setMesAberto] = useState<MesGrafico | null>(null);
+  const [modoGrafico, setModoGrafico] = useState<ModoGrafico>('lucro');
+  const [mesEscolhido, setMesEscolhido] = useState(5);
   const [exportando, setExportando] = useState(false);
   const [erroPdf, setErroPdf] = useState<string | null>(null);
   const ultimaRequisicao = useRef(0);
@@ -101,10 +105,12 @@ export default function RelatoriosScreen() {
     setErro(null);
     const comparacao = periodoAnterior(p, atalho);
     try {
-      const [atual, anterior, clientes] = await Promise.all([
+      const [atual, anterior, clientes, entradas, saidas] = await Promise.all([
         relatoriosApi.periodo(p.dataInicio, p.dataFim),
         relatoriosApi.periodo(comparacao.periodo.dataInicio, comparacao.periodo.dataFim).catch(() => null),
         clientesApi.listar().catch(() => null),
+        recebimentosApi.listar({ dataInicio: p.dataInicio, dataFim: p.dataFim }).catch(() => null),
+        saidasApi.listar({ dataInicio: p.dataInicio, dataFim: p.dataFim }).catch(() => null),
       ]);
       if (id !== ultimaRequisicao.current) return;
       setTotais({
@@ -116,6 +122,7 @@ export default function RelatoriosScreen() {
           total: clientes.totalGeralPendente,
           clientes: clientes.itens.filter((c) => c.valorPendente > 0).length,
         },
+        quantidades: entradas && saidas ? { entradas: entradas.length, saidas: saidas.length } : null,
       });
     } catch (e) {
       if (id !== ultimaRequisicao.current) return;
@@ -239,8 +246,20 @@ export default function RelatoriosScreen() {
           <>
             <BlocoLucro totais={totais} rotulo={textoDoLucro(opcao, totais.periodo)} />
             <View style={styles.linhaBlocos}>
-              <BlocoPequeno rotulo="Entrou" valor={totais.atual.totalRecebimentos} fundo={cor.entrouFundo} texto={cor.entrouTexto} />
-              <BlocoPequeno rotulo="Saiu" valor={totais.atual.totalSaidas} fundo={cor.saiuFundo} texto={cor.saiuTexto} />
+              <BlocoPequeno
+                rotulo="Entrou"
+                valor={totais.atual.totalRecebimentos}
+                detalhe={totais.quantidades ? contar(totais.quantidades.entradas, 'entrada', 'entradas') : undefined}
+                fundo={cor.entrouFundo}
+                texto={cor.entrouTexto}
+              />
+              <BlocoPequeno
+                rotulo="Saiu"
+                valor={totais.atual.totalSaidas}
+                detalhe={totais.quantidades ? contar(totais.quantidades.saidas, 'saída', 'saídas') : undefined}
+                fundo={cor.saiuFundo}
+                texto={cor.saiuTexto}
+              />
               <BlocoPequeno
                 rotulo="A receber"
                 valor={totais.aReceber?.total ?? null}
@@ -255,10 +274,23 @@ export default function RelatoriosScreen() {
         <View style={styles.cartaoGrafico}>
           <View style={styles.cabecalhoGrafico}>
             <Text style={styles.tituloGrafico} accessibilityRole="header">Últimos 6 meses</Text>
-            <View style={styles.legenda} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <ItemLegenda corPonto={CORES_GRAFICO.entrou} texto="Entrou" />
-              <ItemLegenda corPonto={CORES_GRAFICO.saiu} texto="Saiu" />
-            </View>
+            <Text style={styles.dicaGrafico}>toque ou arraste</Text>
+          </View>
+          <View style={styles.alternador} accessibilityRole="tablist">
+            {(['lucro', 'entrouSaiu'] as const).map((m) => {
+              const ativo = modoGrafico === m;
+              return (
+                <Pressable
+                  key={m}
+                  style={[styles.opcaoAlternador, ativo && styles.opcaoAtiva]}
+                  onPress={() => setModoGrafico(m)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: ativo }}
+                >
+                  <Text style={[styles.textoAlternador, ativo && styles.textoAlternadorAtivo]}>{m === 'lucro' ? 'Lucro' : 'Entrou × Saiu'}</Text>
+                </Pressable>
+              );
+            })}
           </View>
           {grafico.estado === 'carregando' && <View style={styles.graficoVazio} accessible accessibilityLabel="Carregando o gráfico" />}
           {grafico.estado === 'erro' && (
@@ -272,8 +304,22 @@ export default function RelatoriosScreen() {
               ? <Text style={styles.textoGrafico}>Nenhuma entrada ou saída nos últimos 6 meses.</Text>
               : (
                 <>
-                  <GraficoSeisMeses meses={grafico.meses} selecionado={mesAberto?.chave ?? null} onMes={setMesAberto} />
-                  <Text style={styles.notaGrafico}>Toque num mês para ver o lucro</Text>
+                  <GraficoSeisMeses
+                    meses={grafico.meses}
+                    modo={modoGrafico}
+                    selecionado={Math.min(mesEscolhido, grafico.meses.length - 1)}
+                    onSelecionar={setMesEscolhido}
+                  />
+                  {modoGrafico === 'entrouSaiu' && (
+                    <View style={styles.legenda} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                      <ItemLegenda corPonto={cor.destaque} texto="Entrou" />
+                      <ItemLegenda corPonto="#E89A8C" texto="Saiu" />
+                    </View>
+                  )}
+                  <LinhaDoMes
+                    mes={grafico.meses[Math.min(mesEscolhido, grafico.meses.length - 1)]}
+                    onAbrir={setMesAberto}
+                  />
                 </>
               )
           )}
@@ -284,6 +330,27 @@ export default function RelatoriosScreen() {
         {!!mesAberto && <ResumoDoMes mes={mesAberto} onAbrir={() => abrirRelatorioDoMes(mesAberto)} />}
       </FolhaInferior>
     </View>
+  );
+}
+
+const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+function LinhaDoMes({ mes, onAbrir }: { mes: MesGrafico; onAbrir: (m: MesGrafico) => void }) {
+  const prejuizo = mes.lucro < 0;
+  return (
+    <Pressable
+      onPress={() => onAbrir(mes)}
+      style={({ pressed }) => [styles.linhaMes, pressed && styles.linhaMesPressionada]}
+      accessibilityRole="button"
+      accessibilityLabel={`${prejuizo ? 'Prejuízo' : 'Lucro'} de ${mes.nome}: ${formatCurrency(Math.abs(mes.lucro))}`}
+      accessibilityHint="Mostra o resumo do mês"
+    >
+      <Text style={styles.textoLinhaMes} numberOfLines={1}>
+        {prejuizo ? 'Prejuízo' : 'Lucro'} de {mes.nome}{' '}
+        <Text style={[styles.valorLinhaMes, prejuizo && { color: cor.negativo }]}>{formatCurrencyCurto(Math.abs(mes.lucro))}</Text>
+      </Text>
+      <Text style={styles.verMes}>Ver mês ›</Text>
+    </Pressable>
   );
 }
 
@@ -431,13 +498,26 @@ const styles = StyleSheet.create({
 
   cartaoGrafico: { backgroundColor: cor.superficie, borderRadius: canto.bloco, paddingVertical: 18, paddingHorizontal: 18, gap: 12 },
   cabecalhoGrafico: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  dicaGrafico: { fontFamily: fonte.textoMedio, fontSize: 14, color: cor.textoSecundario },
+  alternador: { flexDirection: 'row', backgroundColor: cor.tecla, borderRadius: canto.pilula, padding: 4 },
+  opcaoAlternador: { flex: 1, minHeight: 40, borderRadius: canto.pilula, alignItems: 'center', justifyContent: 'center' },
+  opcaoAtiva: { backgroundColor: cor.superficie },
+  textoAlternador: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.textoSecundario },
+  textoAlternadorAtivo: { color: cor.musgo },
+  linhaMes: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+    minHeight: 48, borderRadius: 16, paddingHorizontal: 14, backgroundColor: cor.fundo,
+  },
+  linhaMesPressionada: { opacity: 0.7 },
+  textoLinhaMes: { flex: 1, fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario },
+  valorLinhaMes: { fontFamily: fonte.textoForte, color: cor.musgo },
+  verMes: { fontFamily: fonte.textoForte, fontSize: 15, color: cor.destaque },
   tituloGrafico: { fontFamily: fonte.textoForte, fontSize: 19, color: cor.musgo },
-  legenda: { flexDirection: 'row', gap: 12 },
+  legenda: { flexDirection: 'row', justifyContent: 'center', gap: 16 },
   itemLegenda: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   ponto: { width: 9, height: 9, borderRadius: 5 },
   textoLegenda: { fontFamily: fonte.textoSemi, fontSize: 14, color: cor.textoSecundario },
-  notaGrafico: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario, textAlign: 'center' },
-  graficoVazio: { height: 186, borderRadius: 16, backgroundColor: cor.esqueleto },
+  graficoVazio: { height: 204, borderRadius: 16, backgroundColor: cor.esqueleto },
   graficoErro: { gap: 12, paddingVertical: 12 },
   textoGrafico: { fontFamily: fonte.textoMedio, fontSize: 16, color: cor.textoSecundario, paddingVertical: 16 },
 

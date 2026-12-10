@@ -10,7 +10,7 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import { curva, duracao, mola } from '../theme/motion';
 import { vibrar } from '../utils/vibrar';
 import { canto, cor, fonte, movimento, sombra, tamanho } from '../theme/opcaoC';
-import { IconArrowIn, IconArrowOut, IconCard, IconChart, IconHome, IconPackage, IconPlus, IconProps, IconUser, IconUsers } from './icons';
+import { IconArrowIn, IconArrowOut, IconCard, IconChart, IconHome, IconPlus, IconProps, IconUser, IconUsers } from './icons';
 
 /*
  * Barra de abas inferior: Início, Clientes, [+], Pagamentos, Relatórios.
@@ -26,7 +26,7 @@ const ABAS_ESQUERDA: Aba[] = [
 ];
 const ABAS_DIREITA: Aba[] = [
   // "Pagamentos" é o texto da tela; a rota e a API continuam "fornecedores".
-  { rota: '/fornecedores', rotulo: 'Pagamentos', Icone: IconPackage },
+  { rota: '/fornecedores', rotulo: 'Pagamentos', Icone: IconCard },
   { rota: '/relatorios', rotulo: 'Relatórios', Icone: IconChart },
 ];
 const ROTAS_COM_BARRA = new Set<string>(['/', '/clientes', '/fornecedores', '/relatorios']);
@@ -38,7 +38,7 @@ export function rotaTemBarraDeAbas(caminho: string): boolean {
   return ROTAS_COM_BARRA.has(caminho);
 }
 
-const BLOCO = { largura: 148, altura: 96 };
+const BLOCO = { largura: 184, altura: 104 };
 const ALTURA_DO_LEQUE = BLOCO.altura + 12 + tamanho.toqueMinimo + 20;
 const SEMPRE = ReduceMotion.Never; // o app decide sozinho o que fazer com "Reduzir movimento"
 
@@ -248,7 +248,7 @@ function PilulaDoLeque({ progresso, rotulo, Icone, visivel, onPress }: {
     };
   });
   return (
-    <Animated.View style={estilo} pointerEvents={visivel ? 'auto' : 'none'}>
+    <Animated.View style={[styles.celulaPilula, estilo]} pointerEvents={visivel ? 'auto' : 'none'}>
       <Pressable
         onPress={onPress}
         onPressIn={toque.onPressIn}
@@ -260,7 +260,7 @@ function PilulaDoLeque({ progresso, rotulo, Icone, visivel, onPress }: {
       >
         <Animated.View style={[styles.pilula, escala]}>
           <Icone size={18} color={cor.musgo} strokeWidth={2.2} />
-          <Text style={styles.textoPilula} numberOfLines={1}>{rotulo}</Text>
+          <Text style={styles.textoPilula} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{rotulo}</Text>
         </Animated.View>
       </Pressable>
     </Animated.View>
@@ -292,18 +292,19 @@ const styles = StyleSheet.create({
     backgroundColor: cor.musgo, alignItems: 'center', justifyContent: 'center',
     ...sombra.botao,
   },
-  leque: { position: 'absolute', bottom: tamanho.botaoMais + 14, left: 0, right: 0, paddingHorizontal: 16, alignItems: 'center', gap: 12 },
+  leque: { position: 'absolute', bottom: tamanho.botaoMais + 14, left: 0, right: 0, paddingHorizontal: 12, alignItems: 'center', gap: 12 },
   linhaBlocos: { flexDirection: 'row', justifyContent: 'center', gap: 14, width: '100%', maxWidth: BLOCO.largura * 2 + 14 },
   bloco: {
-    flex: 1, minHeight: BLOCO.altura, borderRadius: canto.bloco, padding: 16,
-    justifyContent: 'space-between',
+    minHeight: BLOCO.altura, borderRadius: canto.bloco, padding: 16,
+    alignItems: 'center', justifyContent: 'center', gap: 10,
   },
   celulaBloco: { flex: 1 },
   textoBloco: { fontFamily: fonte.textoForte, fontSize: 18 },
-  linhaPilulas: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
+  linhaPilulas: { flexDirection: 'row', gap: 10, width: '100%', maxWidth: BLOCO.largura * 2 + 14 },
+  celulaPilula: { flex: 1 },
   pilula: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    minHeight: tamanho.toqueMinimo, paddingHorizontal: 16, borderRadius: canto.pilula, backgroundColor: cor.superficie,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    minHeight: tamanho.toqueMinimo, paddingHorizontal: 10, borderRadius: canto.pilula, backgroundColor: cor.superficie,
   },
-  textoPilula: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.musgo },
+  textoPilula: { flexShrink: 1, fontFamily: fonte.textoSemi, fontSize: 15, color: cor.musgo },
 });
