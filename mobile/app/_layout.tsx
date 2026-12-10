@@ -55,7 +55,7 @@ export default function RootLayout() {
           transição padrão do sistema.
         */}
         <Stack.Screen name="index" options={{ contentStyle: { ...comBarra.contentStyle, backgroundColor: cor.fundo } }} />
-        <Stack.Screen name="clientes/index" options={{ animation: 'none', ...comBarra }} />
+        <Stack.Screen name="clientes/index" options={{ animation: 'none', contentStyle: { ...comBarra.contentStyle, backgroundColor: cor.fundo } }} />
         <Stack.Screen name="relatorios/index" options={{ animation: 'none', ...comBarra }} />
         <Stack.Screen name="historico/index" options={{ animation: 'none', ...comBarra }} />
       </Stack>

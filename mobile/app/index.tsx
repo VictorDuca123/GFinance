@@ -1,12 +1,12 @@
-import { Href, useFocusEffect, useRouter } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
-import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Href, useRouter } from 'expo-router';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconArrowIn, IconArrowOut, IconProps, IconUser } from '../src/components/icons';
+import { IconArrowIn, IconArrowOut, IconChevronRight, IconPackage, IconProps, IconUser } from '../src/components/icons';
 import { useSessao } from '../src/components/SessaoProvider';
 import { useEstiloEscala, usePressMotion } from '../src/hooks/usePressMotion';
+import { useBarraDeStatusEscura } from '../src/hooks/useBarraDeStatusEscura';
 import { useReduceMotion } from '../src/hooks/useReduceMotion';
 import { useScreenData } from '../src/hooks/useScreenData';
 import { clientesApi, recebimentosApi, relatoriosApi, saidasApi } from '../src/services/api';
@@ -36,11 +36,7 @@ export default function InicioScreen() {
   const insets = useSafeAreaInsets();
   const reduzir = useReduceMotion();
 
-  // Fundo claro: os ícones da barra de status ficam escuros enquanto o Início estiver na frente.
-  useFocusEffect(useCallback(() => {
-    setStatusBarStyle('dark');
-    return () => setStatusBarStyle('light');
-  }, []));
+  useBarraDeStatusEscura();
 
   const hoje = todayISO();
   const inicioDoMes = `${hoje.slice(0, 8)}01`;
@@ -121,6 +117,8 @@ export default function InicioScreen() {
               onPress={() => router.push('/relatorios')}
             />
           </View>
+
+          <AtalhoPagamentos onPress={() => router.push('/fornecedores' as Href)} />
 
           <UltimosRegistros registros={data?.registros ?? null} />
         </View>
@@ -263,6 +261,33 @@ function UltimosRegistros({ registros }: { registros: Registro[] | null }) {
   );
 }
 
+/** Pagamentos (fornecedores): o módulo que antes era um cartão da tela inicial continua com entrada própria. */
+function AtalhoPagamentos({ onPress }: { onPress: () => void }) {
+  const { onPressIn, onPressOut, progresso } = usePressMotion();
+  const escala = useEstiloEscala(progresso, movimento.escalaToque);
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="button"
+      accessibilityLabel="Pagamentos"
+      accessibilityHint="Abre os fornecedores e o que já foi pago a cada um"
+    >
+      <Animated.View style={[styles.atalho, escala]}>
+        <View style={[styles.iconeRegistro, styles.iconeAtalho]}>
+          <IconPackage size={20} color={cor.saiuTexto} strokeWidth={2.1} />
+        </View>
+        <View style={styles.textosAtalho}>
+          <Text style={styles.tituloAtalho}>Pagamentos</Text>
+          <Text style={styles.subAtalho}>Fornecedores e o que já foi pago</Text>
+        </View>
+        <IconChevronRight size={20} color={cor.iconeInativo} strokeWidth={2.4} />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 /** Perfil: mostra quem entrou e oferece o "Sair" (com confirmação, como antes). */
 function BotaoPerfil() {
   const { usuario, sair } = useSessao();
@@ -337,6 +362,14 @@ const styles = StyleSheet.create({
   barras: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, height: 40, alignSelf: 'flex-end' },
   barra: { width: 12, borderRadius: 6 },
 
+  atalho: {
+    flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72,
+    backgroundColor: cor.superficie, borderRadius: canto.cartao, paddingHorizontal: 16, paddingVertical: 12,
+  },
+  iconeAtalho: { width: 44, height: 44, borderRadius: 22, backgroundColor: cor.saiuFundo },
+  textosAtalho: { flex: 1, gap: 2 },
+  tituloAtalho: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo },
+  subAtalho: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario },
   cartaoRegistros: { backgroundColor: cor.superficie, borderRadius: canto.cartao, paddingHorizontal: 16, paddingVertical: 4 },
   semRegistros: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario, paddingVertical: 16 },
   linhaRegistro: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },

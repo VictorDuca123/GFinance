@@ -1,231 +1,219 @@
 import { Href, Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton } from '../../src/components/BackButton';
-import { Badge } from '../../src/components/Badge';
-import { Button } from '../../src/components/Button';
 import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
-import { FilterChip } from '../../src/components/FilterChip';
-import { FundoMusgo } from '../../src/components/FundoMusgo';
 import { IconClose, IconPlus, IconSearch } from '../../src/components/icons';
-import { ListRow } from '../../src/components/ListRow';
-import { colors, fonts, gutter, radius, shadow, touch } from '../../src/constants/theme';
+import { Chip } from '../../src/components/PecasOpcaoC';
+import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
 import { useDebounce } from '../../src/hooks/useDebounce';
+import { useEstiloEscala, usePressMotion } from '../../src/hooks/usePressMotion';
 import { useScreenData } from '../../src/hooks/useScreenData';
 import { clientesApi } from '../../src/services/api';
+import { canto, cor, espacamentoTitulo, fonte, movimento, tamanho } from '../../src/theme/opcaoC';
 import { Cliente } from '../../src/types';
-import { formatCurrency } from '../../src/utils/format';
-import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
+import { formatCurrency, formatCurrencyCurto } from '../../src/utils/format';
 
-const LARGURA_LARGA = 900;
-const LARGURA_ESTREITA = 600; // abaixo disso o nome fica em cima dos selos
+/*
+ * Clientes (novo visual): título grande, busca de 48, chips "Todos / Devendo / Em dia" com as contagens
+ * e cartões coloridos (amarelo = falta pagar, verde = em dia). Mantém tudo o que havia antes:
+ * busca pelo nome, filtro de quem deve, total pendente, "Novo cliente", puxar para atualizar e os estados vazios.
+ * A busca continua no servidor; o filtro Devendo / Em dia é feito sobre a lista que voltou (para mostrar as contagens).
+ */
 
-function ClientesScreenConteudo() {
+type Filtro = 'todos' | 'devendo' | 'emDia';
+const LARGURA_MAXIMA = 720;
+
+export default function ClientesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const margem = width >= LARGURA_LARGA ? gutter.wide : width >= LARGURA_ESTREITA ? gutter.medium : gutter.narrow;
-  const estreita = width < LARGURA_ESTREITA;
+  useBarraDeStatusEscura();
 
   const [busca, setBusca] = useState('');
-  const [somentePendentes, setSomentePendentes] = useState(false);
+  const [filtro, setFiltro] = useState<Filtro>('todos');
   const termo = useDebounce(busca);
 
-  const { data, loading, error, reload } = useScreenData(
-    () => clientesApi.listar({ busca: termo, somentePendentes }),
-    [termo, somentePendentes],
+  const { data, loading, error, reload } = useScreenData(() => clientesApi.listar({ busca: termo }), [termo]);
+
+  const todos = data?.itens ?? [];
+  const devendo = todos.filter((c) => c.valorPendente > 0);
+  const emDia = todos.filter((c) => c.valorPendente <= 0);
+  const lista = filtro === 'devendo' ? devendo : filtro === 'emDia' ? emDia : todos;
+
+  const novoCliente = () => router.push('/clientes/novo' as Href);
+  const limparTudo = () => { setBusca(''); setFiltro('todos'); };
+  const abrir = (c: Cliente) => router.push({ pathname: '/clientes/[id]', params: { id: String(c.id) } });
+
+  // Sem resposta da API o total não mostra número (nem fica "carregando" para sempre).
+  const total = data
+    ? data.totalGeralPendente > 0 ? `${formatCurrencyCurto(data.totalGeralPendente)} a receber no total` : 'Ninguém devendo'
+    : error ? 'Total pendente indisponível agora' : ' ';
+  const totalFalado = data ? `Total pendente de todos os clientes: ${formatCurrency(data.totalGeralPendente)}` : total;
+
+  const cabecalho = (
+    <View style={styles.cabecalho}>
+      <View style={styles.linhaTitulo}>
+        <View style={styles.textosTitulo}>
+          <Text style={styles.titulo} accessibilityRole="header">Clientes</Text>
+          <Text style={styles.total} accessible accessibilityLabel={totalFalado}>{total}</Text>
+        </View>
+        <BotaoNovo onPress={novoCliente} />
+      </View>
+
+      <View style={styles.busca}>
+        <IconSearch size={20} color={cor.textoSecundario} strokeWidth={2.2} />
+        <TextInput
+          value={busca}
+          onChangeText={setBusca}
+          placeholder="Buscar cliente"
+          placeholderTextColor={cor.textoSecundario}
+          accessibilityLabel="Buscar cliente pelo nome"
+          returnKeyType="search"
+          autoCorrect={false}
+          maxLength={150}
+          style={styles.campoBusca}
+        />
+        {!!busca && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Limpar busca"
+            onPress={() => setBusca('')}
+            hitSlop={6}
+            style={styles.limpar}
+          >
+            <IconClose size={18} color={cor.textoSecundario} strokeWidth={2.4} />
+          </Pressable>
+        )}
+      </View>
+
+      <View style={styles.filtros} accessibilityRole="radiogroup" accessibilityLabel="Filtrar clientes">
+        <Chip rotulo={data ? `Todos ${todos.length}` : 'Todos'} selecionado={filtro === 'todos'} onPress={() => setFiltro('todos')} />
+        <Chip rotulo={data ? `Devendo ${devendo.length}` : 'Devendo'} selecionado={filtro === 'devendo'} onPress={() => setFiltro('devendo')} />
+        <Chip rotulo={data ? `Em dia ${emDia.length}` : 'Em dia'} selecionado={filtro === 'emDia'} onPress={() => setFiltro('emDia')} />
+      </View>
+    </View>
   );
 
-  // Sem busca e sem filtro, lista vazia quer dizer que ainda não há nenhum cliente cadastrado.
-  const semFiltro = !termo.trim() && !somentePendentes;
-  // "Quem vai fazer essa alteração?" aparece ao salvar o cadastro, não antes.
-  const novoCliente = () => router.push('/clientes/novo' as Href);
-  const limparTudo = () => {
-    setBusca('');
-    setSomentePendentes(false);
-  };
-  // Sem resposta da API o total não mostra número (nem fica "carregando" para sempre).
-  const totalVisivel = data ? formatCurrency(data.totalGeralPendente) : error ? 'Indisponível' : '…';
-  const totalFalado = data
-    ? `Total pendente de todos os clientes: ${formatCurrency(data.totalGeralPendente)}`
-    : error ? 'Total pendente indisponível agora' : 'Carregando o total pendente';
-  const abrir = (c: Cliente) => router.push({ pathname: '/clientes/[id]', params: { id: String(c.id) } });
+  let vazio = null;
+  if (loading && !data) vazio = <Esqueleto linhas={5} />;
+  else if (error && !data) vazio = <EstadoErro mensagem={error} onRetry={reload} />;
+  else if (data && lista.length === 0) {
+    vazio = !termo.trim() && filtro === 'todos' ? (
+      <EstadoVazio
+        titulo="Nenhum cliente ainda"
+        texto="Cadastre o primeiro cliente para começar a registrar entradas."
+        acao={{ rotulo: 'Cadastrar cliente', onPress: novoCliente, icone: (c) => <IconPlus size={22} color={c} strokeWidth={3} /> }}
+      />
+    ) : termo.trim() ? (
+      <EstadoVazio
+        titulo="Nenhum cliente encontrado"
+        texto={filtro === 'todos' ? 'Confira o nome digitado na busca.' : 'Ninguém com esse nome neste filtro. Confira o nome ou mostre todos.'}
+        acao={{ rotulo: 'Limpar busca', onPress: limparTudo }}
+      />
+    ) : filtro === 'devendo' ? (
+      <EstadoVazio titulo="Ninguém devendo" texto="Todos os clientes estão em dia." acao={{ rotulo: 'Mostrar todos', onPress: limparTudo }} />
+    ) : (
+      <EstadoVazio titulo="Ninguém em dia" texto="Todos os clientes têm algum valor pendente." acao={{ rotulo: 'Mostrar todos', onPress: limparTudo }} />
+    );
+  }
 
   return (
     <View style={styles.tela}>
-      <Stack.Screen options={{ headerShown: false, title: 'Clientes' }} />
-      <FundoMusgo />
-
-      <View style={[styles.conteudo, { paddingHorizontal: margem, paddingTop: insets.top + 24 }]}>
-        <View style={styles.linhaTitulo}>
-          <BackButton />
-          <Text style={styles.titulo} accessibilityRole="header">Clientes</Text>
-        </View>
-
-        <View style={styles.linhaBusca}>
-          <View style={styles.busca}>
-            <IconSearch size={24} color={colors.muted} strokeWidth={2.2} />
-            <TextInput
-              value={busca}
-              onChangeText={setBusca}
-              placeholder="Buscar cliente pelo nome"
-              // O texto de exemplo é o único rótulo visível da busca: usa muted para ter contraste de leitura.
-              placeholderTextColor={colors.muted}
-              accessibilityLabel="Buscar cliente pelo nome"
-              returnKeyType="search"
-              autoCorrect={false}
-              maxLength={150}
-              style={styles.campoBusca}
-            />
-            {!!busca && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Limpar busca"
-                onPress={() => setBusca('')}
-                hitSlop={8}
-                style={({ pressed }) => [styles.limpar, pressed && styles.limparPressionado]}
-              >
-                <IconClose size={22} color={colors.muted} strokeWidth={2.4} />
-              </Pressable>
-            )}
-          </View>
-          <View style={styles.novo}>
-            <Button
-              label="Novo cliente"
-              icon={(cor) => <IconPlus size={22} color={cor} strokeWidth={3} />}
-              onPress={novoCliente}
-              elevated
-            />
-          </View>
-        </View>
-
-        <View style={styles.linhaFiltros}>
-          <View style={styles.filtros} accessibilityRole="radiogroup" accessibilityLabel="Filtrar clientes">
-            <FilterChip rotulo="Todos" ativo={!somentePendentes} onPress={() => setSomentePendentes(false)} />
-            <FilterChip rotulo="Só com valor pendente" ativo={somentePendentes} onPress={() => setSomentePendentes(true)} />
-          </View>
-          <View style={styles.total} accessible accessibilityLabel={totalFalado}>
-            <Text style={styles.rotuloTotal}>Total pendente</Text>
-            <Text style={[styles.valorTotal, !data && styles.valorSemDado]}>{totalVisivel}</Text>
-          </View>
-        </View>
-
-        <View style={styles.lista}>
-          {loading && !data ? (
-            <Esqueleto linhas={5} />
-          ) : error ? (
-            <EstadoErro mensagem={error} onRetry={reload} />
-          ) : data && data.itens.length === 0 ? (
-            semFiltro ? (
-              <EstadoVazio
-                titulo="Nenhum cliente ainda"
-                texto="Cadastre o primeiro cliente para começar a registrar entradas."
-                acao={{
-                  rotulo: 'Cadastrar cliente',
-                  onPress: novoCliente,
-                  icone: (cor) => <IconPlus size={22} color={cor} strokeWidth={3} />,
-                }}
-              />
-            ) : termo.trim() ? (
-              <EstadoVazio
-                titulo="Nenhum cliente encontrado"
-                texto={somentePendentes
-                  ? 'Nenhum cliente com valor pendente tem esse nome. Confira o nome ou mostre todos.'
-                  : 'Confira o nome digitado na busca.'}
-                acao={{ rotulo: 'Limpar busca', onPress: limparTudo }}
-              />
-            ) : (
-              <EstadoVazio
-                titulo="Nenhum cliente com valor pendente"
-                texto="Todos os clientes estão em dia."
-                acao={{ rotulo: 'Mostrar todos', onPress: limparTudo }}
-              />
-            )
-          ) : (
-            <FlatList
-              data={data?.itens ?? []}
-              keyExtractor={(c) => String(c.id)}
-              contentContainerStyle={[styles.itens, { paddingBottom: 24 + insets.bottom }]}
-              keyboardShouldPersistTaps="handled"
-              // Puxar para baixo atualiza; o mesmo indicador aparece enquanto a busca nova carrega.
-              refreshing={loading && !!data}
-              onRefresh={reload}
-              renderItem={({ item }) => <LinhaCliente cliente={item} empilhar={estreita} onPress={() => abrir(item)} />}
-            />
-          )}
-        </View>
-      </View>
+      <Stack.Screen options={{ title: 'Clientes' }} />
+      <FlatList
+        data={vazio ? [] : lista}
+        keyExtractor={(c) => String(c.id)}
+        ListHeaderComponent={cabecalho}
+        ListEmptyComponent={vazio ?? undefined}
+        contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 12 }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        // Puxar para baixo atualiza; o mesmo indicador aparece enquanto a busca nova carrega.
+        refreshing={loading && !!data}
+        onRefresh={reload}
+        renderItem={({ item }) => <CartaoCliente cliente={item} onPress={() => abrir(item)} />}
+      />
     </View>
   );
 }
 
-/** Linha do canvas: nome numa coluna de 300 dp e, ao lado, os selos "recebido" e "pendente" empilhados. */
-function LinhaCliente({ cliente, empilhar, onPress }: { cliente: Cliente; empilhar: boolean; onPress: () => void }) {
-  const recebido = cliente.totalRecebido > 0;
-  const pendente = cliente.valorPendente > 0;
-  const partes = [
-    recebido && `${formatCurrency(cliente.totalRecebido)} recebido`,
-    pendente && `${formatCurrency(cliente.valorPendente)} pendente`,
-    !recebido && !pendente && 'Nenhuma entrada ainda',
-  ].filter(Boolean);
-
+/** Cartão do cliente: amarelo se falta pagar (com o valor), verde se está em dia. Encolhe ao tocar. */
+function CartaoCliente({ cliente, onPress }: { cliente: Cliente; onPress: () => void }) {
+  const { onPressIn, onPressOut, progresso } = usePressMotion();
+  const escala = useEstiloEscala(progresso, movimento.escalaToque);
+  const deve = cliente.valorPendente > 0;
+  const semEntrada = !deve && cliente.totalRecebido <= 0;
+  const legenda = deve ? 'falta pagar' : semEntrada ? 'nenhuma entrada ainda' : 'tudo pago';
+  const texto = deve ? cor.receberTexto : cor.entrouTexto;
+  const falado = deve
+    ? `${cliente.nome}. Falta pagar ${formatCurrency(cliente.valorPendente)}`
+    : `${cliente.nome}. Em dia${semEntrada ? ', nenhuma entrada ainda' : `, ${formatCurrency(cliente.totalRecebido)} recebido`}`;
   return (
-    <ListRow label={`${cliente.nome}. ${partes.join(', ')}`} hint="Abre os detalhes do cliente" onPress={onPress}>
-      <Text style={[styles.nome, empilhar && styles.nomeEmpilhado]} numberOfLines={2}>{cliente.nome}</Text>
-      <View style={styles.selos}>
-        {recebido && <Badge tipo="recebido" valor={cliente.totalRecebido} />}
-        {pendente && <Badge tipo="pendente" valor={cliente.valorPendente} />}
-        {!recebido && !pendente && <Badge tipo="neutro" texto="Nenhuma entrada ainda" />}
-      </View>
-    </ListRow>
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="button"
+      accessibilityLabel={falado}
+      accessibilityHint="Abre os detalhes do cliente"
+    >
+      <Animated.View style={[styles.cartao, { backgroundColor: deve ? cor.receberFundo : cor.entrouFundo }, escala]}>
+        <View style={styles.textosCartao}>
+          <Text style={[styles.nome, { color: texto }]} numberOfLines={2}>{cliente.nome}</Text>
+          <Text style={[styles.legenda, { color: texto }]}>{legenda}</Text>
+        </View>
+        <Text style={[styles.valor, { color: texto }]} numberOfLines={1}>
+          {deve ? formatCurrencyCurto(cliente.valorPendente) : 'Em dia'}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function BotaoNovo({ onPress }: { onPress: () => void }) {
+  const { onPressIn, onPressOut, progresso } = usePressMotion();
+  const escala = useEstiloEscala(progresso, movimento.escalaToque);
+  return (
+    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} accessibilityRole="button" accessibilityLabel="Novo cliente">
+      <Animated.View style={[styles.novo, escala]}>
+        <IconPlus size={18} color={cor.sobreEscuro} strokeWidth={3} />
+        <Text style={styles.textoNovo}>Novo</Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: colors.forest },
-  conteudo: { flex: 1, width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 18 },
+  tela: { flex: 1, backgroundColor: cor.fundo },
+  conteudo: { width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32, gap: 10 },
 
-  linhaTitulo: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  titulo: { flex: 1, fontFamily: fonts.heavy, fontSize: 32, color: colors.onDark },
+  cabecalho: { gap: 14, paddingBottom: 4 },
+  linhaTitulo: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12 },
+  textosTitulo: { flex: 1, gap: 2 },
+  titulo: { fontFamily: fonte.tituloForte, fontSize: 40, lineHeight: 46, letterSpacing: espacamentoTitulo(40), color: cor.musgo },
+  total: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.textoSecundario },
+  novo: {
+    height: tamanho.toqueMinimo, borderRadius: canto.pilula, backgroundColor: cor.musgo,
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16,
+  },
+  textoNovo: { fontFamily: fonte.textoForte, fontSize: 15, color: cor.sobreEscuro },
 
-  linhaBusca: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16 },
   busca: {
-    flexGrow: 1, flexBasis: 320,
+    height: tamanho.busca, borderRadius: canto.pilula, backgroundColor: cor.superficie,
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 8,
+  },
+  campoBusca: { flex: 1, height: tamanho.busca, fontFamily: fonte.textoMedio, fontSize: 16, color: cor.musgo },
+  limpar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: cor.tecla },
+
+  filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+
+  cartao: {
+    borderRadius: canto.cartao, paddingVertical: 16, paddingHorizontal: 20, minHeight: 76,
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    // 60 dp, a mesma altura do botão "Novo cliente" ao lado (o canvas usa 56 nos dois).
-    minHeight: 60, borderRadius: radius.button, paddingHorizontal: 24,
-    backgroundColor: colors.surface, ...shadow.floating,
   },
-  campoBusca: { flex: 1, minHeight: touch, fontFamily: fonts.semibold, fontSize: 19, color: colors.ink },
-  // 40 dp visíveis + 8 dp de folga em volta = 56 dp de área de toque.
-  limpar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
-  limparPressionado: { backgroundColor: colors.pressedRow },
-  novo: { flexShrink: 0 },
-
-  linhaFiltros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 6 },
-  filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  total: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rotuloTotal: { fontFamily: fonts.bold, fontSize: 16, color: colors.onDark },
-  valorTotal: {
-    fontFamily: fonts.heavy, fontSize: 18, color: colors.ink, fontVariant: ['tabular-nums'],
-    backgroundColor: colors.pendingBg, borderRadius: 18, paddingVertical: 4, paddingHorizontal: 12, overflow: 'hidden',
-  },
-  valorSemDado: { fontFamily: fonts.semibold, fontSize: 16, backgroundColor: colors.glassLight, color: colors.onDark },
-
-  lista: { flex: 1, marginTop: 6 },
-  itens: { gap: 12, paddingTop: 4 },
-  // Encolhe se faltar espaço (iPhone deitado, tela dividida no iPad); com espaço, fica nos 300 do canvas.
-  nome: { width: 300, flexShrink: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.ink },
-  nomeEmpilhado: { width: '100%' },
-  selos: { gap: 6, alignItems: 'flex-start' },
+  textosCartao: { flex: 1, gap: 2 },
+  nome: { fontFamily: fonte.textoForte, fontSize: 17 },
+  legenda: { fontFamily: fonte.textoMedio, fontSize: 15, opacity: 0.8 },
+  valor: { fontFamily: fonte.tituloForte, fontSize: 24, letterSpacing: espacamentoTitulo(24), fontVariant: ['tabular-nums'] },
 });
-
-/** Aberta pela transição em círculo da tela inicial: fade de entrada e de saída por cima do fundo musgo. */
-export default function ClientesScreen() {
-  return (
-    <EntradaPorCirculo>
-      <ClientesScreenConteudo />
-    </EntradaPorCirculo>
-  );
-}

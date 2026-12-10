@@ -1,8 +1,8 @@
-import { Stack, useFocusEffect } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
-import { ReactNode, useCallback } from 'react';
+import { Stack } from 'expo-router';
+import { ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBarraDeStatusEscura } from '../hooks/useBarraDeStatusEscura';
 import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
 import { mostrarDigitado, Tecla } from './NumericKeypad';
 import { BotaoPrincipal, BotaoVoltar, Teclado } from './PecasOpcaoC';
@@ -44,11 +44,7 @@ interface Props {
 export function TelaDeValor(p: Props) {
   const insets = useSafeAreaInsets();
 
-  // Fundo claro: ícones da barra de status escuros enquanto esta tela estiver na frente.
-  useFocusEffect(useCallback(() => {
-    setStatusBarStyle('dark');
-    return () => setStatusBarStyle('light');
-  }, []));
+  useBarraDeStatusEscura();
 
   const valor = `R$ ${p.valorTxt ? mostrarDigitado(p.valorTxt) : '0'}`;
 
