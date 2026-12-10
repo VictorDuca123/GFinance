@@ -1,6 +1,6 @@
 import { Href, usePathname, useRouter } from 'expo-router';
 import { ReactNode, useEffect, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   interpolate, ReduceMotion, SharedValue, useAnimatedStyle, useSharedValue, withSpring, withTiming,
 } from 'react-native-reanimated';
@@ -44,6 +44,7 @@ export function BarraDeAbas() {
   const caminho = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width: largura } = useWindowDimensions();
   const reduzir = useReduceMotion();
   const [aberto, setAberto] = useState(false);
   const progresso = useSharedValue(0); // 0 = fechado, 1 = leque aberto
@@ -100,7 +101,8 @@ export function BarraDeAbas() {
         />
       </Animated.View>
 
-      <View style={[styles.barra, { paddingBottom: insets.bottom, height: ALTURA_DA_BARRA + insets.bottom }]}>
+      {/* No iPad as abas ficam juntas no meio (até 640 de largura), sem se espalhar pela tela toda. */}
+      <View style={[styles.barra, { paddingBottom: insets.bottom, height: ALTURA_DA_BARRA + insets.bottom, paddingHorizontal: Math.max(8, (largura - 640) / 2) }]}>
         {ABAS_ESQUERDA.map((a) => <BotaoAba key={a.rota} aba={a} ativa={a.rota === caminho} onPress={() => irPara(a.rota)} />)}
         {/* Vaga do "+": o botão fica na camada de cima, para ser tocável inteiro (inclusive a parte acima da barra). */}
         <View style={styles.vaga} />
@@ -128,7 +130,9 @@ export function BarraDeAbas() {
 function BotaoAba({ aba, ativa, onPress }: { aba: Aba; ativa: boolean; onPress: () => void }) {
   const { onPressIn, onPressOut, progresso } = usePressMotion();
   const escala = useEstiloEscala(progresso, movimento.escalaToque);
-  const corAba = ativa ? cor.musgo : cor.iconeInativo;
+  const corIcone = ativa ? cor.musgo : cor.iconeInativo;
+  // Texto inativo um tom mais escuro que o ícone: #9AA095 tem contraste baixo demais para letra de 11 (WCAG 4,5:1).
+  const corTexto = ativa ? cor.musgo : cor.textoSecundario;
   return (
     <Pressable
       style={styles.aba}
@@ -140,8 +144,9 @@ function BotaoAba({ aba, ativa, onPress }: { aba: Aba; ativa: boolean; onPress: 
       accessibilityLabel={aba.rotulo}
     >
       <Animated.View style={[styles.conteudoAba, escala]}>
-        <aba.Icone size={24} color={corAba} strokeWidth={ativa ? 2.4 : 2} />
-        <Text style={[styles.rotuloAba, { color: corAba }, ativa && styles.rotuloAtivo]} numberOfLines={1}>{aba.rotulo}</Text>
+        <aba.Icone size={24} color={corIcone} strokeWidth={ativa ? 2.4 : 2} />
+        {/* Como na barra do iOS: o rótulo cresce pouco com letras maiores, para a barra não quebrar. */}
+        <Text style={[styles.rotuloAba, { color: corTexto }, ativa && styles.rotuloAtivo]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{aba.rotulo}</Text>
       </Animated.View>
     </Pressable>
   );

@@ -194,16 +194,16 @@ const styles = StyleSheet.create({
   titulo: { fontFamily: fonte.tituloForte, fontSize: 40, lineHeight: 46, letterSpacing: espacamentoTitulo(40), color: cor.musgo },
   total: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.textoSecundario },
   novo: {
-    height: tamanho.toqueMinimo, borderRadius: canto.pilula, backgroundColor: cor.musgo,
+    minHeight: tamanho.toqueMinimo, borderRadius: canto.pilula, backgroundColor: cor.musgo,
     flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16,
   },
   textoNovo: { fontFamily: fonte.textoForte, fontSize: 15, color: cor.sobreEscuro },
 
   busca: {
-    height: tamanho.busca, borderRadius: canto.pilula, backgroundColor: cor.superficie,
+    minHeight: tamanho.busca, borderRadius: canto.pilula, backgroundColor: cor.superficie,
     flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 8,
   },
-  campoBusca: { flex: 1, height: tamanho.busca, fontFamily: fonte.textoMedio, fontSize: 16, color: cor.musgo },
+  campoBusca: { flex: 1, minHeight: tamanho.busca, fontFamily: fonte.textoMedio, fontSize: 16, color: cor.musgo },
   limpar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: cor.tecla },
 
   filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

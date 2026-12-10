@@ -133,14 +133,14 @@ function TeclaC({ tecla: t, onTecla, onLimpar }: { tecla: Tecla; onTecla: (t: Te
 
 const styles = StyleSheet.create({
   chip: {
-    height: tamanho.chip, borderRadius: canto.pilula, paddingHorizontal: 14,
+    minHeight: tamanho.chip, borderRadius: canto.pilula, paddingHorizontal: 14, paddingVertical: 6,
     flexDirection: 'row', alignItems: 'center', gap: 6,
   },
   chipErro: { borderWidth: 2, borderColor: cor.negativo },
   textoChip: { fontFamily: fonte.textoSemi, fontSize: 15, maxWidth: 200 },
 
   principal: {
-    height: tamanho.botaoPrincipal, borderRadius: canto.pilula, backgroundColor: cor.musgo,
+    minHeight: tamanho.botaoPrincipal, borderRadius: canto.pilula, backgroundColor: cor.musgo, paddingVertical: 12,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24,
   },
   principalInativo: { backgroundColor: '#E2E5DE' },
