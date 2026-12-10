@@ -17,11 +17,12 @@ import { aplicarTecla, NumericKeypad, Tecla, ValueDisplay } from '../../src/comp
 import { FaseEnvio, SaveConfirmation } from '../../src/components/SaveConfirmation';
 import { colors, fonts, gutter, radius, shadow } from '../../src/constants/theme';
 import { useChaveIdempotencia } from '../../src/hooks/useChaveIdempotencia';
+import { apagarRascunho, useRascunho } from '../../src/hooks/useRascunho';
 import { useResponsavelDaOperacao } from '../../src/hooks/useResponsavelDaOperacao';
 import { fornecedoresApi, saidasApi } from '../../src/services/api';
 import { CAMPOS_SAIDA, errosDoFormulario } from '../../src/services/contrato';
 import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
-import { Fornecedor, Responsavel } from '../../src/types';
+import { Fornecedor, ID, Responsavel } from '../../src/types';
 import { formatCurrency, formatDate, parseMoney, todayISO } from '../../src/utils/format';
 import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
 
@@ -45,6 +46,10 @@ interface Envio {
 
 
 const LARGURA_DUAS_COLUNAS = 1000;
+
+interface RascunhoSaida {
+  fornecedorId: ID | null; descricao: string; valorTxt: string; dataISO: string; tocouValor: boolean;
+}
 
 function NovaSaidaScreenConteudo() {
   const voltar = useVoltar();
@@ -71,6 +76,21 @@ function NovaSaidaScreenConteudo() {
   const [errosServidor, setErrosServidor] = useState<Partial<Record<CampoForm, string>>>({});
   const limparErro = (c: CampoForm) => errosServidor[c] && setErrosServidor((e) => ({ ...e, [c]: undefined }));
   const escolherData = (iso: string) => { setDataISO(iso); limparErro('data'); };
+
+  // Rascunho: se o iOS fechar o app em segundo plano, o formulário volta como estava.
+  useRascunho<RascunhoSaida>('rascunho.saida', {
+    dados: envio === null && (fornecedor || valorTxt || descricao.trim())
+      ? { fornecedorId: fornecedor?.id ?? null, descricao, valorTxt, dataISO, tocouValor }
+      : null,
+    podeRestaurar: !fornecedorId,
+    restaurar: (r) => {
+      setDescricao(r.descricao);
+      setValorTxt(r.valorTxt);
+      setDataISO(r.dataISO);
+      setTocouValor(r.tocouValor);
+      if (r.fornecedorId !== null) fornecedoresApi.obter(r.fornecedorId).then(setFornecedor).catch(() => undefined);
+    },
+  });
 
   const hoje = todayISO();
   const ontem = ontemISO();
@@ -113,6 +133,7 @@ function NovaSaidaScreenConteudo() {
         chave,
       );
       setEnvio({ ...pedido, valor: salvo.valor, data: salvo.data, fase: 'ok' });
+      apagarRascunho('rascunho.saida');
       AccessibilityInfo.announceForAccessibility('Saída registrada com sucesso');
     } catch (e) {
       if (foiFalhaDeRede(e)) idempotencia.falhouPorRede();

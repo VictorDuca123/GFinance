@@ -1,6 +1,7 @@
 import { MODULOS_REAIS, Modulo } from '../constants/config';
 import * as real from './httpApi';
 import * as mock from './mockApi';
+import { apagarTodosOsRascunhos } from '../hooks/useRascunho';
 import { ativarModoDemo, desativarModoDemo, ehAcessoDeDemonstracao, modoDemoAtivo } from './modoDemo';
 
 /**
@@ -42,6 +43,7 @@ export const authApi: typeof real.authApi = {
       await authBase.sair();
     } finally {
       desativarModoDemo();
+      await apagarTodosOsRascunhos();
     }
   },
   quemSouEu: () => authBase.quemSouEu(),

@@ -16,11 +16,12 @@ import { aplicarTecla, NumericKeypad, Tecla, ValueDisplay } from '../../src/comp
 import { FaseEnvio, SaveConfirmation } from '../../src/components/SaveConfirmation';
 import { colors, fonts, gutter, radius, shadow } from '../../src/constants/theme';
 import { useChaveIdempotencia } from '../../src/hooks/useChaveIdempotencia';
+import { apagarRascunho, useRascunho } from '../../src/hooks/useRascunho';
 import { useResponsavelDaOperacao } from '../../src/hooks/useResponsavelDaOperacao';
 import { clientesApi, recebimentosApi } from '../../src/services/api';
 import { CAMPOS_RECEBIMENTO, errosDoFormulario } from '../../src/services/contrato';
 import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
-import { Cliente, Responsavel } from '../../src/types';
+import { Cliente, ID, Responsavel } from '../../src/types';
 import { formatCurrency, formatDate, parseMoney, todayISO } from '../../src/utils/format';
 import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
 
@@ -52,6 +53,10 @@ function resumoDoEnvio(e: Envio) {
   return `${partes.join(' + ')} de ${e.cliente.nome}`;
 }
 
+interface RascunhoRecebimento {
+  clienteId: ID | null; campo: Campo; valorTxt: string; pendenteTxt: string; dataISO: string; info: string; tocouValor: boolean;
+}
+
 function NovoRecebimentoScreenConteudo() {
   const voltar = useVoltar();
   const insets = useSafeAreaInsets();
@@ -75,6 +80,24 @@ function NovoRecebimentoScreenConteudo() {
   const [errosServidor, setErrosServidor] = useState<Partial<Record<CampoForm, string>>>({});
   const limparErro = (c: CampoForm) => errosServidor[c] && setErrosServidor((e) => ({ ...e, [c]: undefined }));
   const escolherData = (iso: string) => { setDataISO(iso); limparErro('data'); };
+
+  // Rascunho: se o iOS fechar o app em segundo plano, o formulário volta como estava.
+  useRascunho<RascunhoRecebimento>('rascunho.recebimento', {
+    dados: envio === null && (cliente || valorTxt || pendenteTxt || info.trim())
+      ? { clienteId: cliente?.id ?? null, campo, valorTxt, pendenteTxt, dataISO, info, tocouValor }
+      : null,
+    podeRestaurar: !clienteId,
+    restaurar: (r) => {
+      setCampo(r.campo);
+      setValorTxt(r.valorTxt);
+      setPendenteTxt(r.pendenteTxt);
+      setDataISO(r.dataISO);
+      setInfo(r.info);
+      setTocouValor(r.tocouValor);
+      // O cliente vem do servidor de novo (o pendente pode ter mudado). Se falhar, a pessoa escolhe de novo.
+      if (r.clienteId !== null) clientesApi.obter(r.clienteId).then(setCliente).catch(() => undefined);
+    },
+  });
 
   useEffect(() => {
     if (clienteId) {
@@ -160,6 +183,7 @@ function NovoRecebimentoScreenConteudo() {
       // O saldo vem do servidor; se a consulta falhar, não mostramos número.
       const saldo = await clientesApi.obter(pedido.cliente.id).then((c) => c.valorPendente).catch(() => null);
       setEnvio({ ...pedido, valor: salvo.valor, pendente: salvo.pendenteLancado, data: salvo.data, saldo, fase: 'ok' });
+      apagarRascunho('rascunho.recebimento');
       AccessibilityInfo.announceForAccessibility('Entrada registrada com sucesso');
     } catch (e) {
       if (foiFalhaDeRede(e)) idempotencia.falhouPorRede();
