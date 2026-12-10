@@ -8,26 +8,28 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEstiloEscala, usePressMotion } from '../hooks/usePressMotion';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { canto, cor, fonte, movimento, sombra, tamanho } from '../theme/opcaoC';
-import { IconArrowIn, IconArrowOut, IconChart, IconHistory, IconHome, IconPlus, IconProps, IconUsers } from './icons';
+import { IconArrowIn, IconArrowOut, IconChart, IconHome, IconPackage, IconPlus, IconProps, IconUsers } from './icons';
 
 /*
- * Barra de abas inferior (novo visual): Início, Clientes, [+], Relatórios, Histórico.
+ * Barra de abas inferior (novo visual): Início, Clientes, [+], Pagamentos, Relatórios.
+ * O Histórico fica no menu de três tracinhos do Início (MenuSuperior), junto com o Sair.
  * Aparece só nas quatro telas principais. As abas trocam de tela sem animação de abertura; o "+" do meio
  * gira 45° e abre em leque "Entrada" e "Saída". Tocar fora fecha.
  * Com "Reduzir movimento" do iOS: sem escala, sem giro e sem leque; as ações só aparecem com um fade curto.
  */
 
-type Aba = { rota: '/' | '/clientes' | '/relatorios' | '/historico'; rotulo: string; Icone: (p: IconProps) => ReactNode };
+type Aba = { rota: '/' | '/clientes' | '/fornecedores' | '/relatorios'; rotulo: string; Icone: (p: IconProps) => ReactNode };
 
 const ABAS_ESQUERDA: Aba[] = [
   { rota: '/', rotulo: 'Início', Icone: IconHome },
   { rota: '/clientes', rotulo: 'Clientes', Icone: IconUsers },
 ];
 const ABAS_DIREITA: Aba[] = [
+  // "Pagamentos" é o texto da tela; a rota e a API continuam "fornecedores".
+  { rota: '/fornecedores', rotulo: 'Pagamentos', Icone: IconPackage },
   { rota: '/relatorios', rotulo: 'Relatórios', Icone: IconChart },
-  { rota: '/historico', rotulo: 'Histórico', Icone: IconHistory },
 ];
-const ROTAS_COM_BARRA = new Set<string>(['/', '/clientes', '/relatorios', '/historico']);
+const ROTAS_COM_BARRA = new Set<string>(['/', '/clientes', '/fornecedores', '/relatorios']);
 
 /** Altura da barra sem a área segura de baixo: as telas com barra reservam este espaço + insets.bottom. */
 export const ALTURA_DA_BARRA = tamanho.alturaBarraAbas;

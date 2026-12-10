@@ -1,7 +1,6 @@
 import { Href, Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
-import { BotaoVoltar } from '../../src/components/PecasOpcaoC';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge } from '../../src/components/Badge';
@@ -48,7 +47,6 @@ function PagamentosScreenConteudo() {
 
       <View style={[styles.conteudo, { paddingHorizontal: margem, paddingTop: insets.top + 24 }]}>
         <View style={styles.linhaTitulo}>
-          <BotaoVoltar />
           <Text style={styles.titulo} accessibilityRole="header">Pagamentos</Text>
         </View>
 

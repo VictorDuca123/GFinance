@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
+import { BotaoVoltar } from '../../src/components/PecasOpcaoC';
 import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
 import {
   ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, useWindowDimensions, View,
@@ -85,6 +86,7 @@ function HistoricoScreenConteudo() {
 
       <View style={[styles.conteudo, { paddingHorizontal: margem, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.linhaTitulo}>
+          <BotaoVoltar />
           <Text style={styles.titulo} accessibilityRole="header">Histórico</Text>
         </View>
 

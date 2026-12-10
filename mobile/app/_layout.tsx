@@ -50,15 +50,15 @@ export default function RootLayout() {
         }}
       >
         {/*
-          Abas (Clientes, Relatórios, Histórico): trocam sem animação. As outras telas são empilhadas com a
+          Abas (Clientes, Pagamentos, Relatórios): trocam sem animação. As outras telas são empilhadas com a
           transição padrão do sistema.
         */}
         <Stack.Screen name="index" options={comBarra} />
         <Stack.Screen name="clientes/index" options={{ animation: 'none', ...comBarra }} />
         <Stack.Screen name="relatorios/index" options={{ animation: 'none', ...comBarra }} />
-        <Stack.Screen name="historico/index" options={{ animation: 'none', ...comBarra }} />
+        <Stack.Screen name="fornecedores/index" options={{ animation: 'none', ...comBarra }} />
       </Stack>
-      {/* Barra de abas (novo visual): só aparece em Início, Clientes, Relatórios e Histórico. */}
+      {/* Barra de abas (novo visual): só aparece em Início, Clientes, Pagamentos e Relatórios. */}
       <BarraDeAbas />
     </IdentificacaoProvider>
     </SessaoProvider>

@@ -115,3 +115,5 @@ export const IconCash = (p: IconProps) => (
 export const IconHome = (p: IconProps) => (
   <Base {...p}><Path d="M3.5 10.5L12 3.5l8.5 7" /><Path d="M5.5 9v10.5h13V9" /><Path d="M10 19.5v-5h4v5" /></Base>
 );
+/** Três tracinhos: abre o menu do topo (Histórico e Sair). */
+export const IconMenu = (p: IconProps) => <Base {...p}><Path d="M4.5 7h15M4.5 12h15M4.5 17h15" /></Base>;

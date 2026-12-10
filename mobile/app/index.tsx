@@ -1,10 +1,10 @@
 import { Href, useRouter } from 'expo-router';
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IconArrowIn, IconArrowOut, IconChevronRight, IconPackage, IconProps, IconUser } from '../src/components/icons';
-import { useSessao } from '../src/components/SessaoProvider';
+import { IconArrowIn, IconArrowOut, IconProps } from '../src/components/icons';
+import { MenuSuperior } from '../src/components/MenuSuperior';
 import { useEstiloEscala, usePressMotion } from '../src/hooks/usePressMotion';
 import { useBarraDeStatusEscura } from '../src/hooks/useBarraDeStatusEscura';
 import { useReduceMotion } from '../src/hooks/useReduceMotion';
@@ -19,11 +19,12 @@ import { formatCurrencyCurto, todayISO } from '../src/utils/format';
  * - Título: quanto o mês rendeu (entrou - saiu), comparado com o mês anterior; o valor "rola" do zero ao abrir.
  * - Grade 2x2: Entrou (abre as entradas), Saiu (abre Pagamentos), A receber (abre Clientes) e Relatórios.
  * - Últimos registros do mês (entradas e saídas).
- * - Perfil: mostra quem entrou e o "Sair" (que antes ficava no topo da tela inicial).
+ * - Menu de três tracinhos (topo): Histórico e Sair.
  */
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const ULTIMOS_REGISTROS = 4;
+const ALTURA_DO_BLOCO = 164;
 const LARGURA_MAXIMA = 720;
 
 const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -78,7 +79,7 @@ export default function InicioScreen() {
         <View style={styles.coluna}>
           <View style={styles.topo}>
             <Text style={styles.marca} accessibilityRole="header">GFinance</Text>
-            <BotaoPerfil />
+            <MenuSuperior />
           </View>
 
           {error && !data ? (
@@ -130,8 +131,6 @@ export default function InicioScreen() {
               onPress={() => router.push('/relatorios')}
             />
           </View>
-
-          <AtalhoPagamentos onPress={() => router.push('/fornecedores' as Href)} />
 
           <UltimosRegistros registros={data?.registros ?? null} onRegistrar={() => router.push('/recebimentos/novo' as Href)} />
         </View>
@@ -234,15 +233,15 @@ function Bloco({ rotulo, valor, detalhe, fundo, texto, Icone, extra, dica, onPre
       <Animated.View style={[styles.bloco, { backgroundColor: fundo }, escala]}>
         <View style={styles.topoBloco}>
           <Text style={[styles.rotuloBloco, { color: texto }]}>{rotulo}</Text>
-          {Icone && (
+          {/* Canto de cima: o ícone (Entrou, Saiu) ou as mini barras (Relatórios), sem mudar a altura do bloco. */}
+          {Icone ? (
             <View style={styles.iconeBloco}>
               <Icone size={18} color={texto} strokeWidth={2.2} />
             </View>
-          )}
+          ) : extra}
         </View>
-        {!!detalhe && <Text style={[styles.detalheBloco, { color: texto }]}>{detalhe}</Text>}
+        {!!detalhe && <Text style={[styles.detalheBloco, { color: texto }]} numberOfLines={2}>{detalhe}</Text>}
         <View style={styles.baseBloco}>
-          {extra}
           <Text style={[styles.valorBloco, { color: texto }]} numberOfLines={1} adjustsFontSizeToFit>{valor}</Text>
         </View>
       </Animated.View>
@@ -257,7 +256,7 @@ function MiniBarras({ meses }: { meses: RelatorioMes[] }) {
   return (
     <View style={styles.barras} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {lista.map((m, i) => {
-        const altura = m ? 12 + 28 * (Math.max(m.resultado, 0) / maior) : 12;
+        const altura = m ? 8 + 24 * (Math.max(m.resultado, 0) / maior) : 8;
         const ultima = i === lista.length - 1;
         return <View key={i} style={[styles.barra, { height: altura, backgroundColor: ultima ? cor.barraDoMes : 'rgba(255,255,255,0.32)' }]} />;
       })}
@@ -300,66 +299,6 @@ function UltimosRegistros({ registros, onRegistrar }: { registros: Registro[] | 
   );
 }
 
-/** Pagamentos (fornecedores): o módulo que antes era um cartão da tela inicial continua com entrada própria. */
-function AtalhoPagamentos({ onPress }: { onPress: () => void }) {
-  const { onPressIn, onPressOut, progresso } = usePressMotion();
-  const escala = useEstiloEscala(progresso, movimento.escalaToque);
-  return (
-    <Pressable
-      onPress={onPress}
-      onPressIn={onPressIn}
-      onPressOut={onPressOut}
-      accessibilityRole="button"
-      accessibilityLabel="Pagamentos"
-      accessibilityHint="Abre os fornecedores e o que já foi pago a cada um"
-    >
-      <Animated.View style={[styles.atalho, escala]}>
-        <View style={[styles.iconeRegistro, styles.iconeAtalho]}>
-          <IconPackage size={20} color={cor.saiuTexto} strokeWidth={2.1} />
-        </View>
-        <View style={styles.textosAtalho}>
-          <Text style={styles.tituloAtalho}>Pagamentos</Text>
-          <Text style={styles.subAtalho}>Fornecedores e o que já foi pago</Text>
-        </View>
-        <IconChevronRight size={20} color={cor.iconeInativo} strokeWidth={2.4} />
-      </Animated.View>
-    </Pressable>
-  );
-}
-
-/** Perfil: mostra quem entrou e oferece o "Sair" (com confirmação, como antes). */
-function BotaoPerfil() {
-  const { usuario, sair } = useSessao();
-  const { onPressIn, onPressOut, progresso } = usePressMotion();
-  const escala = useEstiloEscala(progresso, movimento.escalaToque);
-  const abrir = () => {
-    const titulo = usuario ? `Conectado como ${usuario}` : 'Sua conta';
-    if (Platform.OS === 'web') {
-      if (window.confirm(`${titulo}\n\nSair do GFinance?`)) sair();
-      return;
-    }
-    Alert.alert(titulo, 'Sair do GFinance neste aparelho?', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: () => { sair(); } },
-    ]);
-  };
-  return (
-    <Pressable
-      onPress={abrir}
-      onPressIn={onPressIn}
-      onPressOut={onPressOut}
-      accessibilityRole="button"
-      accessibilityLabel="Conta"
-      accessibilityHint="Mostra quem está conectado e a opção de sair"
-      hitSlop={4}
-    >
-      <Animated.View style={[styles.perfil, escala]}>
-        <IconUser size={22} color={cor.musgo} strokeWidth={2.1} />
-      </Animated.View>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cor.fundo },
   conteudo: { paddingHorizontal: 20, paddingBottom: 32, alignItems: 'center' },
@@ -387,7 +326,8 @@ const styles = StyleSheet.create({
 
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   celula: { flexBasis: '40%', flexGrow: 1 }, // sempre 2 por linha
-  bloco: { minHeight: 150, borderRadius: canto.bloco, padding: 16, justifyContent: 'space-between' },
+  // Os quatro blocos têm sempre a mesma altura (o conteúdo se ajusta dentro dela).
+  bloco: { height: ALTURA_DO_BLOCO, borderRadius: canto.bloco, padding: 16, justifyContent: 'space-between' },
   topoBloco: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   rotuloBloco: { fontFamily: fonte.textoSemi, fontSize: 15 },
   iconeBloco: {
@@ -395,20 +335,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(19,38,26,0.08)',
   },
   detalheBloco: { fontFamily: fonte.textoMedio, fontSize: 15, marginTop: 8, opacity: 0.85 },
-  baseBloco: { gap: 8, marginTop: 12 },
+  baseBloco: { marginTop: 'auto' },
   valorBloco: { fontFamily: fonte.tituloForte, fontSize: 32, letterSpacing: espacamentoTitulo(32) },
 
-  barras: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, height: 40, alignSelf: 'flex-end' },
-  barra: { width: 12, borderRadius: 6 },
+  barras: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 32 },
+  barra: { width: 8, borderRadius: 4 },
 
-  atalho: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72,
-    backgroundColor: cor.superficie, borderRadius: canto.cartao, paddingHorizontal: 16, paddingVertical: 12,
-  },
-  iconeAtalho: { width: 44, height: 44, borderRadius: 22, backgroundColor: cor.saiuFundo },
-  textosAtalho: { flex: 1, gap: 2 },
-  tituloAtalho: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo },
-  subAtalho: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario },
   cartaoRegistros: { backgroundColor: cor.superficie, borderRadius: canto.cartao, paddingHorizontal: 16, paddingVertical: 4 },
   vazioRegistros: { paddingVertical: 14, gap: 8, alignItems: 'flex-start' },
   semRegistros: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario },
