@@ -205,7 +205,7 @@ export function TelaLogin({ usuarioInicial = '', avisoInicial = null, onEntrou }
           {aviso?.tipo === 'credenciais' && (
             <Mensagem
               titulo="Usuário ou senha incorretos."
-              texto={`Depois de ${ERROS_ATE_BLOQUEAR} erros seguidos, o acesso fica bloqueado por 15 min.`}
+              texto={`Depois de ${ERROS_ATE_BLOQUEAR} erros seguidos, o acesso fica bloqueado por 1 minuto.`}
             />
           )}
           {aviso?.tipo === 'bloqueado' && (
