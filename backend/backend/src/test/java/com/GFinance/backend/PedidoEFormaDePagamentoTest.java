@@ -86,7 +86,7 @@ class PedidoEFormaDePagamentoTest extends TesteDeIntegracao {
 
         mvc.perform(logado(post("/api/clients/" + cliente + "/orders"), sessao)
                         .content("{\"description\":\"   \",\"responsibleId\":" + RESPONSAVEL_ATIVO + "}"))
-                .andExpect(status().isBadRequest())
+                .andExpect(status().is(422))
                 .andExpect(jsonPath("$.errors[0].field").value("description"));
         mvc.perform(logado(post("/api/clients/999999/orders"), sessao)
                         .content("{\"description\":\"x\",\"responsibleId\":" + RESPONSAVEL_ATIVO + "}"))
