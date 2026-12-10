@@ -3,15 +3,15 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
-import { colors, fonts, radius, shadow } from '../constants/theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { Button } from './Button';
+import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
+import { BotaoPrincipal } from './PecasOpcaoC';
 import { IconProps, IconUsers, IconWifiOff } from './icons';
 
 /* Estados de uma lista: carregando (esqueleto), vazia e erro. */
 
-/** Linhas cinza no formato da lista enquanto os dados chegam. Pulsam, a não ser que o sistema peça menos movimento. */
-export function Esqueleto({ linhas = 6 }: { linhas?: number }) {
+/** Blocos cinza no formato dos cartões. Pulsam devagar; com "Reduzir movimento" ficam parados. */
+export function Esqueleto({ linhas = 5, altura = 72 }: { linhas?: number; altura?: number }) {
   const reduzir = useReduceMotion();
   const opacidade = useSharedValue(1);
 
@@ -20,8 +20,8 @@ export function Esqueleto({ linhas = 6 }: { linhas?: number }) {
       opacidade.set(1);
       return;
     }
-    const passo = { duration: 700, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.Never };
-    opacidade.set(withRepeat(withSequence(withTiming(0.45, passo), withTiming(1, passo)), -1));
+    const passo = { duration: 900, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.Never };
+    opacidade.set(withRepeat(withSequence(withTiming(0.5, passo), withTiming(1, passo)), -1));
     return () => cancelAnimation(opacidade);
   }, [reduzir, opacidade]);
   const estiloPulso = useAnimatedStyle(() => ({ opacity: opacidade.get() }));
@@ -29,16 +29,7 @@ export function Esqueleto({ linhas = 6 }: { linhas?: number }) {
   return (
     <View style={styles.esqueleto} accessible accessibilityLabel="Carregando" accessibilityLiveRegion="polite">
       {Array.from({ length: linhas }, (_, i) => (
-        <Animated.View key={i} style={[styles.linhaEsqueleto, estiloPulso]}>
-          <View style={styles.barras}>
-            <View style={[styles.barra, { width: '40%' }]} />
-          </View>
-          <View style={styles.selos}>
-            <View style={styles.selo} />
-            <View style={[styles.selo, { width: 120 }]} />
-          </View>
-          <View style={styles.seta} />
-        </Animated.View>
+        <Animated.View key={i} style={[styles.blocoEsqueleto, { height: altura }, estiloPulso]} />
       ))}
     </View>
   );
@@ -49,7 +40,6 @@ interface EstadoProps {
   tom: 'verde' | 'vermelho';
   titulo: string;
   texto: string;
-  /** `icone`: ícone opcional no botão, ex.: "+" em "Cadastrar cliente" (canvas, tela 5). */
   acao?: { rotulo: string; onPress: () => void; icone?: (cor: string) => ReactNode };
 }
 
@@ -57,14 +47,14 @@ function Estado({ Icone, tom, titulo, texto, acao }: EstadoProps) {
   const vermelho = tom === 'vermelho';
   return (
     <View style={styles.estado} accessibilityLiveRegion="polite">
-      <View style={[styles.circuloEstado, { backgroundColor: vermelho ? colors.redTint : colors.tint }]}>
-        <Icone size={44} color={vermelho ? colors.red : colors.action} strokeWidth={1.9} />
+      <View style={[styles.quadroIcone, { backgroundColor: vermelho ? cor.saiuFundo : cor.entrouFundo }]}>
+        <Icone size={44} color={vermelho ? cor.saiuTexto : cor.musgo} strokeWidth={1.9} />
       </View>
       <Text style={styles.titulo} accessibilityRole="header">{titulo}</Text>
       <Text style={styles.texto}>{texto}</Text>
       {acao && (
         <View style={styles.acao}>
-          <Button label={acao.rotulo} onPress={acao.onPress} icon={acao.icone} />
+          <BotaoPrincipal rotulo={acao.rotulo} onPress={acao.onPress} />
         </View>
       )}
     </View>
@@ -76,18 +66,15 @@ export function EstadoVazio({ Icone = IconUsers, ...props }: Omit<EstadoProps, '
   return <Estado Icone={Icone} tom="verde" {...props} />;
 }
 
-/**
- * Erro ao carregar. Falha de conexão ganha o texto do design;
- * outros erros mostram a mensagem que veio do servidor.
- */
+/** Erro ao carregar: sem termos técnicos e sem dizer que salvou o que não salvou. */
 export function EstadoErro({ mensagem, onRetry }: { mensagem: string; onRetry: () => void }) {
   const semConexao = /conex/i.test(mensagem);
   return (
     <Estado
       Icone={IconWifiOff}
       tom="vermelho"
-      titulo={semConexao ? 'Sem conexão com o servidor' : 'Não foi possível carregar'}
-      texto={semConexao ? 'Confira se o tablet está na mesma rede e tente de novo.' : mensagem}
+      titulo={semConexao ? 'Sem conexão' : 'Não foi possível carregar'}
+      texto={semConexao ? 'Confira a internet do aparelho e tente de novo. Nada foi perdido.' : mensagem}
       acao={{ rotulo: 'Tentar de novo', onPress: onRetry }}
     />
   );
@@ -95,25 +82,13 @@ export function EstadoErro({ mensagem, onRetry }: { mensagem: string; onRetry: (
 
 const styles = StyleSheet.create({
   esqueleto: { gap: 12, paddingTop: 4 },
-  // Mesmo formato da linha de lista do canvas (90 dp, cantos 18), para nada "pular" quando os dados chegam.
-  linhaEsqueleto: {
-    flexDirection: 'row', alignItems: 'center', gap: 24,
-    minHeight: 90, borderRadius: radius.row, paddingLeft: 22, paddingRight: 30,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderSoft,
-  },
-  barras: { flex: 1, maxWidth: 300 },
-  barra: { height: 20, borderRadius: 10, backgroundColor: colors.skeleton },
-  selos: { flex: 1, gap: 6 },
-  selo: { width: 170, height: 30, borderRadius: 14, backgroundColor: colors.skeleton },
-  seta: { width: 20, height: 34, borderRadius: 8, backgroundColor: colors.skeleton },
+  blocoEsqueleto: { borderRadius: canto.cartao, backgroundColor: cor.esqueleto },
 
-  // Cartão branco: o estado aparece sobre o fundo musgo e precisa de superfície própria para ser lido.
-  estado: {
-    alignItems: 'center', gap: 14, paddingVertical: 48, paddingHorizontal: 36,
-    backgroundColor: colors.surface, borderRadius: radius.sheet, ...shadow.card,
+  estado: { alignItems: 'center', gap: 10, paddingVertical: 40, paddingHorizontal: 8 },
+  quadroIcone: { width: 104, height: 104, borderRadius: canto.bloco, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  titulo: {
+    fontFamily: fonte.tituloForte, fontSize: 28, letterSpacing: espacamentoTitulo(28), color: cor.musgo, textAlign: 'center',
   },
-  circuloEstado: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  titulo: { fontFamily: fonts.heavy, fontSize: 24, color: colors.ink, textAlign: 'center' },
-  texto: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 26, color: colors.muted, textAlign: 'center', maxWidth: 460 },
-  acao: { marginTop: 8, minWidth: 260 },
+  texto: { fontFamily: fonte.texto, fontSize: 17, lineHeight: 24, color: cor.textoSecundario, textAlign: 'center', maxWidth: 340 },
+  acao: { marginTop: 22, alignSelf: 'stretch', maxWidth: 480, width: '100%', marginHorizontal: 'auto' },
 });

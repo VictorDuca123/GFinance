@@ -7,15 +7,15 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEstiloEscala, usePressMotion } from '../hooks/usePressMotion';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { curva, duracao, mola } from '../theme/motion';
+import { vibrar } from '../utils/vibrar';
 import { canto, cor, fonte, movimento, sombra, tamanho } from '../theme/opcaoC';
-import { IconArrowIn, IconArrowOut, IconChart, IconHome, IconPackage, IconPlus, IconProps, IconUsers } from './icons';
+import { IconArrowIn, IconArrowOut, IconCard, IconChart, IconHome, IconPackage, IconPlus, IconProps, IconUser, IconUsers } from './icons';
 
 /*
- * Barra de abas inferior (novo visual): Início, Clientes, [+], Pagamentos, Relatórios.
- * O Histórico fica no menu de três tracinhos do Início (MenuSuperior), junto com o Sair.
- * Aparece só nas quatro telas principais. As abas trocam de tela sem animação de abertura; o "+" do meio
- * gira 45° e abre em leque "Entrada" e "Saída". Tocar fora fecha.
- * Com "Reduzir movimento" do iOS: sem escala, sem giro e sem leque; as ações só aparecem com um fade curto.
+ * Barra de abas inferior: Início, Clientes, [+], Pagamentos, Relatórios.
+ * O "+" gira 45° e abre Entrada e Saída em blocos, com Novo cliente e Novo fornecedor em pílulas logo abaixo.
+ * Tocar fora fecha. Com "Reduzir movimento": sem giro nem mola, só um fade curto.
  */
 
 type Aba = { rota: '/' | '/clientes' | '/fornecedores' | '/relatorios'; rotulo: string; Icone: (p: IconProps) => ReactNode };
@@ -38,8 +38,8 @@ export function rotaTemBarraDeAbas(caminho: string): boolean {
   return ROTAS_COM_BARRA.has(caminho);
 }
 
-// Onde cada ação para, em relação ao centro do "+": leque para cima, uma de cada lado.
-const LEQUE = { x: 78, y: 92 };
+const BLOCO = { largura: 148, altura: 96 };
+const ALTURA_DO_LEQUE = BLOCO.altura + 12 + tamanho.toqueMinimo + 20;
 const SEMPRE = ReduceMotion.Never; // o app decide sozinho o que fazer com "Reduzir movimento"
 
 export function BarraDeAbas() {
@@ -54,9 +54,11 @@ export function BarraDeAbas() {
 
   useEffect(() => {
     const alvo = aberto ? 1 : 0;
-    progresso.set(reduzir
-      ? withTiming(alvo, { duration: movimento.fadeCurto, reduceMotion: SEMPRE })
-      : withSpring(alvo, { duration: movimento.leque, dampingRatio: 0.72, reduceMotion: SEMPRE }));
+    if (reduzir || !aberto) {
+      progresso.set(withTiming(alvo, { duration: duracao.curta, easing: curva, reduceMotion: SEMPRE }));
+    } else {
+      progresso.set(withSpring(alvo, { ...mola, reduceMotion: SEMPRE }));
+    }
   }, [aberto, reduzir, progresso]);
 
   // Fecha o leque ao trocar de tela e com o "voltar" do Android.
@@ -79,6 +81,11 @@ export function BarraDeAbas() {
     // A partir do Início, empilha (o "voltar" volta ao Início); entre as outras abas, troca no lugar.
     if (caminho === '/') router.push(rota);
     else router.replace(rota);
+  };
+
+  const alternar = () => {
+    if (!aberto) vibrar.leve();
+    setAberto((x) => !x);
   };
 
   const abrirRegistro = (rota: Href) => {
@@ -113,17 +120,25 @@ export function BarraDeAbas() {
 
       {/* Camada do "+" e do leque: não bloqueia toques fora dos botões (box-none). */}
       <View style={[styles.camadaMais, { bottom: baseDoMais }]} pointerEvents="box-none">
-        <AcaoDoLeque
-          progresso={progresso} lado={-1} rotulo="Entrada" fundo={cor.entrouFundo} texto={cor.entrouTexto}
-          Icone={IconArrowIn} visivel={aberto} reduzir={reduzir}
-          onPress={() => abrirRegistro('/recebimentos/novo')}
-        />
-        <AcaoDoLeque
-          progresso={progresso} lado={1} rotulo="Saída" fundo={cor.saiuFundo} texto={cor.saiuTexto}
-          Icone={IconArrowOut} visivel={aberto} reduzir={reduzir}
-          onPress={() => abrirRegistro('/saidas/novo')}
-        />
-        <BotaoMais progresso={progresso} aberto={aberto} reduzir={reduzir} onPress={() => setAberto((x) => !x)} />
+        <View style={styles.leque} pointerEvents="box-none">
+          <View style={styles.linhaBlocos} pointerEvents="box-none">
+            <BlocoDoLeque
+              progresso={progresso} lado={-1} rotulo="Entrada" fundo={cor.entrouFundo} texto={cor.entrouTexto}
+              Icone={IconArrowIn} visivel={aberto} reduzir={reduzir}
+              onPress={() => abrirRegistro('/recebimentos/novo')}
+            />
+            <BlocoDoLeque
+              progresso={progresso} lado={1} rotulo="Saída" fundo={cor.saiuFundo} texto={cor.saiuTexto}
+              Icone={IconArrowOut} visivel={aberto} reduzir={reduzir}
+              onPress={() => abrirRegistro('/saidas/novo')}
+            />
+          </View>
+          <View style={styles.linhaPilulas} pointerEvents="box-none">
+            <PilulaDoLeque progresso={progresso} rotulo="Novo cliente" Icone={IconUser} visivel={aberto} onPress={() => abrirRegistro('/clientes/novo')} />
+            <PilulaDoLeque progresso={progresso} rotulo="Novo fornecedor" Icone={IconCard} visivel={aberto} onPress={() => abrirRegistro('/fornecedores/novo')} />
+          </View>
+        </View>
+        <BotaoMais progresso={progresso} aberto={aberto} reduzir={reduzir} onPress={alternar} />
       </View>
     </>
   );
@@ -169,7 +184,7 @@ function BotaoMais({ progresso, aberto, reduzir, onPress }: {
       onPressOut={toque.onPressOut}
       accessibilityRole="button"
       accessibilityLabel={aberto ? 'Fechar opções de registro' : 'Novo registro'}
-      accessibilityHint={aberto ? undefined : 'Mostra as opções Entrada e Saída'}
+      accessibilityHint={aberto ? undefined : 'Mostra Entrada, Saída, Novo cliente e Novo fornecedor'}
       accessibilityState={{ expanded: aberto }}
       style={styles.mais}
     >
@@ -182,7 +197,7 @@ function BotaoMais({ progresso, aberto, reduzir, onPress }: {
   );
 }
 
-function AcaoDoLeque({ progresso, lado, rotulo, fundo, texto, Icone, visivel, reduzir, onPress }: {
+function BlocoDoLeque({ progresso, lado, rotulo, fundo, texto, Icone, visivel, reduzir, onPress }: {
   progresso: SharedValue<number>; lado: -1 | 1; rotulo: string; fundo: string; texto: string;
   Icone: (p: IconProps) => ReactNode; visivel: boolean; reduzir: boolean; onPress: () => void;
 }) {
@@ -190,19 +205,18 @@ function AcaoDoLeque({ progresso, lado, rotulo, fundo, texto, Icone, visivel, re
   const escala = useEstiloEscala(toque.progresso, movimento.escalaToque);
   const posicao = useAnimatedStyle(() => {
     const p = progresso.get();
-    // Com "Reduzir movimento", a ação já nasce no lugar e só aparece (fade).
-    const fator = reduzir ? 1 : p;
+    const fator = reduzir ? 0 : 1 - p;
     return {
-      opacity: interpolate(p, [0, 0.4, 1], [0, 1, 1]),
+      opacity: interpolate(p, [0, 0.35, 1], [0, 1, 1]),
       transform: [
-        { translateX: lado * LEQUE.x * fator },
-        { translateY: -LEQUE.y * fator },
-        { scale: reduzir ? 1 : interpolate(p, [0, 1], [0.6, 1]) },
+        { translateX: -lado * 60 * fator },
+        { translateY: (BLOCO.altura + 40) * fator },
+        { scale: reduzir ? 1 : interpolate(p, [0, 1], [0.4, 1]) },
       ],
     };
   });
   return (
-    <Animated.View style={[styles.acao, posicao]} pointerEvents={visivel ? 'auto' : 'none'}>
+    <Animated.View style={[styles.celulaBloco, posicao]} pointerEvents={visivel ? 'auto' : 'none'}>
       <Pressable
         onPress={onPress}
         onPressIn={toque.onPressIn}
@@ -212,9 +226,41 @@ function AcaoDoLeque({ progresso, lado, rotulo, fundo, texto, Icone, visivel, re
         accessibilityElementsHidden={!visivel}
         importantForAccessibility={visivel ? 'auto' : 'no-hide-descendants'}
       >
-        <Animated.View style={[styles.pilulaAcao, { backgroundColor: fundo }, escala]}>
-          <Icone size={22} color={texto} strokeWidth={2.4} />
-          <Text style={[styles.textoAcao, { color: texto }]}>{rotulo}</Text>
+        <Animated.View style={[styles.bloco, { backgroundColor: fundo }, escala]}>
+          <Icone size={24} color={texto} strokeWidth={2.4} />
+          <Text style={[styles.textoBloco, { color: texto }]} numberOfLines={1}>{rotulo}</Text>
+        </Animated.View>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+function PilulaDoLeque({ progresso, rotulo, Icone, visivel, onPress }: {
+  progresso: SharedValue<number>; rotulo: string; Icone: (p: IconProps) => ReactNode; visivel: boolean; onPress: () => void;
+}) {
+  const toque = usePressMotion();
+  const escala = useEstiloEscala(toque.progresso, movimento.escalaToque);
+  const estilo = useAnimatedStyle(() => {
+    const p = progresso.get();
+    return {
+      opacity: interpolate(p, [0.5, 1], [0, 1], 'clamp'),
+      transform: [{ translateY: interpolate(p, [0.5, 1], [10, 0], 'clamp') }],
+    };
+  });
+  return (
+    <Animated.View style={estilo} pointerEvents={visivel ? 'auto' : 'none'}>
+      <Pressable
+        onPress={onPress}
+        onPressIn={toque.onPressIn}
+        onPressOut={toque.onPressOut}
+        accessibilityRole="button"
+        accessibilityLabel={rotulo}
+        accessibilityElementsHidden={!visivel}
+        importantForAccessibility={visivel ? 'auto' : 'no-hide-descendants'}
+      >
+        <Animated.View style={[styles.pilula, escala]}>
+          <Icone size={18} color={cor.musgo} strokeWidth={2.2} />
+          <Text style={styles.textoPilula} numberOfLines={1}>{rotulo}</Text>
         </Animated.View>
       </Pressable>
     </Animated.View>
@@ -222,7 +268,7 @@ function AcaoDoLeque({ progresso, lado, rotulo, fundo, texto, Icone, visivel, re
 }
 
 const styles = StyleSheet.create({
-  veu: { backgroundColor: 'rgba(19,38,26,0.18)' },
+  veu: { backgroundColor: cor.veu },
   barra: {
     position: 'absolute', left: 0, right: 0, bottom: 0,
     flexDirection: 'row', alignItems: 'flex-start',
@@ -236,9 +282,8 @@ const styles = StyleSheet.create({
   rotuloAba: { fontFamily: fonte.textoMedio, fontSize: tamanho.rotuloAba },
   rotuloAtivo: { fontFamily: fonte.textoForte },
   vaga: { flex: 1, height: ALTURA_DA_BARRA },
-  // Alta o bastante para conter o leque aberto (no Android, toque fora do pai não chega ao filho).
   camadaMais: {
-    position: 'absolute', left: 0, right: 0, height: tamanho.botaoMais + LEQUE.y + 40,
+    position: 'absolute', left: 0, right: 0, height: tamanho.botaoMais + ALTURA_DO_LEQUE,
     alignItems: 'center', justifyContent: 'flex-end',
   },
   mais: { width: tamanho.botaoMais, height: tamanho.botaoMais },
@@ -247,13 +292,18 @@ const styles = StyleSheet.create({
     backgroundColor: cor.musgo, alignItems: 'center', justifyContent: 'center',
     ...sombra.botao,
   },
-  // As ações saem do centro do "+" (mesma posição) e abrem para cima.
-  // As ações nascem no centro do "+" e abrem para cima, uma para cada lado.
-  acao: { position: 'absolute', bottom: (tamanho.botaoMais - 52) / 2, height: 52, alignItems: 'center', justifyContent: 'center' },
-  pilulaAcao: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    height: 52, paddingHorizontal: 20, borderRadius: canto.pilula,
-    ...sombra.botao, shadowOpacity: 0.16,
+  leque: { position: 'absolute', bottom: tamanho.botaoMais + 14, left: 0, right: 0, paddingHorizontal: 16, alignItems: 'center', gap: 12 },
+  linhaBlocos: { flexDirection: 'row', justifyContent: 'center', gap: 14, width: '100%', maxWidth: BLOCO.largura * 2 + 14 },
+  bloco: {
+    flex: 1, minHeight: BLOCO.altura, borderRadius: canto.bloco, padding: 16,
+    justifyContent: 'space-between',
   },
-  textoAcao: { fontFamily: fonte.textoForte, fontSize: 16 },
+  celulaBloco: { flex: 1 },
+  textoBloco: { fontFamily: fonte.textoForte, fontSize: 18 },
+  linhaPilulas: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
+  pilula: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    minHeight: tamanho.toqueMinimo, paddingHorizontal: 16, borderRadius: canto.pilula, backgroundColor: cor.superficie,
+  },
+  textoPilula: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.musgo },
 });

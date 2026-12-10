@@ -1,10 +1,10 @@
 import { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useEstiloEscala, usePressColor, usePressMotion } from '../hooks/usePressMotion';
 import { canto, cor, espacamentoTitulo, fonte, movimento, tamanho } from '../theme/opcaoC';
 import { useVoltar } from './BackButton';
-import { IconBackspace, IconChevronLeft } from './icons';
+import { IconBackspace, IconChevronLeft, IconClose, IconPlus, IconSearch } from './icons';
 import { Tecla } from './NumericKeypad';
 
 /*
@@ -56,13 +56,19 @@ export function Chip({ rotulo, icone, selecionado, destaque, erro, onPress, dica
   );
 }
 
-/** Botão principal de 58 (musgo, texto branco). Desabilitado: cinza claro com texto secundário. */
-export function BotaoPrincipal({ rotulo, onPress, desabilitado, carregando, dica }: {
-  rotulo: string; onPress: () => void; desabilitado?: boolean; carregando?: boolean; dica?: string;
+/** Botão principal de 58 (musgo, texto branco). Carregando: círculo girando e, se houver, o texto de espera. */
+export function BotaoPrincipal({ rotulo, onPress, desabilitado, carregando, rotuloCarregando, dica, fundo, icone, secundario }: {
+  rotulo: string; onPress: () => void; desabilitado?: boolean; carregando?: boolean; rotuloCarregando?: string; dica?: string;
+  /** Fundo no lugar do musgo (ex.: saída usa o vinho). */
+  fundo?: string;
+  icone?: (cor: string) => ReactNode;
+  /** Botão branco com texto musgo (ação secundária). */
+  secundario?: boolean;
 }) {
   const { onPressIn, onPressOut, progresso } = usePressMotion();
-  const escala = useEstiloEscala(progresso, movimento.escalaToque);
+  const escala = useEstiloEscala(progresso, movimento.escalaBotao);
   const inativo = desabilitado || carregando;
+  const corTexto = secundario ? cor.musgo : cor.sobreEscuro;
   return (
     <Pressable
       onPress={onPress}
@@ -70,14 +76,29 @@ export function BotaoPrincipal({ rotulo, onPress, desabilitado, carregando, dica
       onPressOut={onPressOut}
       disabled={inativo}
       accessibilityRole="button"
-      accessibilityLabel={rotulo}
+      accessibilityLabel={carregando && rotuloCarregando ? rotuloCarregando : rotulo}
       accessibilityHint={dica}
       accessibilityState={{ disabled: !!desabilitado, busy: !!carregando }}
     >
-      <Animated.View style={[styles.principal, desabilitado && styles.principalInativo, escala]}>
-        {carregando
-          ? <ActivityIndicator color={cor.sobreEscuro} />
-          : <Text style={[styles.textoPrincipal, desabilitado && styles.textoPrincipalInativo]}>{rotulo}</Text>}
+      <Animated.View
+        style={[
+          styles.principal,
+          secundario ? styles.principalSecundario : fundo ? { backgroundColor: fundo } : styles.principalSombra,
+          desabilitado && styles.principalInativo,
+          escala,
+        ]}
+      >
+        {carregando ? (
+          <View style={styles.linhaCarregando}>
+            <ActivityIndicator color={corTexto} />
+            {!!rotuloCarregando && <Text style={[styles.textoPrincipal, { color: corTexto }]}>{rotuloCarregando}</Text>}
+          </View>
+        ) : (
+          <View style={styles.linhaCarregando}>
+            {icone?.(desabilitado ? cor.textoSecundario : corTexto)}
+            <Text style={[styles.textoPrincipal, { color: corTexto }, desabilitado && styles.textoPrincipalInativo]}>{rotulo}</Text>
+          </View>
+        )}
       </Animated.View>
     </Pressable>
   );
@@ -94,6 +115,47 @@ export function BotaoVoltar() {
         <IconChevronLeft size={22} color={cor.musgo} strokeWidth={2.4} />
       </Animated.View>
     </Pressable>
+  );
+}
+
+/** "+ Novo" em pílula musgo, no canto de cima das listas. */
+export function BotaoNovo({ onPress, rotuloAcessivel }: { onPress: () => void; rotuloAcessivel: string }) {
+  const { onPressIn, onPressOut, progresso } = usePressMotion();
+  const escala = useEstiloEscala(progresso, movimento.escalaToque);
+  return (
+    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} accessibilityRole="button" accessibilityLabel={rotuloAcessivel}>
+      <Animated.View style={[styles.novo, escala]}>
+        <IconPlus size={18} color={cor.sobreEscuro} strokeWidth={3} />
+        <Text style={styles.textoNovo}>Novo</Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/** Campo de busca branco em pílula, com lupa e botão de limpar. */
+export function CampoBusca({ valor, onMudar, placeholder, rotuloAcessivel }: {
+  valor: string; onMudar: (t: string) => void; placeholder: string; rotuloAcessivel?: string;
+}) {
+  return (
+    <View style={styles.busca}>
+      <IconSearch size={20} color={cor.textoSecundario} strokeWidth={2.2} />
+      <TextInput
+        value={valor}
+        onChangeText={onMudar}
+        placeholder={placeholder}
+        placeholderTextColor={cor.textoSecundario}
+        accessibilityLabel={rotuloAcessivel ?? placeholder}
+        returnKeyType="search"
+        autoCorrect={false}
+        maxLength={150}
+        style={styles.campoBusca}
+      />
+      {!!valor && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Limpar busca" onPress={() => onMudar('')} hitSlop={6} style={styles.limpar}>
+          <IconClose size={18} color={cor.textoSecundario} strokeWidth={2.4} />
+        </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -140,10 +202,13 @@ const styles = StyleSheet.create({
   textoChip: { fontFamily: fonte.textoSemi, fontSize: 15, maxWidth: 200 },
 
   principal: {
-    minHeight: tamanho.botaoPrincipal, borderRadius: canto.pilula, backgroundColor: cor.musgo, paddingVertical: 12,
+    minHeight: tamanho.botaoPrincipal, borderRadius: canto.botao, backgroundColor: cor.musgo, paddingVertical: 12,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24,
   },
-  principalInativo: { backgroundColor: '#E2E5DE' },
+  principalSombra: { shadowColor: '#13261A', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
+  principalSecundario: { backgroundColor: cor.superficie },
+  principalInativo: { backgroundColor: '#E2E5DE', shadowOpacity: 0, elevation: 0 },
+  linhaCarregando: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   textoPrincipal: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.sobreEscuro },
   textoPrincipalInativo: { color: cor.textoSecundario },
 
@@ -151,6 +216,18 @@ const styles = StyleSheet.create({
     width: tamanho.toqueMinimo, height: tamanho.toqueMinimo, borderRadius: tamanho.toqueMinimo / 2,
     backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center',
   },
+
+  novo: {
+    minHeight: tamanho.toqueMinimo, borderRadius: canto.pilula, backgroundColor: cor.musgo,
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16,
+  },
+  textoNovo: { fontFamily: fonte.textoForte, fontSize: 15, color: cor.sobreEscuro },
+  busca: {
+    minHeight: tamanho.busca, borderRadius: canto.pilula, backgroundColor: cor.superficie,
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 8,
+  },
+  campoBusca: { flex: 1, minHeight: tamanho.busca, fontFamily: fonte.textoMedio, fontSize: 16, color: cor.musgo },
+  limpar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: cor.tecla },
 
   grade: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },
   celula: { width: '33.333%', padding: 5 },

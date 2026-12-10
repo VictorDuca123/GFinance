@@ -117,3 +117,12 @@ export const IconHome = (p: IconProps) => (
 );
 /** Três tracinhos: abre o menu do topo (Histórico e Sair). */
 export const IconMenu = (p: IconProps) => <Base {...p}><Path d="M4.5 7h15M4.5 12h15M4.5 17h15" /></Base>;
+export const IconFaceId = (p: IconProps) => (
+  <Base {...p}>
+    <Path d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2" />
+    <Path d="M9 9v1.5M15 9v1.5M12 9v4h-1M9 16a4.5 4.5 0 006 0" />
+  </Base>
+);
+export const IconCard = (p: IconProps) => (
+  <Base {...p}><Rect x={3.5} y={6} width={17} height={12.5} rx={2.5} /><Path d="M3.5 10.5h17M7 15h3" /></Base>
+);

@@ -132,3 +132,12 @@ export function valorCompacto(v: number): string {
   if (abs >= 1000) return `${sinal}${(abs / 1000).toFixed(1).replace('.', ',').replace(',0', '')} mil`;
   return `${sinal}${Math.round(abs)}`;
 }
+
+/** Período de um mês do gráfico ("2026-11"): do dia 1 ao último dia, ou até hoje se for o mês atual. */
+export function periodoDoMes(chave: string, hoje = new Date()): PeriodoFechado {
+  const ano = Number(chave.slice(0, 4));
+  const mes = Number(chave.slice(5, 7)) - 1;
+  const ultimo = new Date(ano, mes + 1, 0);
+  const fim = ultimo > hoje ? hoje : ultimo;
+  return { dataInicio: paraISO(new Date(ano, mes, 1)), dataFim: paraISO(fim) };
+}

@@ -97,3 +97,22 @@ export function textoBusca(a: Atividade): string {
 }
 
 export const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+/** A linha em frase: "João pagou", "Paguei Fornecedor A", "Cadastrou Maria Teste", "Editou cliente João". */
+export function fraseAtividade(a: Atividade): string {
+  const nome = a.nomeRegistro?.trim();
+  if (!nome) return `${descreverAtividade(a)} ${nomeDoRegistro(a)}`;
+  if (a.acao === 'EDICAO' || a.acao === 'EXCLUSAO') return `${descreverAtividade(a)} ${nome}`;
+  if (a.tipoRegistro === 'RECEBIMENTO') return `${nome} pagou`;
+  if (a.tipoRegistro === 'SAIDA') return `Paguei ${nome}`;
+  return `Cadastrou ${nome}`;
+}
+
+export type FiltroTipo = 'tudo' | 'entradas' | 'saidas' | 'cadastros';
+
+export function passaNoFiltroDeTipo(a: Atividade, filtro: FiltroTipo): boolean {
+  if (filtro === 'entradas') return a.tipoRegistro === 'RECEBIMENTO';
+  if (filtro === 'saidas') return a.tipoRegistro === 'SAIDA';
+  if (filtro === 'cadastros') return a.tipoRegistro === 'CLIENTE' || a.tipoRegistro === 'FORNECEDOR';
+  return true;
+}

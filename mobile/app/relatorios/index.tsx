@@ -1,30 +1,38 @@
 import { Stack } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button } from '../../src/components/Button';
 import { ErrorBanner } from '../../src/components/ErrorBanner';
-import { EstadoErro, EstadoVazio } from '../../src/components/EstadosLista';
-import { IconChart, IconReceipt } from '../../src/components/icons';
+import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
+import { FolhaInferior } from '../../src/components/FolhaInferior';
+import { IconChart } from '../../src/components/icons';
+import { BotaoPrincipal, Chip } from '../../src/components/PecasOpcaoC';
 import { PeriodFilter } from '../../src/components/PeriodFilter';
-import { GraficoMeses } from '../../src/components/relatorio/GraficoMeses';
-import { KpiCard } from '../../src/components/relatorio/KpiCard';
-import { colors, fonts, radius, shadow } from '../../src/constants/theme';
+import { CORES_GRAFICO, GraficoSeisMeses } from '../../src/components/relatorio/GraficoSeisMeses';
+import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
+import { useNumeroRolando } from '../../src/hooks/useNumeroRolando';
+import { useEstiloEscala, usePressMotion } from '../../src/hooks/usePressMotion';
+import { useReduceMotion } from '../../src/hooks/useReduceMotion';
 import { clientesApi, relatoriosApi } from '../../src/services/api';
+import { canto, cor, espacamentoTitulo, fonte, movimento } from '../../src/theme/opcaoC';
 import { Periodo, RelatorioPeriodo } from '../../src/types';
-import { formatCurrency } from '../../src/utils/format';
+import { formatCurrency, formatCurrencyCurto } from '../../src/utils/format';
 import {
-  AtalhoPeriodo, MesGrafico, PeriodoFechado, descreverPeriodo, mesesDoGrafico, periodoAnterior, periodoDoAtalho,
-  variacao,
+  AtalhoPeriodo, MesGrafico, NOMES_MESES, PeriodoFechado, descreverPeriodo, mesesDoGrafico, periodoAnterior,
+  periodoDoAtalho, periodoDoMes, variacao,
 } from '../../src/utils/relatorio';
 import { exportarRelatorioPdf } from '../../src/utils/relatorioPdf';
-import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
 
-type Opcao = AtalhoPeriodo | 'personalizado';
+/*
+ * Relatórios: lucro do período em destaque (bloco escuro; vira "Prejuízo" em rosado se for negativo),
+ * blocos Entrou, Saiu e A receber, e o gráfico dos últimos 6 meses. Tocar num mês sobe uma folha com o lucro dele
+ * e um atalho para abrir o relatório completo daquele mês. "PDF" exporta o período escolhido.
+ */
 
-// Os 4 do canvas + "Outro período" (datas livres).
-const OPCOES: { id: Opcao; rotulo: string }[] = [
+type Opcao = AtalhoPeriodo | 'personalizado' | 'mes';
+
+const OPCOES: { id: Exclude<Opcao, 'mes'>; rotulo: string }[] = [
   { id: 'esta_semana', rotulo: 'Esta semana' },
   { id: 'este_mes', rotulo: 'Este mês' },
   { id: 'mes_anterior', rotulo: 'Mês anterior' },
@@ -32,32 +40,48 @@ const OPCOES: { id: Opcao; rotulo: string }[] = [
   { id: 'personalizado', rotulo: 'Outro período' },
 ];
 
-// "Sem movimentos …" no estado vazio.
 const NO_PERIODO: Record<Opcao, string> = {
   esta_semana: 'nesta semana',
   este_mes: 'neste mês',
   mes_anterior: 'no mês anterior',
   tres_meses: 'nos últimos 3 meses',
   personalizado: 'neste período',
+  mes: 'neste mês',
 };
 
 interface Totais {
   periodo: PeriodoFechado;
   atual: RelatorioPeriodo;
-  /** Período de comparação; null se a consulta falhar (os cartões ficam sem a %). */
   anterior: RelatorioPeriodo | null;
-  rotuloAnterior: string;
-  /** Total a receber de todos os clientes, hoje; null se a consulta falhar. */
+  comparacao: string;
   aReceber: { total: number; clientes: number } | null;
 }
 
 type Grafico = { estado: 'carregando' } | { estado: 'ok'; meses: MesGrafico[] } | { estado: 'erro' };
 
-function RelatoriosScreenConteudo() {
+const LARGURA_MAXIMA = 720;
+
+const nomeDoMesDe = (iso: string) => NOMES_MESES[Number(iso.slice(5, 7)) - 1];
+
+function textoDoLucro(opcao: Opcao, p: PeriodoFechado): string {
+  if (opcao === 'esta_semana') return 'da semana';
+  if (opcao === 'tres_meses') return 'dos 3 meses';
+  if (p.dataInicio.slice(0, 7) === p.dataFim.slice(0, 7) && p.dataInicio.endsWith('-01')) return `de ${nomeDoMesDe(p.dataInicio)}`;
+  return 'do período';
+}
+
+function textoDaComparacao(atalho: AtalhoPeriodo | null, p: PeriodoFechado): string {
+  const anterior = periodoAnterior(p, atalho).periodo;
+  if (atalho === 'este_mes') return `comparado aos mesmos dias de ${nomeDoMesDe(anterior.dataInicio)}`;
+  if (atalho === 'mes_anterior' || (atalho === null && p.dataInicio.endsWith('-01') && p.dataInicio.slice(0, 7) === p.dataFim.slice(0, 7))) {
+    return `comparado a ${nomeDoMesDe(anterior.dataInicio)}`;
+  }
+  return 'comparado ao período anterior';
+}
+
+export default function RelatoriosScreen() {
   const insets = useSafeAreaInsets();
   useBarraDeStatusEscura();
-  const { width } = useWindowDimensions();
-  const margem = width >= 900 ? 24 : 20;
 
   const [opcao, setOpcao] = useState<Opcao>('este_mes');
   const [periodo, setPeriodo] = useState<PeriodoFechado | null>(null);
@@ -65,9 +89,9 @@ function RelatoriosScreenConteudo() {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [grafico, setGrafico] = useState<Grafico>({ estado: 'carregando' });
+  const [mesAberto, setMesAberto] = useState<MesGrafico | null>(null);
   const [exportando, setExportando] = useState(false);
   const [erroPdf, setErroPdf] = useState<string | null>(null);
-  // Se a pessoa trocar de período antes da resposta chegar, a resposta antiga é ignorada.
   const ultimaRequisicao = useRef(0);
 
   const gerar = useCallback(async (p: PeriodoFechado, atalho: AtalhoPeriodo | null) => {
@@ -77,7 +101,6 @@ function RelatoriosScreenConteudo() {
     setErro(null);
     const comparacao = periodoAnterior(p, atalho);
     try {
-      // Os totais oficiais vêm do servidor. Comparação e "a receber" são extras: se falharem, o resto aparece.
       const [atual, anterior, clientes] = await Promise.all([
         relatoriosApi.periodo(p.dataInicio, p.dataFim),
         relatoriosApi.periodo(comparacao.periodo.dataInicio, comparacao.periodo.dataFim).catch(() => null),
@@ -88,7 +111,7 @@ function RelatoriosScreenConteudo() {
         periodo: p,
         atual,
         anterior,
-        rotuloAnterior: comparacao.rotulo,
+        comparacao: textoDaComparacao(atalho, p),
         aReceber: clientes && {
           total: clientes.totalGeralPendente,
           clientes: clientes.itens.filter((c) => c.valorPendente > 0).length,
@@ -106,26 +129,36 @@ function RelatoriosScreenConteudo() {
   const carregarGrafico = useCallback(async () => {
     setGrafico({ estado: 'carregando' });
     try {
-      // Os totais de cada mês vêm prontos do servidor: o app não baixa entradas e saídas para somar.
       setGrafico({ estado: 'ok', meses: mesesDoGrafico(await relatoriosApi.mensal(6)) });
     } catch {
       setGrafico({ estado: 'erro' });
     }
   }, []);
 
-  // Abre já mostrando o mês atual, para a tela nunca começar vazia.
   useEffect(() => {
     gerar(periodoDoAtalho('este_mes'), 'este_mes');
     carregarGrafico();
   }, [gerar, carregarGrafico]);
 
-  function escolher(nova: Opcao) {
+  function escolher(nova: Exclude<Opcao, 'mes'>) {
     setOpcao(nova);
     if (nova !== 'personalizado') gerar(periodoDoAtalho(nova), nova);
   }
 
   function aplicarPersonalizado(p: Periodo) {
     if (p.dataInicio && p.dataFim) gerar({ dataInicio: p.dataInicio, dataFim: p.dataFim }, null);
+  }
+
+  function abrirRelatorioDoMes(m: MesGrafico) {
+    setMesAberto(null);
+    const hoje = new Date();
+    const chaveAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+    const anterior = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
+    const chaveAnterior = `${anterior.getFullYear()}-${String(anterior.getMonth() + 1).padStart(2, '0')}`;
+    if (m.chave === chaveAtual) return escolher('este_mes');
+    if (m.chave === chaveAnterior) return escolher('mes_anterior');
+    setOpcao('mes');
+    gerar(periodoDoMes(m.chave), null);
   }
 
   async function exportar() {
@@ -146,58 +179,35 @@ function RelatoriosScreenConteudo() {
     }
   }
 
-  const tentarDeNovo = () => periodo && gerar(periodo, opcao === 'personalizado' ? null : opcao);
+  const tentarDeNovo = () => periodo && gerar(periodo, opcao === 'personalizado' || opcao === 'mes' ? null : opcao);
 
   return (
     <View style={styles.tela}>
       <Stack.Screen options={{ headerShown: false, title: 'Relatórios' }} />
       <ScrollView
-        contentContainerStyle={[
-          styles.conteudo,
-          { paddingHorizontal: margem, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 32 },
-        ]}
+        contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 12 }]}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.cabecalho}>
-          <View style={styles.tituloBloco}>
-            <View style={styles.titulos}>
-              <Text style={styles.titulo} accessibilityRole="header">Relatórios</Text>
-              {!!periodo && <Text style={styles.subtitulo}>{descreverPeriodo(periodo)}</Text>}
-            </View>
-          </View>
-
-          <View style={styles.acoes}>
-            <View style={styles.segmentos} accessibilityRole="radiogroup" accessibilityLabel="Período do relatório">
-              {OPCOES.map((o) => {
-                const ativo = o.id === opcao;
-                return (
-                  <Pressable
-                    key={o.id}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: ativo, checked: ativo }}
-                    accessibilityLabel={o.rotulo}
-                    onPress={() => escolher(o.id)}
-                    hitSlop={{ top: 2, bottom: 2 }}
-                    android_ripple={{ color: colors.ripple }}
-                    style={({ pressed }) => [styles.segmento, ativo && styles.segmentoAtivo, pressed && !ativo && styles.segmentoPressionado]}
-                  >
-                    <Text style={[styles.textoSegmento, ativo && styles.textoSegmentoAtivo]}>{o.rotulo}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Button
-              label="Exportar PDF"
-              compact
-              elevated
-              icon={(cor) => <IconReceipt size={20} color={cor} strokeWidth={2.2} />}
-              onPress={exportar}
-              loading={exportando}
-              disabled={!totais || carregando}
-              hint="Abre a janela de impressão, onde você pode salvar como PDF"
-            />
-          </View>
+        <View style={styles.linhaPdf}>
+          <BotaoPdf onPress={exportar} ocupado={exportando} desabilitado={!totais || carregando} />
         </View>
+        <Text style={styles.titulo} accessibilityRole="header">Relatórios</Text>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.faixaChips}
+          contentContainerStyle={styles.chips}
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Período do relatório"
+        >
+          {OPCOES.map((o) => (
+            <Chip key={o.id} rotulo={o.rotulo} selecionado={o.id === opcao} onPress={() => escolher(o.id)} />
+          ))}
+        </ScrollView>
+
+        {opcao === 'mes' && !!periodo && <Text style={styles.periodoMes}>{descreverPeriodo(periodo)}</Text>}
 
         {!!erroPdf && <ErrorBanner message={erroPdf} />}
 
@@ -210,15 +220,13 @@ function RelatoriosScreenConteudo() {
         {erro ? (
           <EstadoErro mensagem={erro} onRetry={tentarDeNovo} />
         ) : !totais ? (
-          // Só na primeira carga. Ao trocar de período, os cartões ficam e os valores trocam com fade (KpiCard).
-          <View style={styles.carregando} accessible accessibilityLabel="Carregando relatório" accessibilityLiveRegion="polite">
-            <Text style={styles.textoCarregando}>Carregando relatório…</Text>
-            <View style={styles.grade}>
-              {[0, 1, 2, 3].map((i) => <View key={i} style={styles.cartaoVazio} />)}
+          <View accessible accessibilityLabel="Carregando relatório">
+            <Esqueleto linhas={1} altura={150} />
+            <View style={styles.linhaBlocos}>
+              {[0, 1, 2].map((i) => <View key={i} style={styles.blocoEsqueleto} />)}
             </View>
           </View>
         ) : !totais.atual.totalRecebimentos && !totais.atual.totalSaidas ? (
-          // Período sem entradas nem saídas: em vez de quatro cartões com R$ 0,00, diz o que fazer (canvas, tela 13).
           <EstadoVazio
             Icone={IconChart}
             titulo={`Sem movimentos ${NO_PERIODO[opcao]}`}
@@ -228,118 +236,214 @@ function RelatoriosScreenConteudo() {
               : { rotulo: 'Ver este mês', onPress: () => escolher('este_mes') }}
           />
         ) : (
-          <Cartoes totais={totais} />
+          <>
+            <BlocoLucro totais={totais} rotulo={textoDoLucro(opcao, totais.periodo)} />
+            <View style={styles.linhaBlocos}>
+              <BlocoPequeno rotulo="Entrou" valor={totais.atual.totalRecebimentos} fundo={cor.entrouFundo} texto={cor.entrouTexto} />
+              <BlocoPequeno rotulo="Saiu" valor={totais.atual.totalSaidas} fundo={cor.saiuFundo} texto={cor.saiuTexto} />
+              <BlocoPequeno
+                rotulo="A receber"
+                valor={totais.aReceber?.total ?? null}
+                detalhe={!totais.aReceber ? 'indisponível' : totais.aReceber.clientes === 1 ? '1 cliente' : `${totais.aReceber.clientes} clientes`}
+                fundo={cor.receberFundo}
+                texto={cor.receberTexto}
+              />
+            </View>
+          </>
         )}
 
         <View style={styles.cartaoGrafico}>
           <View style={styles.cabecalhoGrafico}>
             <Text style={styles.tituloGrafico} accessibilityRole="header">Últimos 6 meses</Text>
-            <Text style={styles.notaGrafico}>Toque num mês para ver o lucro.</Text>
+            <View style={styles.legenda} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <ItemLegenda corPonto={CORES_GRAFICO.entrou} texto="Entrou" />
+              <ItemLegenda corPonto={CORES_GRAFICO.saiu} texto="Saiu" />
+            </View>
           </View>
           {grafico.estado === 'carregando' && <View style={styles.graficoVazio} accessible accessibilityLabel="Carregando o gráfico" />}
           {grafico.estado === 'erro' && (
             <View style={styles.graficoErro}>
-              <Text style={styles.textoGraficoErro}>Não foi possível carregar o gráfico. Confira a conexão.</Text>
-              <Button label="Tentar de novo" variant="outline" compact onPress={carregarGrafico} />
+              <Text style={styles.textoGrafico}>Não foi possível carregar o gráfico. Confira a conexão.</Text>
+              <BotaoPrincipal rotulo="Tentar de novo" onPress={carregarGrafico} secundario />
             </View>
           )}
           {grafico.estado === 'ok' && (
             grafico.meses.every((m) => !m.entradas && !m.saidas)
-              ? <Text style={styles.textoGraficoErro}>Nenhuma entrada ou saída nos últimos 6 meses.</Text>
-              : <GraficoMeses meses={grafico.meses} />
+              ? <Text style={styles.textoGrafico}>Nenhuma entrada ou saída nos últimos 6 meses.</Text>
+              : (
+                <>
+                  <GraficoSeisMeses meses={grafico.meses} selecionado={mesAberto?.chave ?? null} onMes={setMesAberto} />
+                  <Text style={styles.notaGrafico}>Toque num mês para ver o lucro</Text>
+                </>
+              )
           )}
         </View>
       </ScrollView>
+
+      <FolhaInferior visivel={!!mesAberto} onFechar={() => setMesAberto(null)} rotulo={mesAberto ? `Resumo de ${mesAberto.nome}` : 'Resumo do mês'}>
+        {!!mesAberto && <ResumoDoMes mes={mesAberto} onAbrir={() => abrirRelatorioDoMes(mesAberto)} />}
+      </FolhaInferior>
     </View>
   );
 }
 
-/** Os 4 cartões do canvas. A % só aparece quando existe período anterior para comparar. */
-function Cartoes({ totais }: { totais: Totais }) {
-  const { atual, anterior, rotuloAnterior, aReceber } = totais;
-  const prejuizo = atual.resultado < 0;
-
-  function comparar(valor: number, antes: number | undefined) {
-    const pct = anterior && antes !== undefined ? variacao(valor, antes) : null;
-    if (pct === null) return { rodape: `Sem dados ${rotuloAnterior} para comparar` };
-    if (pct === 0) return { rodape: `Mesmo valor que ${rotuloAnterior}` };
-    return {
-      rodape: `${Math.abs(pct)}% a ${pct > 0 ? 'mais' : 'menos'} que ${rotuloAnterior}`,
-      seta: pct > 0 ? ('sobe' as const) : ('desce' as const),
-    };
-  }
-
-  const entradas = comparar(atual.totalRecebimentos, anterior?.totalRecebimentos);
-  const saidas = comparar(atual.totalSaidas, anterior?.totalSaidas);
-  const qtd = aReceber?.clientes ?? 0;
-
+function BotaoPdf({ onPress, ocupado, desabilitado }: { onPress: () => void; ocupado: boolean; desabilitado: boolean }) {
+  const { onPressIn, onPressOut, progresso } = usePressMotion();
+  const escala = useEstiloEscala(progresso, movimento.escalaToque);
   return (
-    <View style={styles.grade}>
-      <KpiCard tom="entradas" rotulo="Entradas" valor={formatCurrency(atual.totalRecebimentos)} {...entradas} />
-      <KpiCard tom="saidas" rotulo="Saídas" valor={formatCurrency(atual.totalSaidas)} {...saidas} />
-      <KpiCard
-        tom="receber"
-        rotulo="A receber"
-        valor={aReceber ? formatCurrency(aReceber.total) : 'Indisponível'}
-        rodape={!aReceber ? 'Não foi possível consultar agora' : qtd === 0 ? 'Todos os clientes em dia' : `De ${qtd} ${qtd === 1 ? 'cliente' : 'clientes'}, hoje`}
-      />
-      <KpiCard
-        tom={prejuizo ? 'prejuizo' : 'lucro'}
-        rotulo={prejuizo ? 'Prejuízo' : 'Lucro'}
-        valor={formatCurrency(Math.abs(atual.resultado))}
-        rodape={prejuizo ? 'Saídas maiores que as entradas' : 'Entradas menos saídas'}
-      />
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      disabled={desabilitado || ocupado}
+      accessibilityRole="button"
+      accessibilityLabel="Exportar PDF"
+      accessibilityHint="Abre a janela de impressão, onde você pode salvar como PDF"
+      accessibilityState={{ disabled: desabilitado, busy: ocupado }}
+    >
+      <Animated.View style={[styles.pdf, (desabilitado || ocupado) && styles.pdfInativo, escala]}>
+        <Text style={styles.setaPdf}>↓</Text>
+        <Text style={styles.textoPdf}>{ocupado ? 'Gerando…' : 'PDF'}</Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function BlocoLucro({ totais, rotulo }: { totais: Totais; rotulo: string }) {
+  const reduzir = useReduceMotion();
+  const { atual, anterior } = totais;
+  const prejuizo = atual.resultado < 0;
+  const rolando = useNumeroRolando(Math.abs(atual.resultado), reduzir, true);
+  const pct = anterior ? variacao(atual.resultado, anterior.resultado) : null;
+  const fundo = prejuizo ? cor.saiuFundo : cor.musgo;
+  const texto = prejuizo ? cor.saiuTexto : cor.sobreEscuro;
+  const titulo = `${prejuizo ? 'Prejuízo' : 'Lucro'} ${rotulo}`;
+  return (
+    <View
+      style={[styles.blocoLucro, { backgroundColor: fundo }]}
+      accessible
+      accessibilityLabel={`${titulo}: ${formatCurrency(Math.abs(atual.resultado))}.${pct !== null ? ` ${Math.abs(pct)}% ${pct >= 0 ? 'a mais' : 'a menos'}, ${totais.comparacao}.` : ''}`}
+    >
+      <View style={styles.linhaLucro}>
+        <Text style={[styles.rotuloLucro, { color: texto }]}>{titulo}</Text>
+        {pct !== null && (
+          <View style={[styles.selo, { backgroundColor: prejuizo ? 'rgba(90,30,20,0.1)' : 'rgba(213,230,203,0.16)' }]}>
+            <Text style={[styles.textoSelo, { color: prejuizo ? cor.saiuTexto : cor.barraDoMes }]}>
+              {pct >= 0 ? '↑' : '↓'} {Math.abs(pct)}%
+            </Text>
+          </View>
+        )}
+      </View>
+      <Text style={[styles.valorLucro, { color: texto }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+        {formatCurrencyCurto(rolando ?? Math.abs(atual.resultado))}
+      </Text>
+      {pct !== null && <Text style={[styles.comparacao, { color: texto }]}>{totais.comparacao}</Text>}
     </View>
+  );
+}
+
+function BlocoPequeno({ rotulo, valor, detalhe, fundo, texto }: {
+  rotulo: string; valor: number | null; detalhe?: string; fundo: string; texto: string;
+}) {
+  const reduzir = useReduceMotion();
+  const rolando = useNumeroRolando(valor, reduzir, true);
+  const mostrado = valor === null ? '—' : formatCurrencyCurto(rolando ?? valor).replace(/^R\$\s?/, '');
+  return (
+    <View
+      style={[styles.blocoPequeno, { backgroundColor: fundo }]}
+      accessible
+      accessibilityLabel={`${rotulo}: ${valor === null ? 'indisponível' : formatCurrency(valor)}${detalhe ? `, ${detalhe}` : ''}`}
+    >
+      <Text style={[styles.rotuloPequeno, { color: texto }]} numberOfLines={1}>{rotulo}</Text>
+      <Text style={[styles.valorPequeno, { color: texto }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{mostrado}</Text>
+      {!!detalhe && <Text style={[styles.detalhePequeno, { color: texto }]} numberOfLines={1}>{detalhe}</Text>}
+    </View>
+  );
+}
+
+function ItemLegenda({ corPonto, texto }: { corPonto: string; texto: string }) {
+  return (
+    <View style={styles.itemLegenda}>
+      <View style={[styles.ponto, { backgroundColor: corPonto }]} />
+      <Text style={styles.textoLegenda}>{texto}</Text>
+    </View>
+  );
+}
+
+function ResumoDoMes({ mes, onAbrir }: { mes: MesGrafico; onAbrir: () => void }) {
+  const prejuizo = mes.lucro < 0;
+  const ano = mes.chave.slice(0, 4);
+  const nome = `${mes.nome.charAt(0).toLocaleUpperCase('pt-BR')}${mes.nome.slice(1)}`;
+  return (
+    <>
+      <Text style={styles.folhaRotulo}>{nome} de {ano}</Text>
+      <Text style={[styles.folhaTitulo, prejuizo && { color: cor.saiuTexto }]} accessibilityRole="header" adjustsFontSizeToFit numberOfLines={1}>
+        {prejuizo ? 'Prejuízo' : 'Lucro'} de {formatCurrencyCurto(Math.abs(mes.lucro))}
+      </Text>
+      <View style={styles.folhaBlocos}>
+        <View style={[styles.folhaBloco, { backgroundColor: cor.entrouFundo }]}>
+          <Text style={[styles.rotuloPequeno, { color: cor.entrouTexto }]}>Entrou</Text>
+          <Text style={[styles.folhaValor, { color: cor.entrouTexto }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrencyCurto(mes.entradas)}</Text>
+        </View>
+        <View style={[styles.folhaBloco, { backgroundColor: cor.saiuFundo }]}>
+          <Text style={[styles.rotuloPequeno, { color: cor.saiuTexto }]}>Saiu</Text>
+          <Text style={[styles.folhaValor, { color: cor.saiuTexto }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrencyCurto(mes.saidas)}</Text>
+        </View>
+      </View>
+      <BotaoPrincipal rotulo={`Ver relatório de ${mes.nome}`} onPress={onAbrir} />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: colors.bg },
-  conteudo: { width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 14 },
+  tela: { flex: 1, backgroundColor: cor.fundo },
+  conteudo: { width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
 
-  cabecalho: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 4 },
-  tituloBloco: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  titulos: { gap: 4 },
-  titulo: { fontFamily: fonts.heavy, fontSize: 36, lineHeight: 42, letterSpacing: -0.7, color: colors.ink },
-  subtitulo: { fontFamily: fonts.semibold, fontSize: 17, color: colors.muted },
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 },
-  segmentos: {
-    flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 4,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderSoft, borderRadius: 28,
+  linhaPdf: { flexDirection: 'row', justifyContent: 'flex-end' },
+  pdf: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 18,
+    borderRadius: canto.pilula, backgroundColor: cor.superficie,
   },
-  // overflow: a onda do toque fica dentro da pílula.
-  segmento: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, justifyContent: 'center', overflow: 'hidden' },
-  segmentoAtivo: { backgroundColor: colors.action },
-  segmentoPressionado: { backgroundColor: colors.tint },
-  textoSegmento: { fontFamily: fonts.bold, fontSize: 16, color: colors.muted },
-  textoSegmentoAtivo: { color: colors.onDark },
+  pdfInativo: { opacity: 0.5 },
+  setaPdf: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo },
+  textoPdf: { fontFamily: fonte.textoForte, fontSize: 16, color: cor.musgo },
+  titulo: { fontFamily: fonte.tituloForte, fontSize: 40, lineHeight: 46, letterSpacing: espacamentoTitulo(40), color: cor.musgo },
+  faixaChips: { marginHorizontal: -20, flexGrow: 0 },
+  chips: { gap: 8, paddingHorizontal: 20, paddingVertical: 4 },
+  periodoMes: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.textoSecundario },
 
-  cartaoBranco: {
-    backgroundColor: colors.surface, borderRadius: radius.row, borderWidth: 1, borderColor: colors.borderSoft,
-    padding: 20, ...shadow.card,
-  },
-  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
-  cartaoVazio: { flexGrow: 1, flexBasis: 240, height: 130, borderRadius: 18, backgroundColor: colors.skeleton },
-  carregando: { gap: 10 },
-  textoCarregando: { fontFamily: fonts.semibold, fontSize: 17, color: colors.muted },
+  cartaoBranco: { backgroundColor: cor.superficie, borderRadius: canto.cartao, padding: 20 },
 
-  cartaoGrafico: {
-    backgroundColor: colors.surface, borderRadius: radius.row, borderWidth: 1, borderColor: colors.borderSoft,
-    paddingVertical: 18, paddingHorizontal: 22, gap: 8, ...shadow.card,
-  },
-  cabecalhoGrafico: { gap: 2 },
-  tituloGrafico: { fontFamily: fonts.bold, fontSize: 19, color: colors.ink },
-  notaGrafico: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },
-  graficoVazio: { height: 400, borderRadius: 16, backgroundColor: colors.skeleton },
-  graficoErro: { alignItems: 'flex-start', gap: 12, paddingVertical: 24 },
-  textoGraficoErro: { fontFamily: fonts.semibold, fontSize: 17, color: colors.muted, paddingVertical: 24 },
+  blocoLucro: { borderRadius: canto.bloco, paddingVertical: 20, paddingHorizontal: 22, gap: 4 },
+  linhaLucro: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  rotuloLucro: { flex: 1, fontFamily: fonte.textoSemi, fontSize: 17 },
+  selo: { borderRadius: canto.pilula, paddingHorizontal: 10, paddingVertical: 4 },
+  textoSelo: { fontFamily: fonte.textoForte, fontSize: 14, fontVariant: ['tabular-nums'] },
+  valorLucro: { fontFamily: fonte.tituloForte, fontSize: 56, lineHeight: 64, letterSpacing: espacamentoTitulo(56), fontVariant: ['tabular-nums'] },
+  comparacao: { fontFamily: fonte.textoMedio, fontSize: 15, opacity: 0.8 },
+
+  linhaBlocos: { flexDirection: 'row', gap: 10, marginTop: 0 },
+  blocoEsqueleto: { flex: 1, height: 110, borderRadius: canto.cartao, backgroundColor: cor.esqueleto, marginTop: 12 },
+  blocoPequeno: { flex: 1, borderRadius: canto.cartao, paddingVertical: 14, paddingHorizontal: 14, gap: 2, minHeight: 110 },
+  rotuloPequeno: { fontFamily: fonte.textoSemi, fontSize: 15 },
+  valorPequeno: { fontFamily: fonte.tituloForte, fontSize: 30, letterSpacing: espacamentoTitulo(30), fontVariant: ['tabular-nums'] },
+  detalhePequeno: { fontFamily: fonte.textoMedio, fontSize: 13, opacity: 0.8 },
+
+  cartaoGrafico: { backgroundColor: cor.superficie, borderRadius: canto.bloco, paddingVertical: 18, paddingHorizontal: 18, gap: 12 },
+  cabecalhoGrafico: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  tituloGrafico: { fontFamily: fonte.textoForte, fontSize: 19, color: cor.musgo },
+  legenda: { flexDirection: 'row', gap: 12 },
+  itemLegenda: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  ponto: { width: 9, height: 9, borderRadius: 5 },
+  textoLegenda: { fontFamily: fonte.textoSemi, fontSize: 14, color: cor.textoSecundario },
+  notaGrafico: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario, textAlign: 'center' },
+  graficoVazio: { height: 186, borderRadius: 16, backgroundColor: cor.esqueleto },
+  graficoErro: { gap: 12, paddingVertical: 12 },
+  textoGrafico: { fontFamily: fonte.textoMedio, fontSize: 16, color: cor.textoSecundario, paddingVertical: 16 },
+
+  folhaRotulo: { fontFamily: fonte.textoSemi, fontSize: 16, color: cor.textoSecundario },
+  folhaTitulo: { fontFamily: fonte.tituloForte, fontSize: 40, lineHeight: 46, letterSpacing: espacamentoTitulo(40), color: cor.musgo, marginTop: -8 },
+  folhaBlocos: { flexDirection: 'row', gap: 10 },
+  folhaBloco: { flex: 1, borderRadius: canto.cartao, paddingVertical: 14, paddingHorizontal: 16, gap: 2 },
+  folhaValor: { fontFamily: fonte.tituloForte, fontSize: 26, letterSpacing: espacamentoTitulo(26), fontVariant: ['tabular-nums'] },
 });
-
-/** Aberta pela transição em círculo da tela inicial: fade de entrada e de saída por cima do fundo musgo. */
-export default function RelatoriosScreen() {
-  return (
-    <EntradaPorCirculo>
-      <RelatoriosScreenConteudo />
-    </EntradaPorCirculo>
-  );
-}

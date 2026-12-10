@@ -1,11 +1,12 @@
 import { Href, useRouter } from 'expo-router';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconArrowIn, IconArrowOut, IconProps } from '../src/components/icons';
 import { MenuSuperior } from '../src/components/MenuSuperior';
 import { useEstiloEscala, usePressMotion } from '../src/hooks/usePressMotion';
+import { useNumeroRolando } from '../src/hooks/useNumeroRolando';
 import { useBarraDeStatusEscura } from '../src/hooks/useBarraDeStatusEscura';
 import { useReduceMotion } from '../src/hooks/useReduceMotion';
 import { useScreenData } from '../src/hooks/useScreenData';
@@ -185,32 +186,6 @@ function mesmoPeriodoDoMesAnterior(hojeISO: string): { inicio: string; fim: stri
   const ultimoDia = new Date(anoAnt, mesAnt, 0).getDate();
   const p = (n: number) => String(n).padStart(2, '0');
   return { inicio: `${anoAnt}-${p(mesAnt)}-01`, fim: `${anoAnt}-${p(mesAnt)}-${p(Math.min(dia, ultimoDia))}` };
-}
-
-/** O valor do mês "rola" do zero até o valor ao abrir (600 ms, uma vez). Com "Reduzir movimento", aparece direto. */
-function useNumeroRolando(alvo: number | null, reduzir: boolean): number | null {
-  const [mostrado, setMostrado] = useState<number | null>(null);
-  const jaRolou = useRef(false);
-  useEffect(() => {
-    if (alvo === null) return;
-    if (jaRolou.current || reduzir) {
-      setMostrado(alvo);
-      return;
-    }
-    jaRolou.current = true;
-    setMostrado(0); // começa do zero (nunca fica em branco, mesmo se a animação não rodar)
-    const inicio = Date.now();
-    let quadro = 0;
-    const passo = () => {
-      const t = Math.min((Date.now() - inicio) / movimento.rolagemValor, 1);
-      const suave = 1 - (1 - t) ** 3; // desacelera no fim
-      setMostrado(t === 1 ? alvo : Math.round(alvo * suave));
-      if (t < 1) quadro = requestAnimationFrame(passo);
-    };
-    quadro = requestAnimationFrame(passo);
-    return () => cancelAnimationFrame(quadro);
-  }, [alvo, reduzir]);
-  return mostrado;
 }
 
 /** Bloco do bento: rótulo em cima, valor grande embaixo, ícone redondo opcional no canto. Encolhe ao tocar. */

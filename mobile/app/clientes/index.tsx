@@ -1,17 +1,17 @@
 import { Href, Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
-import { IconClose, IconPlus, IconSearch } from '../../src/components/icons';
-import { Chip } from '../../src/components/PecasOpcaoC';
+import { IconPlus } from '../../src/components/icons';
+import { BotaoNovo, CampoBusca, Chip } from '../../src/components/PecasOpcaoC';
 import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
 import { useDebounce } from '../../src/hooks/useDebounce';
 import { useEstiloEscala, usePressMotion } from '../../src/hooks/usePressMotion';
 import { useScreenData } from '../../src/hooks/useScreenData';
 import { clientesApi } from '../../src/services/api';
-import { canto, cor, espacamentoTitulo, fonte, movimento, tamanho } from '../../src/theme/opcaoC';
+import { canto, cor, espacamentoTitulo, fonte, movimento } from '../../src/theme/opcaoC';
 import { Cliente } from '../../src/types';
 import { formatCurrency, formatCurrencyCurto } from '../../src/utils/format';
 
@@ -45,47 +45,24 @@ export default function ClientesScreen() {
   const limparTudo = () => { setBusca(''); setFiltro('todos'); };
   const abrir = (c: Cliente) => router.push({ pathname: '/clientes/[id]', params: { id: String(c.id) } });
 
-  // Sem resposta da API o total não mostra número (nem fica "carregando" para sempre).
-  const total = data
-    ? data.totalGeralPendente > 0 ? `${formatCurrencyCurto(data.totalGeralPendente)} a receber no total` : 'Ninguém devendo'
-    : error ? 'Total pendente indisponível agora' : ' ';
-  const totalFalado = data ? `Total pendente de todos os clientes: ${formatCurrency(data.totalGeralPendente)}` : total;
+  const totalFalado = data ? `Total a receber de todos os clientes: ${formatCurrency(data.totalGeralPendente)}` : undefined;
 
   const cabecalho = (
     <View style={styles.cabecalho}>
-      <View style={styles.linhaTitulo}>
-        <View style={styles.textosTitulo}>
-          <Text style={styles.titulo} accessibilityRole="header">Clientes</Text>
-          <Text style={styles.total} accessible accessibilityLabel={totalFalado}>{total}</Text>
-        </View>
-        <BotaoNovo onPress={novoCliente} />
+      <View style={styles.linhaNovo}>
+        <BotaoNovo onPress={novoCliente} rotuloAcessivel="Novo cliente" />
       </View>
-
-      <View style={styles.busca}>
-        <IconSearch size={20} color={cor.textoSecundario} strokeWidth={2.2} />
-        <TextInput
-          value={busca}
-          onChangeText={setBusca}
-          placeholder="Buscar cliente"
-          placeholderTextColor={cor.textoSecundario}
-          accessibilityLabel="Buscar cliente pelo nome"
-          returnKeyType="search"
-          autoCorrect={false}
-          maxLength={150}
-          style={styles.campoBusca}
-        />
-        {!!busca && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Limpar busca"
-            onPress={() => setBusca('')}
-            hitSlop={6}
-            style={styles.limpar}
-          >
-            <IconClose size={18} color={cor.textoSecundario} strokeWidth={2.4} />
-          </Pressable>
+      <View style={styles.linhaTitulo}>
+        <Text style={styles.titulo} accessibilityRole="header">Clientes</Text>
+        {!!data && (
+          <View style={styles.resumo} accessible accessibilityLabel={totalFalado}>
+            <Text style={styles.rotuloResumo}>a receber</Text>
+            <Text style={styles.valorResumo}>{formatCurrencyCurto(data.totalGeralPendente)}</Text>
+          </View>
         )}
       </View>
+
+      <CampoBusca valor={busca} onMudar={setBusca} placeholder="Buscar cliente" rotuloAcessivel="Buscar cliente pelo nome" />
 
       <View style={styles.filtros} accessibilityRole="radiogroup" accessibilityLabel="Filtrar clientes">
         <Chip rotulo={data ? `Todos ${todos.length}` : 'Todos'} selecionado={filtro === 'todos'} onPress={() => setFiltro('todos')} />
@@ -171,40 +148,17 @@ function CartaoCliente({ cliente, onPress }: { cliente: Cliente; onPress: () => 
   );
 }
 
-function BotaoNovo({ onPress }: { onPress: () => void }) {
-  const { onPressIn, onPressOut, progresso } = usePressMotion();
-  const escala = useEstiloEscala(progresso, movimento.escalaToque);
-  return (
-    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} accessibilityRole="button" accessibilityLabel="Novo cliente">
-      <Animated.View style={[styles.novo, escala]}>
-        <IconPlus size={18} color={cor.sobreEscuro} strokeWidth={3} />
-        <Text style={styles.textoNovo}>Novo</Text>
-      </Animated.View>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cor.fundo },
   conteudo: { width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32, gap: 10 },
 
   cabecalho: { gap: 14, paddingBottom: 4 },
-  linhaTitulo: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12 },
-  textosTitulo: { flex: 1, gap: 2 },
-  titulo: { fontFamily: fonte.tituloForte, fontSize: 40, lineHeight: 46, letterSpacing: espacamentoTitulo(40), color: cor.musgo },
-  total: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.textoSecundario },
-  novo: {
-    minHeight: tamanho.toqueMinimo, borderRadius: canto.pilula, backgroundColor: cor.musgo,
-    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16,
-  },
-  textoNovo: { fontFamily: fonte.textoForte, fontSize: 15, color: cor.sobreEscuro },
-
-  busca: {
-    minHeight: tamanho.busca, borderRadius: canto.pilula, backgroundColor: cor.superficie,
-    flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 8,
-  },
-  campoBusca: { flex: 1, minHeight: tamanho.busca, fontFamily: fonte.textoMedio, fontSize: 16, color: cor.musgo },
-  limpar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: cor.tecla },
+  linhaNovo: { flexDirection: 'row', justifyContent: 'flex-end' },
+  linhaTitulo: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  titulo: { flex: 1, fontFamily: fonte.tituloForte, fontSize: 40, lineHeight: 46, letterSpacing: espacamentoTitulo(40), color: cor.musgo },
+  resumo: { alignItems: 'flex-end', paddingBottom: 4 },
+  rotuloResumo: { fontFamily: fonte.textoMedio, fontSize: 13, color: cor.textoSecundario },
+  valorResumo: { fontFamily: fonte.tituloForte, fontSize: 24, letterSpacing: espacamentoTitulo(24), color: cor.receberTexto, fontVariant: ['tabular-nums'] },
 
   filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 
