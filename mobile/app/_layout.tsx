@@ -51,16 +51,13 @@ export default function RootLayout() {
         }}
       >
         {/*
-          Telas abertas pela transição em círculo da tela inicial: sem animação do sistema (no Android não dá
-          para escolher a duração do fade). O fade de 200 ms é feito pelo app (EntradaPorCirculo).
+          Abas (Clientes, Relatórios, Histórico): trocam sem animação. As outras telas são empilhadas com a
+          transição padrão do sistema.
         */}
         <Stack.Screen name="index" options={{ contentStyle: { ...comBarra.contentStyle, backgroundColor: cor.fundo } }} />
         <Stack.Screen name="clientes/index" options={{ animation: 'none', ...comBarra }} />
         <Stack.Screen name="relatorios/index" options={{ animation: 'none', ...comBarra }} />
-        <Stack.Screen name="fornecedores/index" options={{ animation: 'none' }} />
         <Stack.Screen name="historico/index" options={{ animation: 'none', ...comBarra }} />
-        <Stack.Screen name="recebimentos/novo" options={{ animation: 'none' }} />
-        <Stack.Screen name="saidas/novo" options={{ animation: 'none' }} />
       </Stack>
       {/* Barra de abas (novo visual): só aparece em Início, Clientes, Relatórios e Histórico. */}
       <BarraDeAbas />

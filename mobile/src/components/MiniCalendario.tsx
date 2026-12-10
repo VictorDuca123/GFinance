@@ -7,6 +7,7 @@ import { colors, fonts, radius, shadow, touch } from '../constants/theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { addDaysISO, formatDate, formatDateLong, todayISO } from '../utils/format';
 import { NOMES_MESES } from '../utils/relatorio';
+import { Chip } from './PecasOpcaoC';
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconWarning } from './icons';
 
 /*
@@ -25,9 +26,11 @@ interface CampoProps {
   valor: string;
   onChange: (iso: string) => void;
   erro?: string | null;
+  /** 'chip': pílula "Hoje" / "Ontem" / dd/mm do novo visual (o erro fica a cargo da tela). */
+  aparencia?: 'campo' | 'chip';
 }
 
-export function CampoData({ rotulo, valor, onChange, erro }: CampoProps) {
+export function CampoData({ rotulo, valor, onChange, erro, aparencia = 'campo' }: CampoProps) {
   const ref = useRef<Elemento>(null);
   const [ancora, setAncora] = useState<Ancora | null>(null);
 
@@ -36,6 +39,33 @@ export function CampoData({ rotulo, valor, onChange, erro }: CampoProps) {
   }
 
   const aberto = !!ancora;
+  const calendario = ancora && (
+    <MiniCalendario
+      ancora={ancora}
+      selecionado={valor || todayISO()}
+      onEscolher={onChange}
+      onFechar={() => setAncora(null)}
+    />
+  );
+
+  if (aparencia === 'chip') {
+    const hoje = todayISO();
+    const texto = !valor ? 'Escolher data' : valor === hoje ? 'Hoje' : valor === ontemISO() ? 'Ontem' : formatDate(valor);
+    return (
+      <View ref={ref} collapsable={false}>
+        <Chip
+          rotulo={texto}
+          rotuloAcessivel={`${rotulo}: ${valor ? formatDateLong(valor) : 'nenhuma data escolhida'}`}
+          dica={erro ?? 'Abre o calendário'}
+          icone={(c) => <IconCalendar size={16} color={c} strokeWidth={2.2} />}
+          erro={!!erro}
+          onPress={abrir}
+        />
+        {calendario}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.bloco}>
       <Text style={styles.rotulo}>{rotulo}</Text>
@@ -64,14 +94,7 @@ export function CampoData({ rotulo, valor, onChange, erro }: CampoProps) {
           <Text style={styles.textoErro}>{erro}</Text>
         </View>
       )}
-      {ancora && (
-        <MiniCalendario
-          ancora={ancora}
-          selecionado={valor || todayISO()}
-          onEscolher={onChange}
-          onFechar={() => setAncora(null)}
-        />
-      )}
+      {calendario}
     </View>
   );
 }

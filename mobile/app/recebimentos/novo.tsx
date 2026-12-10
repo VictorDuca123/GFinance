@@ -1,29 +1,25 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
-import {
-  AccessibilityInfo, KeyboardAvoidingView, ScrollView, StyleSheet, Text, useWindowDimensions, View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton, useVoltar } from '../../src/components/BackButton';
-import { Button } from '../../src/components/Button';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
+import { useVoltar } from '../../src/components/BackButton';
+import { CampoObservacao } from '../../src/components/CampoObservacao';
 import { ClientePicker } from '../../src/components/ClientePicker';
-import { FormField } from '../../src/components/FormField';
-import { CampoData, ontemISO } from '../../src/components/MiniCalendario';
-import { FundoMusgo } from '../../src/components/FundoMusgo';
-import { IconCash, IconCheck, IconPix, IconReceipt, IconWarning } from '../../src/components/icons';
-import { aplicarTecla, NumericKeypad, Tecla, ValueDisplay } from '../../src/components/NumericKeypad';
+import { IconCash, IconPix } from '../../src/components/icons';
+import { CampoData } from '../../src/components/MiniCalendario';
+import { aplicarTecla, Tecla } from '../../src/components/NumericKeypad';
+import { Chip } from '../../src/components/PecasOpcaoC';
 import { FaseEnvio, SaveConfirmation } from '../../src/components/SaveConfirmation';
-import { colors, fonts, gutter, radius, shadow } from '../../src/constants/theme';
+import { estiloResumoForte, LinhaResumo, TelaDeValor } from '../../src/components/TelaDeValor';
 import { useChaveIdempotencia } from '../../src/hooks/useChaveIdempotencia';
 import { apagarRascunho, useRascunho } from '../../src/hooks/useRascunho';
 import { useResponsavelDaOperacao } from '../../src/hooks/useResponsavelDaOperacao';
 import { clientesApi, recebimentosApi } from '../../src/services/api';
 import { CAMPOS_RECEBIMENTO, errosDoFormulario } from '../../src/services/contrato';
 import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
+import { canto, cor, fonte } from '../../src/theme/opcaoC';
 import { Cliente, FormaPagamento, ID, Responsavel } from '../../src/types';
-import { formatCurrency, formatDate, parseMoney, todayISO } from '../../src/utils/format';
-import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
+import { formatCurrency, formatCurrencyCurto, formatDate, parseMoney, todayISO } from '../../src/utils/format';
 
 type Campo = 'recebido' | 'pendente';
 type CampoForm = (typeof CAMPOS_RECEBIMENTO)[keyof typeof CAMPOS_RECEBIMENTO];
@@ -45,8 +41,6 @@ interface Envio {
 
 const arred = (n: number) => Math.round(n * 100) / 100;
 
-const LARGURA_DUAS_COLUNAS = 1000;
-
 function resumoDoEnvio(e: Envio) {
   const partes = [];
   if (e.valor > 0) partes.push(`${formatCurrency(e.valor)} recebido`);
@@ -60,12 +54,8 @@ interface RascunhoRecebimento {
   formaPagamento?: FormaPagamento | null;
 }
 
-function NovoRecebimentoScreenConteudo() {
+function NovoRecebimentoScreen() {
   const voltar = useVoltar();
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const largo = width >= LARGURA_DUAS_COLUNAS;
-  const margem = largo ? gutter.wide : width >= 600 ? gutter.medium : gutter.narrow;
   const { consumirResponsavel } = useResponsavelDaOperacao('Registrar entrada');
   const idempotencia = useChaveIdempotencia();
   const { clienteId } = useLocalSearchParams<{ clienteId?: string }>();
@@ -81,6 +71,9 @@ function NovoRecebimentoScreenConteudo() {
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento | null>(null);
   const alternarForma = (f: FormaPagamento) => setFormaPagamento((atual) => (atual === f ? null : f));
   const [identificando, setIdentificando] = useState(false);
+  // Observação: aparece ao tocar em "+ Observação" (ou já aberta, se houver texto do rascunho).
+  const [verObservacao, setVerObservacao] = useState(false);
+  const mostrarObservacao = verObservacao || !!info;
   const [envio, setEnvio] = useState<Envio | null>(null);
   // Erros que o servidor apontou em cada campo; somem quando a pessoa mexe no campo.
   const [errosServidor, setErrosServidor] = useState<Partial<Record<CampoForm, string>>>({});
@@ -113,8 +106,6 @@ function NovoRecebimentoScreenConteudo() {
     }
   }, [clienteId]);
 
-  const hoje = todayISO();
-  const ontem = ontemISO();
   const pendenteAtual = cliente?.valorPendente ?? 0;
 
   // Os dois mostradores são independentes e começam em zero:
@@ -214,148 +205,83 @@ function NovoRecebimentoScreenConteudo() {
   usePreventRemove(envio?.fase === 'enviando', () => undefined);
 
   const nomeCliente = cliente?.nome ?? 'o cliente';
+  const errosDosDados = [errosServidor.cliente, errosServidor.data].filter(Boolean) as string[];
 
-  const folhaDados = (
-    <View style={[styles.folha, largo && styles.folhaDados]}>
-      <View style={styles.grupo}>
-        <ClientePicker selecionado={cliente} onSelect={trocarCliente} erro={errosServidor.cliente}
-          pendente={cliente ? dividaAoVivo : null} />
-      </View>
+  // Resumo abaixo dos chips: como o cliente fica depois de salvar (ou como está hoje, antes de digitar).
+  let resumo = null;
+  if (pendenteDepois !== null) {
+    resumo = pendenteDepois === 0
+      ? <LinhaResumo rotuloAcessivel={`Depois de salvar, ${nomeCliente} fica em dia`}>{nomeCliente} fica <Text style={estiloResumoForte}>em dia</Text></LinhaResumo>
+      : (
+        <LinhaResumo rotuloAcessivel={`Depois de salvar, fica faltando ${formatCurrency(pendenteDepois)}`}>
+          Fica faltando <Text style={estiloResumoForte}>{formatCurrencyCurto(pendenteDepois)}</Text>
+        </LinhaResumo>
+      );
+  } else if (cliente) {
+    resumo = pendenteAtual > 0
+      ? (
+        <LinhaResumo rotuloAcessivel={`Hoje ${nomeCliente} deve ${formatCurrency(pendenteAtual)}`}>
+          Hoje deve <Text style={estiloResumoForte}>{formatCurrencyCurto(pendenteAtual)}</Text>
+        </LinhaResumo>
+      )
+      : <LinhaResumo rotuloAcessivel={`${nomeCliente} está em dia`}>{nomeCliente} está <Text style={estiloResumoForte}>em dia</Text></LinhaResumo>;
+  }
 
-      <View style={styles.linhaData}>
-        <View style={styles.campoData}>
-          {/* Mini calendário suspenso (canvas, tela 16). */}
-          <CampoData rotulo="Data" valor={dataISO} onChange={escolherData} erro={errosServidor.data} />
-        </View>
-        <View style={styles.atalhosData}>
-          <Button label="Hoje" variant={dataISO === hoje ? 'primary' : 'outline'} compact selected={dataISO === hoje} onPress={() => escolherData(hoje)} />
-          <Button label="Ontem" variant={dataISO === ontem ? 'primary' : 'outline'} compact selected={dataISO === ontem} onPress={() => escolherData(ontem)} />
-        </View>
-      </View>
-
-      <View style={styles.grupoForma}>
-        <Text style={styles.rotuloForma} nativeID="rotulo-forma">Forma de pagamento (opcional)</Text>
-        <View style={styles.formas} accessibilityRole="radiogroup" accessibilityLabelledBy="rotulo-forma">
-          <Button
-            label="Pix" compact icon={(cor) => <IconPix size={20} color={cor} />}
-            variant={formaPagamento === 'pix' ? 'primary' : 'outline'} selected={formaPagamento === 'pix'}
-            onPress={() => alternarForma('pix')}
-          />
-          <Button
-            label="Dinheiro" compact icon={(cor) => <IconCash size={20} color={cor} />}
-            variant={formaPagamento === 'dinheiro' ? 'primary' : 'outline'} selected={formaPagamento === 'dinheiro'}
-            onPress={() => alternarForma('dinheiro')}
-          />
-        </View>
-      </View>
-
-      <FormField
-        label="Observação (opcional)"
-        value={info}
-        onChangeText={(t) => { setInfo(t); limparErro('observacao'); }}
-        placeholder="Ex.: pagamento parcial"
-        maxLength={255}
-        multiline
-        minHeight={72}
-        error={errosServidor.observacao}
-      />
-
-      {largo && <View style={styles.espaco} />}
-
-      {pendenteDepois !== null && (
-        <View style={styles.resumo} accessible accessibilityLiveRegion="polite">
-          <View style={styles.circuloResumo}>
-            {pendenteDepois === 0
-              ? <IconCheck size={22} color={colors.action} strokeWidth={2.6} />
-              : <IconReceipt size={22} color={colors.action} strokeWidth={2} />}
-          </View>
-          <View style={styles.textosResumo}>
-            <Text style={styles.rotuloResumo}>Depois de salvar</Text>
-            {pendenteDepois === 0 ? (
-              <Text style={styles.textoResumo}>{nomeCliente} fica <Text style={styles.forte}>em dia</Text>.</Text>
-            ) : (
-              <Text style={styles.textoResumo}>
-                {nomeCliente} fica com <Text style={styles.forte}>{formatCurrency(pendenteDepois)}</Text> pendente.
-              </Text>
-            )}
-          </View>
-        </View>
-      )}
-
-      {largo && <Button label="Cancelar" variant="ghost" onPress={voltar} />}
-    </View>
-  );
-
-  const folhaValor = (
-    <View style={[styles.folha, styles.folhaValor, largo && styles.folhaValorLarga]}>
-      <ValueDisplay
-        rotulo="Valor recebido"
-        valor={valorTxt}
-        ativo={campo === 'recebido'}
-        erro={(faltaValor || !!errosServidor.valor) && campo === 'recebido'}
-        onPress={() => editar('recebido')}
-      />
-      <ValueDisplay
-        rotulo="Valor pendente"
-        valor={pendenteTxt}
-        ativo={campo === 'pendente'}
-        erro={faltaValor && campo === 'pendente'}
-        onPress={() => editar('pendente')}
-      />
-
-      {(faltaValor || !!errosServidor.valor) && (
-        <View style={styles.erroValor} accessibilityRole="alert" accessibilityLiveRegion="polite">
-          <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
-          <Text style={styles.textoErroValor}>
-            {!faltaValor ? errosServidor.valor : 'Informe o valor recebido ou o valor pendente.'}
-          </Text>
-        </View>
-      )}
-
-      <NumericKeypad onTecla={tecla} onLimpar={limpar} />
-
-      <View style={styles.salvar}>
-        <Button
-          label="Salvar entrada"
-          onPress={salvar}
-          loading={identificando}
-          disabled={!podeSalvar}
-          hint={motivoDesabilitado ?? 'Pergunta quem está fazendo e depois salva'}
-          elevated
-        />
-        {/* Botão cinza sem explicação confunde: o motivo fica escrito logo abaixo. */}
-        {!!motivoDesabilitado && <Text style={styles.motivo}>{motivoDesabilitado}</Text>}
-      </View>
-      {!largo && <Button label="Cancelar" variant="ghost" onPress={voltar} />}
-    </View>
-  );
+  const emPendente = campo === 'pendente';
 
   return (
-    // KeyboardAvoidingView: no Android de ponta a ponta o teclado não encolhe a tela sozinho.
-    <KeyboardAvoidingView style={styles.tela} behavior="padding">
-      <Stack.Screen options={{ headerShown: false, title: 'Registrar entrada' }} />
-      <FundoMusgo />
-      <ScrollView
-        contentContainerStyle={[
-          styles.conteudo,
-          { paddingHorizontal: margem, paddingTop: insets.top + (largo ? 40 : 24), paddingBottom: insets.bottom + 32 },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        // Com a janela de confirmação aberta, o leitor de tela não deve "ver" o formulário por trás.
-        importantForAccessibility={envio ? 'no-hide-descendants' : 'auto'}
-      >
-        <View style={styles.linhaTitulo}>
-          <BackButton />
-          <Text style={styles.titulo} accessibilityRole="header">Registrar entrada</Text>
-        </View>
-
-        <View style={[styles.folhas, largo && styles.folhasLado]}>
-          {folhaDados}
-          {folhaValor}
-        </View>
-      </ScrollView>
-
-      {envio && (
+    <TelaDeValor
+      titulo="Entrada"
+      fundo={cor.entrouFundo}
+      rotuloValor={!cliente ? 'Escolha o cliente' : emPendente ? `${nomeCliente} fica devendo` : `${nomeCliente} vai pagar`}
+      valorTxt={emPendente ? pendenteTxt : valorTxt}
+      erroValor={faltaValor ? 'Informe o valor recebido ou o valor pendente.' : errosServidor.valor}
+      chips={(
+        <>
+          <ClientePicker aparencia="chip" selecionado={cliente} onSelect={trocarCliente} erro={errosServidor.cliente} />
+          <CampoData aparencia="chip" rotulo="Data" valor={dataISO} onChange={escolherData} erro={errosServidor.data} />
+          <Chip
+            rotulo={emPendente ? 'Pendente' : pendente ? `Pendente ${formatCurrencyCurto(pendente)}` : '+ Pendente'}
+            selecionado={emPendente}
+            rotuloAcessivel={emPendente ? 'Editando o valor pendente' : 'Valor pendente'}
+            dica={emPendente ? 'Toque para voltar ao valor recebido' : 'O teclado passa a editar o que o cliente fica devendo'}
+            onPress={() => editar(emPendente ? 'recebido' : 'pendente')}
+          />
+          <Chip
+            rotulo="Pix" selecionado={formaPagamento === 'pix'} onPress={() => alternarForma('pix')}
+            icone={(c) => <IconPix size={16} color={c} />} dica="Forma de pagamento (opcional)"
+          />
+          <Chip
+            rotulo="Dinheiro" selecionado={formaPagamento === 'dinheiro'} onPress={() => alternarForma('dinheiro')}
+            icone={(c) => <IconCash size={16} color={c} />} dica="Forma de pagamento (opcional)"
+          />
+          {!mostrarObservacao && <Chip rotulo="+ Observação" onPress={() => setVerObservacao(true)} />}
+        </>
+      )}
+      resumo={(
+        <>
+          {errosDosDados.map((e) => <Text key={e} style={styles.erro} accessibilityRole="alert">{e}</Text>)}
+          {resumo}
+        </>
+      )}
+      extra={mostrarObservacao && (
+        <CampoObservacao
+          valor={info}
+          onChange={(t) => { setInfo(t); limparErro('observacao'); }}
+          erro={errosServidor.observacao}
+          placeholder="Ex.: pagamento parcial"
+          focar={!info}
+        />
+      )}
+      onTecla={tecla}
+      onLimpar={limpar}
+      botao={{
+        rotulo: 'Salvar entrada', onPress: salvar, desabilitado: !podeSalvar, carregando: identificando,
+        dica: motivoDesabilitado ?? 'Pergunta quem está fazendo e depois salva',
+      }}
+      motivo={motivoDesabilitado}
+      escondido={!!envio}
+      sobreposicao={envio && (
         <SaveConfirmation
           fase={envio.fase}
           tituloOk="Registro de entrada concluído com sucesso"
@@ -372,75 +298,19 @@ function NovoRecebimentoScreenConteudo() {
           onVoltar={() => setEnvio(null)}
         />
       )}
-    </KeyboardAvoidingView>
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: colors.forest },
-  conteudo: { flexGrow: 1, width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 22 },
-  linhaTitulo: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  titulo: { flex: 1, fontFamily: fonts.heavy, fontSize: 32, color: colors.onDark },
-
-  folhas: { gap: 20 },
-  folhasLado: { flexDirection: 'row', alignItems: 'stretch' },
-  folha: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.sheet,
-    paddingVertical: 28,
-    paddingHorizontal: 28,
-    gap: 16,
-    ...shadow.sheet,
-  },
-  folhaDados: { flex: 1, minWidth: 380, paddingHorizontal: 36 },
-  folhaValor: { gap: 14, paddingBottom: 24 },
-  // Com pouco espaço (iPad Pro em pé), o valor cede até 360 para os dados não ficarem espremidos.
-  folhaValorLarga: { width: 440, flexShrink: 1, minWidth: 360 },
-  espaco: { flex: 1 },
-
-  grupo: { gap: 8 },
-
-  linhaData: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
-  campoData: { flexGrow: 1, flexBasis: 220 },
-  // Alinha os atalhos com o campo (rótulo de ~21 dp + 8 dp de espaço acima dele; campo de 56 e botão de 52).
-  atalhosData: { flexDirection: 'row', gap: 12, paddingTop: 31 },
-  grupoForma: { gap: 8 },
-  rotuloForma: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },
-  formas: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-
-  resumo: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    paddingVertical: 16, paddingHorizontal: 20,
-    backgroundColor: colors.summaryBg, borderWidth: 1, borderColor: colors.summaryBorder, borderRadius: radius.filter,
-  },
-  circuloResumo: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface,
-    borderWidth: 1, borderColor: colors.summaryBorder, alignItems: 'center', justifyContent: 'center',
-  },
-  textosResumo: { flex: 1, gap: 2 },
-  rotuloResumo: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },
-  textoResumo: { fontFamily: fonts.semibold, fontSize: 19, color: colors.ink, fontVariant: ['tabular-nums'] },
-  forte: { fontFamily: fonts.heavy },
-
-  erroValor: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
-  textoErroValor: { flex: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.error },
-  salvar: { marginTop: 'auto', paddingTop: 4, gap: 8 },
-  motivo: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted, textAlign: 'center' },
-
+  erro: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.negativo, textAlign: 'center' },
   saldo: {
     alignSelf: 'stretch', marginTop: 12,
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-    backgroundColor: colors.tint, borderRadius: radius.sheet, paddingVertical: 16, paddingHorizontal: 22,
+    backgroundColor: cor.entrouFundo, borderRadius: canto.cartao, paddingVertical: 16, paddingHorizontal: 22,
   },
-  rotuloSaldo: { fontFamily: fonts.semibold, fontSize: 17, color: colors.action },
-  valorSaldo: { fontFamily: fonts.heavy, fontSize: 22, color: colors.ink, fontVariant: ['tabular-nums'] },
+  rotuloSaldo: { fontFamily: fonte.textoSemi, fontSize: 17, color: cor.musgo },
+  valorSaldo: { fontFamily: fonte.tituloForte, fontSize: 22, color: cor.musgo, fontVariant: ['tabular-nums'] },
 });
 
-/** Aberta pela transição em círculo da tela inicial: fade de entrada e de saída por cima do fundo musgo. */
-export default function NovoRecebimentoScreen() {
-  return (
-    <EntradaPorCirculo>
-      <NovoRecebimentoScreenConteudo />
-    </EntradaPorCirculo>
-  );
-}
+export default NovoRecebimentoScreen;

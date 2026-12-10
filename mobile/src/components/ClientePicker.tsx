@@ -9,13 +9,16 @@ import { Cliente } from '../types';
 import { formatCurrency } from '../utils/format';
 import { Badge } from './Badge';
 import { Button } from './Button';
+import { Chip } from './PecasOpcaoC';
 import { EstadoErro, EstadoVazio, Esqueleto } from './EstadosLista';
-import { IconChevronDown, IconSearch, IconWarning } from './icons';
+import { IconChevronDown, IconUser, IconSearch, IconWarning } from './icons';
 
 interface Props {
   selecionado: Cliente | null;
   onSelect: (cliente: Cliente) => void;
   erro?: string | null;
+  /** 'chip': gatilho em pílula do novo visual (o erro fica a cargo da tela). */
+  aparencia?: 'campo' | 'chip';
   /**
    * Quando informado, mostra ao lado do nome quanto o cliente deve (selo amarelo, não clicável).
    * A tela passa o valor já atualizado com o que está sendo digitado.
@@ -24,7 +27,7 @@ interface Props {
 }
 
 /** Campo "Cliente": abre uma lista com busca para escolher o cliente do lançamento. */
-export function ClientePicker({ selecionado, onSelect, erro, pendente }: Props) {
+export function ClientePicker({ selecionado, onSelect, erro, aparencia = 'campo', pendente }: Props) {
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState('');
   const termo = useDebounce(busca);
@@ -40,39 +43,51 @@ export function ClientePicker({ selecionado, onSelect, erro, pendente }: Props) 
   }
 
   return (
-    <View style={styles.bloco}>
-      <Text style={styles.rotulo}>Cliente</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={selecionado ? `Cliente: ${selecionado.nome}. Toque para trocar` : 'Selecionar cliente'}
-        accessibilityHint={erro ?? undefined}
-        onPress={() => setAberto(true)}
-        style={({ pressed }) => [styles.campo, !!erro && styles.campoErro, pressed && styles.campoPressionado]}
-      >
-        <Text style={[styles.valor, !selecionado && styles.valorVazio]} numberOfLines={1}>
-          {selecionado ? selecionado.nome : 'Toque para escolher o cliente'}
-        </Text>
-        {selecionado && pendente != null && (
-          <View
-            style={[styles.deve, pendente <= 0 && styles.emDia]}
-            accessible
-            accessibilityLiveRegion="polite"
-            accessibilityLabel={pendente > 0 ? `Deve ${formatCurrency(pendente)}` : 'Em dia, sem valor pendente'}
-          >
-            <Text style={[styles.textoDeve, pendente <= 0 && styles.textoEmDia]} numberOfLines={1}>
-              {pendente > 0 ? `deve ${formatCurrency(pendente)}` : 'em dia'}
-            </Text>
+    <View style={aparencia === 'chip' ? undefined : styles.bloco}>
+      {aparencia === 'chip' ? (
+        <Chip
+          rotulo={selecionado ? selecionado.nome : 'Escolher cliente'}
+          rotuloAcessivel={selecionado ? `Cliente: ${selecionado.nome}. Toque para trocar` : 'Escolher cliente'}
+          dica={erro ?? undefined}
+          icone={(c) => <IconUser size={16} color={c} strokeWidth={2.2} />}
+          erro={!!erro}
+          onPress={() => setAberto(true)}
+        />
+      ) : (
+        <>
+        <Text style={styles.rotulo}>Cliente</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={selecionado ? `Cliente: ${selecionado.nome}. Toque para trocar` : 'Selecionar cliente'}
+          accessibilityHint={erro ?? undefined}
+          onPress={() => setAberto(true)}
+          style={({ pressed }) => [styles.campo, !!erro && styles.campoErro, pressed && styles.campoPressionado]}
+        >
+          <Text style={[styles.valor, !selecionado && styles.valorVazio]} numberOfLines={1}>
+            {selecionado ? selecionado.nome : 'Toque para escolher o cliente'}
+          </Text>
+          {selecionado && pendente != null && (
+            <View
+              style={[styles.deve, pendente <= 0 && styles.emDia]}
+              accessible
+              accessibilityLiveRegion="polite"
+              accessibilityLabel={pendente > 0 ? `Deve ${formatCurrency(pendente)}` : 'Em dia, sem valor pendente'}
+            >
+              <Text style={[styles.textoDeve, pendente <= 0 && styles.textoEmDia]} numberOfLines={1}>
+                {pendente > 0 ? `deve ${formatCurrency(pendente)}` : 'em dia'}
+              </Text>
+            </View>
+          )}
+          <IconChevronDown size={26} color={colors.action} strokeWidth={2.6} />
+        </Pressable>
+        {!!erro && (
+          <View style={styles.erro} accessibilityRole="alert">
+            <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
+            <Text style={styles.textoErro}>{erro}</Text>
           </View>
         )}
-        <IconChevronDown size={26} color={colors.action} strokeWidth={2.6} />
-      </Pressable>
-      {!!erro && (
-        <View style={styles.erro} accessibilityRole="alert">
-          <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
-          <Text style={styles.textoErro}>{erro}</Text>
-        </View>
+        </>
       )}
-
       <Modal visible={aberto} animationType="slide" onRequestClose={() => setAberto(false)}>
         <SafeAreaView style={styles.modal}>
           <View style={styles.conteudoModal}>

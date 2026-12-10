@@ -9,21 +9,24 @@ import { Fornecedor } from '../types';
 import { formatCurrency } from '../utils/format';
 import { Badge } from './Badge';
 import { Button } from './Button';
+import { Chip } from './PecasOpcaoC';
 import { EstadoErro, EstadoVazio, Esqueleto } from './EstadosLista';
-import { IconChevronDown, IconSearch, IconWarning } from './icons';
+import { IconChevronDown, IconPackage, IconSearch, IconWarning } from './icons';
 
 interface Props {
   selecionado: Fornecedor | null;
   onSelect: (fornecedor: Fornecedor) => void;
   /** Erro do campo (ex.: vindo do servidor); aparece abaixo, com ícone. */
   erro?: string | null;
+  /** 'chip': gatilho em pílula do novo visual (o erro fica a cargo da tela). */
+  aparencia?: 'campo' | 'chip';
 }
 
 /**
  * Campo "Fornecedor" da saída (canvas, tela 9): abre a lista dos fornecedores cadastrados em Pagamentos,
  * com busca. Mesmo formato do campo "Cliente" da entrada.
  */
-export function FornecedorPicker({ selecionado, onSelect, erro }: Props) {
+export function FornecedorPicker({ selecionado, onSelect, erro, aparencia = 'campo' }: Props) {
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState('');
   const termo = useDebounce(busca);
@@ -39,27 +42,39 @@ export function FornecedorPicker({ selecionado, onSelect, erro }: Props) {
   }
 
   return (
-    <View style={styles.bloco}>
-      <Text style={styles.rotulo}>Fornecedor</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={selecionado ? `Fornecedor: ${selecionado.nome}. Toque para trocar` : 'Selecionar fornecedor'}
-        accessibilityHint={erro ?? undefined}
-        onPress={() => setAberto(true)}
-        style={({ pressed }) => [styles.campo, !!erro && styles.campoErro, pressed && styles.campoPressionado]}
-      >
-        <Text style={[styles.valor, !selecionado && styles.valorVazio]} numberOfLines={1}>
-          {selecionado ? selecionado.nome : 'Toque para escolher o fornecedor'}
-        </Text>
-        <IconChevronDown size={26} color={colors.red} strokeWidth={2.6} />
-      </Pressable>
-      {!!erro && (
-        <View style={styles.erro} accessibilityRole="alert">
-          <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
-          <Text style={styles.textoErro}>{erro}</Text>
-        </View>
+    <View style={aparencia === 'chip' ? undefined : styles.bloco}>
+      {aparencia === 'chip' ? (
+        <Chip
+          rotulo={selecionado ? selecionado.nome : 'Escolher fornecedor'}
+          rotuloAcessivel={selecionado ? `Fornecedor: ${selecionado.nome}. Toque para trocar` : 'Escolher fornecedor'}
+          dica={erro ?? undefined}
+          icone={(c) => <IconPackage size={16} color={c} strokeWidth={2.2} />}
+          erro={!!erro}
+          onPress={() => setAberto(true)}
+        />
+      ) : (
+        <>
+        <Text style={styles.rotulo}>Fornecedor</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={selecionado ? `Fornecedor: ${selecionado.nome}. Toque para trocar` : 'Selecionar fornecedor'}
+          accessibilityHint={erro ?? undefined}
+          onPress={() => setAberto(true)}
+          style={({ pressed }) => [styles.campo, !!erro && styles.campoErro, pressed && styles.campoPressionado]}
+        >
+          <Text style={[styles.valor, !selecionado && styles.valorVazio]} numberOfLines={1}>
+            {selecionado ? selecionado.nome : 'Toque para escolher o fornecedor'}
+          </Text>
+          <IconChevronDown size={26} color={colors.red} strokeWidth={2.6} />
+        </Pressable>
+        {!!erro && (
+          <View style={styles.erro} accessibilityRole="alert">
+            <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
+            <Text style={styles.textoErro}>{erro}</Text>
+          </View>
+        )}
+        </>
       )}
-
       <Modal visible={aberto} animationType="slide" onRequestClose={() => setAberto(false)}>
         <SafeAreaView style={styles.modal}>
           <View style={styles.conteudoModal}>
