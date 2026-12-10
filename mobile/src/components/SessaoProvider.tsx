@@ -1,11 +1,11 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, StyleSheet, View } from 'react-native';
-import { colors } from '../constants/theme';
+import { ActivityIndicator, Alert, AppState, BackHandler, StyleSheet, View } from 'react-native';
+import { cor } from '../theme/opcaoC';
 import { authApi } from '../services/api';
 import { aparelhoTemTrava, pedirDesbloqueio } from '../services/biometria';
+import { gravarPreferenciaFaceId, lerPreferenciaFaceId, PreferenciaFaceId } from '../services/preferenciaFaceId';
 import { ouvirSessaoExpirada } from '../services/sessao';
 import { carregarToken, tokenAtual, USA_TOKEN_DE_APARELHO } from '../services/tokenAparelho';
-import { FundoMusgo } from './FundoMusgo';
 import { TelaDesbloqueio } from './TelaDesbloqueio';
 import { TelaLogin } from './TelaLogin';
 
@@ -20,6 +20,7 @@ const TRAVAR_APOS_MS = 5 * 60 * 1000;
  * Se a sessão expira com o app aberto (qualquer 401 fora do login), a tela de login aparece POR CIMA,
  * sem desmontar a tela que estava aberta: o que a pessoa digitou continua lá depois de entrar de novo.
  * A escolha do responsável a cada alteração ("Quem vai fazer essa alteração?") continua igual.
+ * O Face ID na abertura pode ser desligado no menu ☰ (a chave do aparelho continua; a senha nunca é guardada).
  */
 
 type Estado =
@@ -32,6 +33,8 @@ interface SessaoContexto {
   usuario: string | null;
   /** POST /api/auth/logout e volta ao login. */
   sair: () => Promise<void>;
+  /** Face ID ao abrir o app (só no celular com trava). `alternar` liga (pedindo o Face ID) ou desliga. */
+  faceId: { disponivel: boolean; ativo: boolean; alternar: () => Promise<void> };
 }
 
 const Contexto = createContext<SessaoContexto | null>(null);
@@ -50,6 +53,14 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   const estadoRef = useRef(estado);
   useEffect(() => { estadoRef.current = estado; }, [estado]);
   const pedindoRef = useRef(false);
+  const [preferencia, setPreferencia] = useState<PreferenciaFaceId>(null);
+  const preferenciaRef = useRef<PreferenciaFaceId>(null);
+  const [temTrava, setTemTrava] = useState(false);
+  const definirPreferencia = useCallback((v: 'sim' | 'nao') => {
+    preferenciaRef.current = v;
+    setPreferencia(v);
+    gravarPreferenciaFaceId(v);
+  }, []);
 
   const verificar = useCallback(async () => {
     try {
@@ -81,7 +92,12 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     let ativo = true;
     (async () => {
       const token = USA_TOKEN_DE_APARELHO ? await carregarToken() : null;
-      if (token && (await aparelhoTemTrava())) {
+      const [trava, pref] = await Promise.all([aparelhoTemTrava(), lerPreferenciaFaceId()]);
+      if (!ativo) return;
+      preferenciaRef.current = pref;
+      setPreferencia(pref);
+      setTemTrava(trava);
+      if (token && trava && pref !== 'nao') {
         if (!ativo) return;
         setTravado(true);
         await desbloquear();
@@ -106,6 +122,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       const tempoFora = Date.now() - saiuEm;
       saiuEm = null;
       if (tempoFora < TRAVAR_APOS_MS || estadoRef.current.fase !== 'dentro' || !tokenAtual()) return;
+      if (preferenciaRef.current === 'nao') return;
       aparelhoTemTrava().then((temTrava) => {
         if (!temTrava) return;
         setTravado(true);
@@ -151,9 +168,35 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     setEstado({ fase: 'fora', usuario });
   }, [estado]);
 
+  const alternarFaceId = useCallback(async () => {
+    if (preferenciaRef.current === 'nao') {
+      if (await pedirDesbloqueio()) definirPreferencia('sim');
+    } else {
+      definirPreferencia('nao');
+    }
+  }, [definirPreferencia]);
+
+  /** Depois do login no celular: pergunta uma vez se a pessoa quer usar o Face ID nos próximos acessos. */
+  const entrou = useCallback((usuario: string) => {
+    setEstado({ fase: 'dentro', usuario, expirou: false });
+    if (!USA_TOKEN_DE_APARELHO || !temTrava || preferenciaRef.current !== null) return;
+    Alert.alert(
+      'Usar Face ID nos próximos acessos?',
+      'O GFinance abre com o seu rosto (ou o código do iPhone), sem digitar a senha. Dá para mudar depois no menu ☰.',
+      [
+        { text: 'Agora não', style: 'cancel', onPress: () => definirPreferencia('nao') },
+        { text: 'Usar Face ID', onPress: () => definirPreferencia('sim') },
+      ],
+    );
+  }, [temTrava, definirPreferencia]);
+
   const valor = useMemo<SessaoContexto>(
-    () => ({ usuario: estado.fase === 'dentro' ? estado.usuario : null, sair }),
-    [estado, sair],
+    () => ({
+      usuario: estado.fase === 'dentro' ? estado.usuario : null,
+      sair,
+      faceId: { disponivel: USA_TOKEN_DE_APARELHO && temTrava, ativo: preferencia !== 'nao', alternar: alternarFaceId },
+    }),
+    [estado, sair, temTrava, preferencia, alternarFaceId],
   );
 
   return (
@@ -164,8 +207,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       </View>
       {estado.fase === 'verificando' && !travado && (
         <View style={StyleSheet.absoluteFill} accessible accessibilityLabel="Verificando o acesso" accessibilityLiveRegion="polite">
-          <FundoMusgo />
-          <View style={styles.centro}><ActivityIndicator size="large" color={colors.onDark} /></View>
+          <View style={styles.centro}><ActivityIndicator size="large" color={cor.musgo} /></View>
         </View>
       )}
       {estado.fase !== 'verificando' && loginVisivel && (
@@ -173,7 +215,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
           <TelaLogin
             usuarioInicial={estado.usuario}
             avisoInicial={expirou ? { tipo: 'expirada' } : estado.fase === 'fora' && estado.falha ? { tipo: 'outro', texto: estado.falha } : null}
-            onEntrou={(usuario) => setEstado({ fase: 'dentro', usuario, expirou: false })}
+            onEntrou={entrou}
           />
         </View>
       )}
@@ -184,5 +226,5 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   app: { flex: 1 },
-  centro: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  centro: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: cor.fundo },
 });

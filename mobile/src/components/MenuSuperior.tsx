@@ -5,18 +5,18 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEstiloEscala, usePressMotion } from '../hooks/usePressMotion';
 import { canto, cor, fonte, movimento, sombra, tamanho } from '../theme/opcaoC';
-import { IconHistory, IconLogout, IconMenu, IconProps } from './icons';
+import { IconFaceId, IconHistory, IconLogout, IconMenu, IconProps } from './icons';
 import { useSessao } from './SessaoProvider';
 
 /*
- * Menu de três tracinhos (canto de cima do Início): Histórico e Sair.
+ * Menu de três tracinhos (canto de cima do Início): Histórico, Face ID e Sair.
  * Abre um cartão logo abaixo do botão; tocar fora ou no "voltar" do sistema fecha.
  * "Sair" continua pedindo confirmação antes de encerrar a sessão.
  */
 export function MenuSuperior() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { usuario, sair } = useSessao();
+  const { usuario, sair, faceId } = useSessao();
   const [aberto, setAberto] = useState(false);
   const { onPressIn, onPressOut, progresso } = usePressMotion();
   const escala = useEstiloEscala(progresso, movimento.escalaToque);
@@ -46,7 +46,7 @@ export function MenuSuperior() {
         onPressOut={onPressOut}
         accessibilityRole="button"
         accessibilityLabel="Menu"
-        accessibilityHint="Abre Histórico e Sair"
+        accessibilityHint="Abre Histórico, Face ID e Sair"
         accessibilityState={{ expanded: aberto }}
         hitSlop={4}
       >
@@ -60,6 +60,14 @@ export function MenuSuperior() {
         <View style={[styles.cartao, { top: insets.top + 12 + tamanho.toqueMinimo + 8 }]} accessibilityViewIsModal>
           {!!usuario && <Text style={styles.conectado} numberOfLines={1}>Conectado como {usuario}</Text>}
           <ItemMenu rotulo="Histórico" dica="Quem alterou o quê e quando" Icone={IconHistory} onPress={abrirHistorico} />
+          {faceId.disponivel && (
+            <ItemMenu
+              rotulo={faceId.ativo ? 'Desativar Face ID' : 'Ativar Face ID'}
+              dica={faceId.ativo ? 'O app deixa de pedir o Face ID ao abrir' : 'O app passa a pedir o Face ID ao abrir'}
+              Icone={IconFaceId}
+              onPress={() => { setAberto(false); faceId.alternar(); }}
+            />
+          )}
           <View style={styles.divisoria} />
           <ItemMenu rotulo="Sair" dica="Encerra a sessão neste aparelho" Icone={IconLogout} perigo onPress={confirmarSaida} />
         </View>
