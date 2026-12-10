@@ -111,3 +111,7 @@ export const IconPix = (p: IconProps) => (
 export const IconCash = (p: IconProps) => (
   <Base {...p}><Rect x={2.5} y={6} width={19} height={12} rx={2} /><Circle cx={12} cy={12} r={2.6} /><Path d="M6 9.5v5M18 9.5v5" /></Base>
 );
+/** Início: casa. */
+export const IconHome = (p: IconProps) => (
+  <Base {...p}><Path d="M3.5 10.5L12 3.5l8.5 7" /><Path d="M5.5 9v10.5h13V9" /><Path d="M10 19.5v-5h4v5" /></Base>
+);
