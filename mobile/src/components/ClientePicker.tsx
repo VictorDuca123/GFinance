@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Ref, useImperativeHandle, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts, radius, shadow, touch } from '../constants/theme';
@@ -19,6 +19,8 @@ interface Props {
   erro?: string | null;
   /** 'chip': gatilho em pílula do novo visual (o erro fica a cargo da tela). */
   aparencia?: 'campo' | 'chip';
+  /** Permite à tela abrir a lista (ex.: ao tocar no texto "Escolha o cliente"). */
+  controle?: Ref<{ abrir: () => void }>;
   /**
    * Quando informado, mostra ao lado do nome quanto o cliente deve (selo amarelo, não clicável).
    * A tela passa o valor já atualizado com o que está sendo digitado.
@@ -27,8 +29,9 @@ interface Props {
 }
 
 /** Campo "Cliente": abre uma lista com busca para escolher o cliente do lançamento. */
-export function ClientePicker({ selecionado, onSelect, erro, aparencia = 'campo', pendente }: Props) {
+export function ClientePicker({ selecionado, onSelect, erro, aparencia = 'campo', pendente, controle }: Props) {
   const [aberto, setAberto] = useState(false);
+  useImperativeHandle(controle, () => ({ abrir: () => setAberto(true) }), []);
   const [busca, setBusca] = useState('');
   const termo = useDebounce(busca);
   const { data, loading, error, reload } = useScreenData(
@@ -51,6 +54,7 @@ export function ClientePicker({ selecionado, onSelect, erro, aparencia = 'campo'
           dica={erro ?? undefined}
           icone={(c) => <IconUser size={16} color={c} strokeWidth={2.2} />}
           erro={!!erro}
+          destaque={!selecionado}
           onPress={() => setAberto(true)}
         />
       ) : (

@@ -11,7 +11,7 @@ import { useReduceMotion } from '../src/hooks/useReduceMotion';
 import { useScreenData } from '../src/hooks/useScreenData';
 import { clientesApi, recebimentosApi, relatoriosApi, saidasApi } from '../src/services/api';
 import { canto, cor, espacamentoTitulo, fonte, movimento, tamanho } from '../src/theme/opcaoC';
-import { RelatorioMes } from '../src/types';
+import { RelatorioMes, RelatorioPeriodo } from '../src/types';
 import { formatCurrencyCurto, todayISO } from '../src/utils/format';
 
 /*
@@ -40,13 +40,16 @@ export default function InicioScreen() {
 
   const hoje = todayISO();
   const inicioDoMes = `${hoje.slice(0, 8)}01`;
+  // Comparação justa: do dia 1 até o mesmo dia do mês passado (ou o último dia dele, se for mais curto).
+  const { inicio: inicioAnterior, fim: fimAnterior } = mesmoPeriodoDoMesAnterior(hoje);
 
   const { data, error, reload } = useScreenData(async () => {
-    const [meses, clientes, entradas, saidas] = await Promise.all([
+    const [meses, clientes, entradas, saidas, parcialAnterior] = await Promise.all([
       relatoriosApi.mensal(6),
       clientesApi.listar().catch(() => null),
       recebimentosApi.listar({ dataInicio: inicioDoMes, dataFim: hoje }).catch(() => []),
       saidasApi.listar({ dataInicio: inicioDoMes, dataFim: hoje }).catch(() => []),
+      relatoriosApi.periodo(inicioAnterior, fimAnterior).catch(() => null),
     ]);
     const registros: Registro[] = [
       ...entradas.map((r) => ({ chave: `e${r.id}`, tipo: 'entrada' as const, nome: r.clienteNome, valor: r.valor, data: r.data, id: r.id })),
@@ -54,8 +57,8 @@ export default function InicioScreen() {
         chave: `s${s.id}`, tipo: 'saida' as const, nome: s.fornecedorNome || s.descricao || 'Saída', valor: s.valor, data: s.data, id: s.id,
       })),
     ].sort((a, b) => (a.data === b.data ? b.id - a.id : b.data.localeCompare(a.data))).slice(0, ULTIMOS_REGISTROS);
-    return { meses, clientes, registros };
-  }, [inicioDoMes, hoje]);
+    return { meses, clientes, registros, parcialAnterior };
+  }, [inicioDoMes, hoje, inicioAnterior, fimAnterior]);
 
   const atual: RelatorioMes | undefined = data?.meses[data.meses.length - 1];
   const anterior: RelatorioMes | undefined = data?.meses[data.meses.length - 2];
@@ -86,7 +89,15 @@ export default function InicioScreen() {
               </Pressable>
             </View>
           ) : (
-            <TituloDoMes mes={mes} valor={valorRolando} resultado={resultado} anterior={anterior} />
+            <TituloDoMes
+              mes={mes}
+              valor={valorRolando}
+              resultado={resultado}
+              anterior={anterior}
+              parcialAnterior={data?.parcialAnterior ?? null}
+              diaDeHoje={Number(hoje.slice(8, 10))}
+              mesVazio={!!atual && atual.totalRecebimentos === 0 && atual.totalSaidas === 0}
+            />
           )}
 
           <View style={styles.grade}>
@@ -112,7 +123,9 @@ export default function InicioScreen() {
             />
             <Bloco
               rotulo="Relatórios" fundo={cor.musgo} texto={cor.sobreEscuro}
-              valor="6 meses" extra={<MiniBarras meses={data?.meses ?? []} />}
+              detalhe={anterior ? `${maiuscula(nomeDoMes(anterior.mes))} fechou em` : undefined}
+              valor={anterior ? formatCurrencyCurto(anterior.resultado) : '6 meses'}
+              extra={<MiniBarras meses={data?.meses ?? []} />}
               dica="Abre os relatórios"
               onPress={() => router.push('/relatorios')}
             />
@@ -120,25 +133,33 @@ export default function InicioScreen() {
 
           <AtalhoPagamentos onPress={() => router.push('/fornecedores' as Href)} />
 
-          <UltimosRegistros registros={data?.registros ?? null} />
+          <UltimosRegistros registros={data?.registros ?? null} onRegistrar={() => router.push('/recebimentos/novo' as Href)} />
         </View>
       </ScrollView>
     </View>
   );
 }
 
-/** "Dezembro rendeu R$ 5.700" + comparação com o mês anterior. */
-function TituloDoMes({ mes, valor, resultado, anterior }: {
+/**
+ * "Dezembro rendeu R$ 5.700" + comparação justa: com o mesmo período do mês anterior (do dia 1 até hoje),
+ * e não com o mês anterior inteiro. Mês ainda vazio: em vez de "100% a menos", mostra como o mês passado fechou.
+ */
+function TituloDoMes({ mes, valor, resultado, anterior, parcialAnterior, diaDeHoje, mesVazio }: {
   mes: string; valor: number | null; resultado: number | null; anterior?: RelatorioMes;
+  parcialAnterior: RelatorioPeriodo | null; diaDeHoje: number; mesVazio: boolean;
 }) {
   const negativo = (resultado ?? 0) < 0;
   const texto = valor === null ? '—' : formatCurrencyCurto(valor);
+  const nomeAnterior = anterior ? nomeDoMes(anterior.mes) : '';
   let comparacao: string | null = null;
-  if (resultado !== null && anterior && anterior.resultado !== 0) {
-    const pct = Math.round(((resultado - anterior.resultado) / Math.abs(anterior.resultado)) * 100);
-    const nomeAnterior = nomeDoMes(anterior.mes);
-    comparacao = pct === 0 ? `Igual a ${nomeAnterior}`
-      : pct > 0 ? `${pct}% a mais que ${nomeAnterior}` : `${Math.abs(pct)}% a menos que ${nomeAnterior}`;
+  if (resultado !== null && anterior) {
+    if (mesVazio) {
+      comparacao = `Nada registrado ainda. ${maiuscula(nomeAnterior)} fechou em ${formatCurrencyCurto(anterior.resultado)}.`;
+    } else if (parcialAnterior && parcialAnterior.resultado !== 0) {
+      const pct = Math.round(((resultado - parcialAnterior.resultado) / Math.abs(parcialAnterior.resultado)) * 100);
+      const ate = `${nomeAnterior} até o dia ${diaDeHoje}`;
+      comparacao = pct === 0 ? `Igual a ${ate}` : pct > 0 ? `${pct}% a mais que ${ate}` : `${Math.abs(pct)}% a menos que ${ate}`;
+    }
   }
   return (
     <View
@@ -153,6 +174,18 @@ function TituloDoMes({ mes, valor, resultado, anterior }: {
       {!!comparacao && <Text style={styles.comparacao}>{comparacao}</Text>}
     </View>
   );
+}
+
+/** Do dia 1 ao mesmo dia do mês anterior (limitado ao último dia dele). Datas em aaaa-mm-dd. */
+function mesmoPeriodoDoMesAnterior(hojeISO: string): { inicio: string; fim: string } {
+  const ano = Number(hojeISO.slice(0, 4));
+  const mes = Number(hojeISO.slice(5, 7)); // 1-12
+  const dia = Number(hojeISO.slice(8, 10));
+  const anoAnt = mes === 1 ? ano - 1 : ano;
+  const mesAnt = mes === 1 ? 12 : mes - 1;
+  const ultimoDia = new Date(anoAnt, mesAnt, 0).getDate();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return { inicio: `${anoAnt}-${p(mesAnt)}-01`, fim: `${anoAnt}-${p(mesAnt)}-${p(Math.min(dia, ultimoDia))}` };
 }
 
 /** O valor do mês "rola" do zero até o valor ao abrir (600 ms, uma vez). Com "Reduzir movimento", aparece direto. */
@@ -232,12 +265,17 @@ function MiniBarras({ meses }: { meses: RelatorioMes[] }) {
   );
 }
 
-function UltimosRegistros({ registros }: { registros: Registro[] | null }) {
+function UltimosRegistros({ registros, onRegistrar }: { registros: Registro[] | null; onRegistrar: () => void }) {
   if (registros === null) return null;
   return (
     <View style={styles.cartaoRegistros}>
       {registros.length === 0 ? (
-        <Text style={styles.semRegistros}>Nenhuma entrada ou saída neste mês ainda.</Text>
+        <View style={styles.vazioRegistros}>
+          <Text style={styles.semRegistros}>Nenhuma entrada ou saída neste mês ainda.</Text>
+          <Pressable onPress={onRegistrar} accessibilityRole="button" hitSlop={8} style={styles.linkRegistrar}>
+            <Text style={styles.textoLinkRegistrar}>Registrar entrada</Text>
+          </Pressable>
+        </View>
       ) : registros.map((r, i) => {
         const entrada = r.tipo === 'entrada';
         const valor = `${entrada ? '+' : '−'} ${formatCurrencyCurto(r.valor)}`;
@@ -372,7 +410,10 @@ const styles = StyleSheet.create({
   tituloAtalho: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo },
   subAtalho: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario },
   cartaoRegistros: { backgroundColor: cor.superficie, borderRadius: canto.cartao, paddingHorizontal: 16, paddingVertical: 4 },
-  semRegistros: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario, paddingVertical: 16 },
+  vazioRegistros: { paddingVertical: 14, gap: 8, alignItems: 'flex-start' },
+  semRegistros: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario },
+  linkRegistrar: { minHeight: tamanho.toqueMinimo, justifyContent: 'center' },
+  textoLinkRegistrar: { fontFamily: fonte.textoForte, fontSize: 15, color: cor.destaque, textDecorationLine: 'underline' },
   linhaRegistro: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   divisoria: { borderTopWidth: 1, borderTopColor: cor.divisoria },
   iconeRegistro: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },

@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import { useVoltar } from '../../src/components/BackButton';
 import { CampoObservacao } from '../../src/components/CampoObservacao';
@@ -61,6 +61,7 @@ function NovaSaidaScreen() {
   const [identificando, setIdentificando] = useState(false);
   // Observação: aparece ao tocar em "+ Observação" (ou já aberta, se houver texto do rascunho).
   const [verObservacao, setVerObservacao] = useState(false);
+  const listaDeFornecedores = useRef<{ abrir: () => void }>(null);
   const mostrarObservacao = verObservacao || !!descricao;
   const [envio, setEnvio] = useState<Envio | null>(null);
   // Erros que o servidor apontou em cada campo; somem quando a pessoa mexe no campo.
@@ -154,18 +155,23 @@ function NovaSaidaScreen() {
       fundo={cor.saiuFundo}
       rotuloValor={fornecedor ? `Pagando a ${nomeFornecedor}` : 'Escolha o fornecedor'}
       valorTxt={valorTxt}
+      onRotuloPress={fornecedor ? undefined : () => listaDeFornecedores.current?.abrir()}
+      dicaRotulo="Abre a lista de fornecedores"
       erroValor={faltaValor ? 'Informe o valor pago.' : errosServidor.valor}
       chips={(
         <>
           <FornecedorPicker
             aparencia="chip"
+            controle={listaDeFornecedores}
             selecionado={fornecedor}
             onSelect={(f) => { setFornecedor(f); limparErro('fornecedor'); }}
             erro={errosServidor.fornecedor}
           />
           <CampoData aparencia="chip" rotulo="Data" valor={dataISO} onChange={escolherData} erro={errosServidor.data} />
-          {!mostrarObservacao && <Chip rotulo="+ Observação" onPress={() => setVerObservacao(true)} />}
         </>
+      )}
+      chipsOpcionais={!mostrarObservacao && (
+        <Chip fundo="rgba(255,255,255,0.6)" rotulo="+ Observação" onPress={() => setVerObservacao(true)} />
       )}
       resumo={(
         <>

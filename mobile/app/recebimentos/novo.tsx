@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import { useVoltar } from '../../src/components/BackButton';
 import { CampoObservacao } from '../../src/components/CampoObservacao';
@@ -73,6 +73,7 @@ function NovoRecebimentoScreen() {
   const [identificando, setIdentificando] = useState(false);
   // Observação: aparece ao tocar em "+ Observação" (ou já aberta, se houver texto do rascunho).
   const [verObservacao, setVerObservacao] = useState(false);
+  const listaDeClientes = useRef<{ abrir: () => void }>(null);
   const mostrarObservacao = verObservacao || !!info;
   const [envio, setEnvio] = useState<Envio | null>(null);
   // Erros que o servidor apontou em cada campo; somem quando a pessoa mexe no campo.
@@ -235,27 +236,48 @@ function NovoRecebimentoScreen() {
       fundo={cor.entrouFundo}
       rotuloValor={!cliente ? 'Escolha o cliente' : emPendente ? `${nomeCliente} fica devendo` : `${nomeCliente} vai pagar`}
       valorTxt={emPendente ? pendenteTxt : valorTxt}
+      onRotuloPress={cliente ? undefined : () => listaDeClientes.current?.abrir()}
+      dicaRotulo="Abre a lista de clientes"
       erroValor={faltaValor ? 'Informe o valor recebido ou o valor pendente.' : errosServidor.valor}
       chips={(
         <>
-          <ClientePicker aparencia="chip" selecionado={cliente} onSelect={trocarCliente} erro={errosServidor.cliente} />
-          <CampoData aparencia="chip" rotulo="Data" valor={dataISO} onChange={escolherData} erro={errosServidor.data} />
-          <Chip
-            rotulo={emPendente ? 'Pendente' : pendente ? `Pendente ${formatCurrencyCurto(pendente)}` : '+ Pendente'}
-            selecionado={emPendente}
-            rotuloAcessivel={emPendente ? 'Editando o valor pendente' : 'Valor pendente'}
-            dica={emPendente ? 'Toque para voltar ao valor recebido' : 'O teclado passa a editar o que o cliente fica devendo'}
-            onPress={() => editar(emPendente ? 'recebido' : 'pendente')}
+          <ClientePicker
+            aparencia="chip" controle={listaDeClientes} selecionado={cliente} onSelect={trocarCliente} erro={errosServidor.cliente}
           />
+          <CampoData aparencia="chip" rotulo="Data" valor={dataISO} onChange={escolherData} erro={errosServidor.data} />
+        </>
+      )}
+      chipsOpcionais={(
+        <>
+          {/* Recebido e pendente: o que não está no teclado continua à vista, num chip que volta para ele. */}
+          {emPendente ? (
+            <Chip
+              fundo={CHIP_OPCIONAL}
+              rotulo={valor ? `Recebido ${formatCurrencyCurto(valor)}` : 'Recebido'}
+              rotuloAcessivel={`Valor recebido: ${formatCurrency(valor ?? 0)}`}
+              dica="O teclado volta a editar o valor recebido"
+              onPress={() => editar('recebido')}
+            />
+          ) : (
+            <Chip
+              fundo={CHIP_OPCIONAL}
+              rotulo={pendente ? `Pendente ${formatCurrencyCurto(pendente)}` : '+ Pendente'}
+              rotuloAcessivel={`Valor pendente: ${formatCurrency(pendente ?? 0)}`}
+              dica="O teclado passa a editar o que o cliente fica devendo"
+              onPress={() => editar('pendente')}
+            />
+          )}
           <Chip
+            fundo={CHIP_OPCIONAL}
             rotulo="Pix" selecionado={formaPagamento === 'pix'} onPress={() => alternarForma('pix')}
             icone={(c) => <IconPix size={16} color={c} />} dica="Forma de pagamento (opcional)"
           />
           <Chip
+            fundo={CHIP_OPCIONAL}
             rotulo="Dinheiro" selecionado={formaPagamento === 'dinheiro'} onPress={() => alternarForma('dinheiro')}
             icone={(c) => <IconCash size={16} color={c} />} dica="Forma de pagamento (opcional)"
           />
-          {!mostrarObservacao && <Chip rotulo="+ Observação" onPress={() => setVerObservacao(true)} />}
+          {!mostrarObservacao && <Chip fundo={CHIP_OPCIONAL} rotulo="+ Observação" onPress={() => setVerObservacao(true)} />}
         </>
       )}
       resumo={(
@@ -301,6 +323,9 @@ function NovoRecebimentoScreen() {
     />
   );
 }
+
+/** Chips opcionais: branco translúcido, um degrau abaixo dos principais. */
+const CHIP_OPCIONAL = 'rgba(255,255,255,0.6)';
 
 const styles = StyleSheet.create({
   erro: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.negativo, textAlign: 'center' },

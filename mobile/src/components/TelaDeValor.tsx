@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { ReactNode } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBarraDeStatusEscura } from '../hooks/useBarraDeStatusEscura';
 import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
@@ -24,8 +24,14 @@ interface Props {
   /** Texto digitado ("1234,5"); vazio mostra R$ 0. */
   valorTxt: string;
   erroValor?: string | null;
-  /** Chips (cliente, data, forma de pagamento...). */
+  /** Chips principais (cliente ou fornecedor, data). */
   chips: ReactNode;
+  /** Chips opcionais, numa segunda linha mais discreta (Pix, Dinheiro, Observação...). */
+  chipsOpcionais?: ReactNode;
+  /** Ao tocar no rótulo do valor (ex.: "Escolha o cliente" abre a lista). */
+  onRotuloPress?: () => void;
+  /** Dica falada do rótulo tocável. */
+  dicaRotulo?: string;
   /** Linha de resumo abaixo dos chips ("Fica faltando R$ 50"). */
   resumo?: ReactNode;
   /** Conteúdo extra abaixo do resumo (ex.: campo de observação). */
@@ -65,9 +71,17 @@ export function TelaDeValor(p: Props) {
             <View style={styles.vagaDireita} />
           </View>
 
-          <View style={styles.blocoValor} accessible accessibilityLabel={`${p.rotuloValor}: ${valor}`} accessibilityLiveRegion="polite">
-            <Text style={styles.rotuloValor} numberOfLines={1}>{p.rotuloValor}</Text>
+          <View style={styles.blocoValor}>
+            {p.onRotuloPress ? (
+              <Pressable onPress={p.onRotuloPress} accessibilityRole="button" accessibilityHint={p.dicaRotulo} hitSlop={8} style={styles.rotuloTocavel}>
+                <Text style={[styles.rotuloValor, styles.rotuloLink]} numberOfLines={1}>{p.rotuloValor}</Text>
+              </Pressable>
+            ) : (
+              <Text style={styles.rotuloValor} numberOfLines={1}>{p.rotuloValor}</Text>
+            )}
             <Text
+              accessibilityLabel={`Valor: ${valor}`}
+              accessibilityLiveRegion="polite"
               style={[styles.valor, !p.valorTxt && styles.valorVazio]}
               numberOfLines={1}
               adjustsFontSizeToFit
@@ -81,6 +95,7 @@ export function TelaDeValor(p: Props) {
           )}
 
           <View style={styles.chips}>{p.chips}</View>
+          {!!p.chipsOpcionais && <View style={styles.chips}>{p.chipsOpcionais}</View>}
           {p.resumo}
           {p.extra}
         </View>
@@ -129,6 +144,8 @@ const styles = StyleSheet.create({
 
   blocoValor: { alignSelf: 'stretch', alignItems: 'center', paddingTop: 12 },
   rotuloValor: { fontFamily: fonte.textoMedio, fontSize: 16, color: cor.textoSecundario },
+  rotuloTocavel: { minHeight: 44, justifyContent: 'center' },
+  rotuloLink: { fontFamily: fonte.textoSemi, color: cor.musgo, textDecorationLine: 'underline' },
   valor: {
     fontFamily: fonte.tituloForte, fontSize: 72, lineHeight: 84, letterSpacing: espacamentoTitulo(72),
     color: cor.musgo, fontVariant: ['tabular-nums'],

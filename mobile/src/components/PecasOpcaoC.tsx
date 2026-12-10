@@ -13,10 +13,12 @@ import { Tecla } from './NumericKeypad';
  */
 
 /** Chip em pílula de 36 de altura (toque de 44 com a folga). Encolhe para 0,96 ao tocar. */
-export function Chip({ rotulo, icone, selecionado, erro, onPress, dica, rotuloAcessivel, fundo }: {
+export function Chip({ rotulo, icone, selecionado, destaque, erro, onPress, dica, rotuloAcessivel, fundo }: {
   rotulo: string;
   icone?: (cor: string) => ReactNode;
   selecionado?: boolean;
+  /** Chamada para ação (ex.: cliente ainda não escolhido): musgo, como o selecionado, sem marcar como escolhido. */
+  destaque?: boolean;
   erro?: boolean;
   onPress: () => void;
   dica?: string;
@@ -26,7 +28,8 @@ export function Chip({ rotulo, icone, selecionado, erro, onPress, dica, rotuloAc
 }) {
   const { onPressIn, onPressOut, progresso } = usePressMotion();
   const escala = useEstiloEscala(progresso, movimento.escalaToque);
-  const corTexto = selecionado ? cor.sobreEscuro : cor.musgo;
+  const escuro = selecionado || destaque;
+  const corTexto = escuro ? cor.sobreEscuro : cor.musgo;
   return (
     <Pressable
       onPress={onPress}
@@ -41,7 +44,7 @@ export function Chip({ rotulo, icone, selecionado, erro, onPress, dica, rotuloAc
       <Animated.View
         style={[
           styles.chip,
-          { backgroundColor: selecionado ? cor.musgo : fundo ?? cor.superficie },
+          { backgroundColor: escuro ? cor.musgo : fundo ?? cor.superficie },
           erro && styles.chipErro,
           escala,
         ]}

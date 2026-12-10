@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Ref, useImperativeHandle, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts, radius, shadow, touch } from '../constants/theme';
@@ -20,14 +20,17 @@ interface Props {
   erro?: string | null;
   /** 'chip': gatilho em pílula do novo visual (o erro fica a cargo da tela). */
   aparencia?: 'campo' | 'chip';
+  /** Permite à tela abrir a lista (ex.: ao tocar no texto "Escolha o cliente"). */
+  controle?: Ref<{ abrir: () => void }>;
 }
 
 /**
  * Campo "Fornecedor" da saída (canvas, tela 9): abre a lista dos fornecedores cadastrados em Pagamentos,
  * com busca. Mesmo formato do campo "Cliente" da entrada.
  */
-export function FornecedorPicker({ selecionado, onSelect, erro, aparencia = 'campo' }: Props) {
+export function FornecedorPicker({ selecionado, onSelect, erro, aparencia = 'campo', controle }: Props) {
   const [aberto, setAberto] = useState(false);
+  useImperativeHandle(controle, () => ({ abrir: () => setAberto(true) }), []);
   const [busca, setBusca] = useState('');
   const termo = useDebounce(busca);
   const { data, loading, error, reload } = useScreenData(
@@ -50,6 +53,7 @@ export function FornecedorPicker({ selecionado, onSelect, erro, aparencia = 'cam
           dica={erro ?? undefined}
           icone={(c) => <IconPackage size={16} color={c} strokeWidth={2.2} />}
           erro={!!erro}
+          destaque={!selecionado}
           onPress={() => setAberto(true)}
         />
       ) : (
