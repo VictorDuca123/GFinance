@@ -63,3 +63,8 @@ export function parseMoney(texto: string): number | null {
   const n = Number(t);
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 }
+/** "Pix · observação": a forma de pagamento (se houver) antes da observação, para as listas de entradas. */
+export function detalheDaEntrada(forma?: 'pix' | 'dinheiro', observacao?: string): string | undefined {
+  const partes = [forma === 'pix' ? 'Pix' : forma === 'dinheiro' ? 'Dinheiro' : '', observacao ?? ''].filter(Boolean);
+  return partes.length ? partes.join(' · ') : undefined;
+}

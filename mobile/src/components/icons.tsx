@@ -103,3 +103,11 @@ export const IconLock = (p: IconProps) => (
 export const IconShield = (p: IconProps) => (
   <Base {...p}><Path d="M12 3.5l7 2.6v5.4c0 4.4-3 7.8-7 9-4-1.2-7-4.6-7-9V6.1l7-2.6z" /><Path d="M9 12l2.2 2.2L15.2 10" /></Base>
 );
+/** Pix: losango (no estilo de traço dos outros ícones, sem copiar a marca oficial). */
+export const IconPix = (p: IconProps) => (
+  <Base {...p}><Path d="M12 2.8l9.2 9.2-9.2 9.2L2.8 12z" /><Path d="M8.2 12l3.8-3.8 3.8 3.8-3.8 3.8z" /></Base>
+);
+/** Dinheiro: cédula. */
+export const IconCash = (p: IconProps) => (
+  <Base {...p}><Rect x={2.5} y={6} width={19} height={12} rx={2} /><Circle cx={12} cy={12} r={2.6} /><Path d="M6 9.5v5M18 9.5v5" /></Base>
+);

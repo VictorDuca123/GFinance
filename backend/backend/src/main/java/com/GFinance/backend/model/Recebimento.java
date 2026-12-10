@@ -29,6 +29,11 @@ public class Recebimento {
     @Column(name = "informacoes_adicionais", length = 255)
     private String informacoesAdicionais;
 
+    /** Pix ou dinheiro. Nulo nas entradas antigas ou quando ninguém escolheu. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "forma_pagamento", length = 10)
+    private FormaDePagamento formaDePagamento;
+
     @Column(name = "data_hora_registro", nullable = false, updatable = false)
     private LocalDateTime dataHoraRegistro;
 
@@ -45,6 +50,8 @@ public class Recebimento {
     public void setDataRecebimento(LocalDate dataRecebimento) { this.dataRecebimento = dataRecebimento; }
     public String getInformacoesAdicionais() { return informacoesAdicionais; }
     public void setInformacoesAdicionais(String informacoesAdicionais) { this.informacoesAdicionais = informacoesAdicionais; }
+    public FormaDePagamento getFormaDePagamento() { return formaDePagamento; }
+    public void setFormaDePagamento(FormaDePagamento formaDePagamento) { this.formaDePagamento = formaDePagamento; }
     public LocalDateTime getDataHoraRegistro() { return dataHoraRegistro; }
     public void setDataHoraRegistro(LocalDateTime dataHoraRegistro) { this.dataHoraRegistro = dataHoraRegistro; }
     public Responsavel getResponsavel() { return responsavel; }

@@ -1,13 +1,13 @@
 import * as Device from 'expo-device';
 import {
   Cliente, EntradaRegistrada, FiltroHistorico, OpcoesExclusao, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados, Recebimento,
-  RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, Usuario,
+  Pedido, RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, Usuario,
 } from '../types';
 import {
-  ClienteDTO, EntradaRegistradaDTO, FornecedorDTO, ListaClientesDTO, PaginaAtividadesDTO, RecebimentoDTO, RelatorioDTO,
+  ClienteDTO, EntradaRegistradaDTO, PedidoDTO, FornecedorDTO, ListaClientesDTO, PaginaAtividadesDTO, RecebimentoDTO, RelatorioDTO,
   LoginDeAparelhoDTO, RelatorioMesDTO, ResponsavelDTO, SaidaDTO, UsuarioDTO,
   corpoCliente, corpoExclusao, corpoPessoa, corpoRecebimento, corpoSaida,
-  paraCliente, paraEntradaRegistrada, paraFornecedor, paraPaginaHistorico, paraRecebimento, paraRelatorio, paraRelatorioMes,
+  paraCliente, paraEntradaRegistrada, paraPedido, paraFornecedor, paraPaginaHistorico, paraRecebimento, paraRelatorio, paraRelatorioMes,
   paraResponsavel, paraSaida,
 } from './contrato';
 import { ApiError, http } from './http';
@@ -95,6 +95,19 @@ export const clientesApi = {
   },
   async excluir(id: ID, o: OpcoesExclusao, responsavelId: ID): Promise<void> {
     await http.post<void>(`/api/clients/${id}/delete`, corpoExclusao(o, responsavelId));
+  },
+};
+
+/** Pedidos do cliente: o que ele pediu, em texto livre. */
+export const pedidosApi = {
+  async listar(clienteId: ID): Promise<Pedido[]> {
+    const lista = await http.get<PedidoDTO[]>(`/api/clients/${clienteId}/orders`);
+    return lista.map(paraPedido);
+  },
+  async criar(clienteId: ID, descricao: string, responsavelId: ID): Promise<Pedido> {
+    return paraPedido(await http.post<PedidoDTO>(`/api/clients/${clienteId}/orders`, {
+      description: descricao.trim(), responsibleId: responsavelId,
+    }));
   },
 };
 

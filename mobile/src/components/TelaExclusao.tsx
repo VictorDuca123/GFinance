@@ -118,7 +118,9 @@ export function TelaExclusao(p: Props) {
 
   // O que acontece com as escolhas de agora, escrito por extenso.
   const consequencias = [
-    `O cadastro de ${nome || 'este registro'} sai do sistema.`,
+    p.tipo === 'cliente'
+      ? `O cadastro de ${nome || 'este registro'} e os pedidos dele saem do sistema.`
+      : `O cadastro de ${nome || 'este registro'} sai do sistema.`,
     apagarDosRelatorios
       ? `As ${t.movimentos} dele${valor > 0 ? ` (${formatCurrency(valor)})` : ''} são apagadas e saem dos relatórios.`
       : `As ${t.movimentos} dele continuam nos relatórios, com o nome "${t.semDono}".`,

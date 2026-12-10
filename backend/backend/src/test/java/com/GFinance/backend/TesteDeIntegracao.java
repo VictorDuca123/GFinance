@@ -74,6 +74,7 @@ public abstract class TesteDeIntegracao {
         jdbc.update("DELETE FROM historico");
         jdbc.update("DELETE FROM recebimento");
         jdbc.update("DELETE FROM saida");
+        jdbc.update("DELETE FROM pedido");
         jdbc.update("DELETE FROM cliente");
         jdbc.update("DELETE FROM fornecedor");
 

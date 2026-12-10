@@ -1,32 +1,41 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Button } from '../../../src/components/Button';
 import { EstadoErro, Esqueleto } from '../../../src/components/EstadosLista';
 import { LinhaMovimento } from '../../../src/components/LinhaMovimento';
 import { TelaMusgo } from '../../../src/components/TelaMusgo';
 import { colors, fonts, radius, shadow } from '../../../src/constants/theme';
 import { useScreenData } from '../../../src/hooks/useScreenData';
-import { clientesApi, recebimentosApi } from '../../../src/services/api';
-import { formatCurrency } from '../../../src/utils/format';
+import { clientesApi, pedidosApi, recebimentosApi } from '../../../src/services/api';
+import { Pedido } from '../../../src/types';
+import { detalheDaEntrada, formatCurrency, formatDateTime } from '../../../src/utils/format';
 
-/** Detalhe do cliente: valor que deve, já pagou e falta pagar; as ações; e as entradas dele. */
+/** A partir desta largura (iPad deitado), entradas e pedidos ficam lado a lado. */
+const LARGURA_LADO_A_LADO = 900;
+
+/** Detalhe do cliente: valor que deve, já pagou e falta pagar; as ações; as entradas e os pedidos dele. */
 export default function ClienteDetalheScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const clienteId = Number(id);
+  const { width } = useWindowDimensions();
+  const ladoALado = width >= LARGURA_LADO_A_LADO;
 
   const { data, loading, error, reload } = useScreenData(async () => {
-    const [cliente, recebimentos] = await Promise.all([
+    const [cliente, recebimentos, pedidos] = await Promise.all([
       clientesApi.obter(clienteId),
       recebimentosApi.listar({ clienteId }),
+      // Se só os pedidos falharem, o resto da tela abre e o cartão de pedidos avisa.
+      pedidosApi.listar(clienteId).catch(() => null),
     ]);
-    return { cliente, recebimentos };
+    return { cliente, recebimentos, pedidos };
   }, [clienteId]);
 
   // As duas ações perguntam "Quem vai fazer essa alteração?" só ao salvar.
   const editar = () => router.push({ pathname: '/clientes/[id]/editar', params: { id: String(clienteId) } });
   const excluir = () => router.push({ pathname: '/clientes/[id]/excluir', params: { id: String(clienteId) } });
   const registrar = () => router.push({ pathname: '/recebimentos/novo', params: { clienteId: String(clienteId) } });
+  const adicionarPedido = () => router.push({ pathname: '/clientes/[id]/pedido', params: { id: String(clienteId) } });
 
   if (!data) {
     return (
@@ -36,7 +45,7 @@ export default function ClienteDetalheScreen() {
     );
   }
 
-  const { cliente, recebimentos } = data;
+  const { cliente, recebimentos, pedidos } = data;
   return (
     <TelaMusgo
       titulo={cliente.nome}
@@ -60,6 +69,7 @@ export default function ClienteDetalheScreen() {
         />
       </View>
 
+      <View style={[styles.listas, ladoALado && styles.listasLadoALado]}>
       <View style={[styles.cartao, styles.cartaoLista]}>
         <Text style={styles.tituloLista} accessibilityRole="header">Entradas deste cliente</Text>
         {recebimentos.length === 0 ? (
@@ -71,12 +81,45 @@ export default function ClienteDetalheScreen() {
             refreshing={loading}
             onRefresh={reload}
             renderItem={({ item }) => (
-              <LinhaMovimento tipo="entrada" valor={item.valor} data={item.data} detalhe={item.informacoesAdicionais} />
+              <LinhaMovimento tipo="entrada" valor={item.valor} data={item.data}
+                detalhe={detalheDaEntrada(item.formaPagamento, item.informacoesAdicionais)} />
             )}
           />
         )}
       </View>
+
+      <View style={[styles.cartao, styles.cartaoLista]}>
+        <View style={styles.topoPedidos}>
+          <Text style={[styles.tituloLista, styles.tituloPedidos]} accessibilityRole="header">Pedidos</Text>
+          <Button label="Adicionar pedido" variant="outline" compact onPress={adicionarPedido} />
+        </View>
+        {pedidos === null ? (
+          <Text style={styles.vazio}>Não foi possível carregar os pedidos. Puxe a lista para tentar de novo.</Text>
+        ) : pedidos.length === 0 ? (
+          <Text style={styles.vazio}>Nenhum pedido anotado para este cliente.</Text>
+        ) : (
+          <FlatList
+            data={pedidos}
+            keyExtractor={(p) => String(p.id)}
+            refreshing={loading}
+            onRefresh={reload}
+            renderItem={({ item }) => <LinhaPedido pedido={item} />}
+          />
+        )}
+      </View>
+      </View>
     </TelaMusgo>
+  );
+}
+
+/** Um pedido: o texto inteiro e, embaixo, quando e quem anotou. */
+function LinhaPedido({ pedido }: { pedido: Pedido }) {
+  const quando = formatDateTime(pedido.dataHora);
+  return (
+    <View style={styles.pedido} accessible accessibilityLabel={`${pedido.descricao}. Anotado em ${quando} por ${pedido.nomeResponsavel}`}>
+      <Text style={styles.textoPedido}>{pedido.descricao}</Text>
+      <Text style={styles.infoPedido}>{quando} · {pedido.nomeResponsavel}</Text>
+    </View>
   );
 }
 
@@ -103,4 +146,11 @@ const styles = StyleSheet.create({
   cartaoLista: { flex: 1, paddingHorizontal: 28, paddingBottom: 8, overflow: 'hidden' },
   tituloLista: { fontFamily: fonts.bold, fontSize: 19, color: colors.ink, paddingBottom: 4 },
   vazio: { fontFamily: fonts.semibold, fontSize: 17, color: colors.muted, paddingVertical: 16 },
+  listas: { flex: 1, gap: 14 },
+  listasLadoALado: { flexDirection: 'row' },
+  topoPedidos: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+  tituloPedidos: { paddingBottom: 0 },
+  pedido: { gap: 4, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.linhaSuave },
+  textoPedido: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 24, color: colors.ink },
+  infoPedido: { fontFamily: fonts.medium, fontSize: 16, color: colors.muted },
 });

@@ -1,5 +1,6 @@
 package com.GFinance.backend.dto;
 
+import com.GFinance.backend.model.FormaDePagamento;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
@@ -28,7 +29,10 @@ public record RecebimentoRequest(
         String additionalInfo,
 
         @NotNull(message = "O responsável é obrigatório.")
-        Long responsibleId
+        Long responsibleId,
+
+        /** Opcional: "PIX" ou "CASH". */
+        FormaDePagamento paymentMethod
 ) {
     public BigDecimal valorRecebido() {
         return amount == null ? BigDecimal.ZERO : amount;

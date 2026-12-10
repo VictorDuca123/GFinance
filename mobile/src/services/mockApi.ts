@@ -1,6 +1,6 @@
 import {
   AcaoHistorico, Atividade, Cliente, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados,
-  EntradaRegistrada, OpcoesExclusao, Recebimento, RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro, Usuario,
+  EntradaRegistrada, OpcoesExclusao, Pedido, Recebimento, RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro, Usuario,
 } from '../types';
 import { ApiError, MSG_BLOQUEADO, MSG_CREDENCIAIS, MSG_SESSAO_EXPIRADA } from './http';
 import { avisarSessaoExpirada } from './sessao';
@@ -82,7 +82,12 @@ const saidas: SaidaRegistro[] = [
   { id: 3, fornecedorId: 1, valor: 510, data: '2026-10-20' },
   { id: 4, fornecedorId: 2, valor: 180, data: '2026-09-03' },
 ];
-const proximo = { cliente: 4, fornecedor: 3, recebimento: 6, saida: 5, atividade: 1 };
+const proximo = { cliente: 4, fornecedor: 3, recebimento: 6, saida: 5, atividade: 1, pedido: 2 };
+
+// Pedidos fictícios (o que cada cliente pediu).
+const pedidos: Pedido[] = [
+  { id: 1, clienteId: 1, descricao: 'Pedido fictício de teste: 2 unidades do produto A', nomeResponsavel: 'Responsável 1', dataHora: '2026-11-20T10:15:00-03:00' },
+];
 
 // Responsáveis ATIVOS (fictícios). Na API real vêm de GET /api/responsibles,
 // com os nomes reais cadastrados no banco. Nunca coloque nomes reais no código.
@@ -146,6 +151,10 @@ function excluirDoMock(
     else movimentos[k].fornecedorId = null;
   }
   cadastro.splice(i, 1);
+  // Como no banco: os pedidos do cliente saem junto com ele.
+  if (tipo === 'CLIENTE') {
+    for (let p = pedidos.length - 1; p >= 0; p--) if (pedidos[p].clienteId === id) pedidos.splice(p, 1);
+  }
   registrar('EXCLUSAO', tipo, id, responsavel);
 }
 
@@ -363,6 +372,7 @@ export const recebimentosApi = {
       const r: RecebimentoRegistro = {
         id: proximo.recebimento++, clienteId: f.clienteId, valor, data: f.data,
         informacoesAdicionais: f.informacoesAdicionais || undefined,
+        formaPagamento: f.formaPagamento ?? undefined,
       };
       recebimentos.push(r);
       recebimentoId = r.id;
@@ -371,6 +381,29 @@ export const recebimentosApi = {
     const resposta: EntradaRegistrada = { recebimentoId, valor, pendenteLancado: pendente, data: f.data };
     respostasEntrada.set(chave, resposta);
     return resposta;
+  },
+};
+
+export const pedidosApi = {
+  async listar(clienteId: ID): Promise<Pedido[]> {
+    await simularRede();
+    if (!clientes.some((c) => c.id === clienteId)) throw new ApiError('Cliente não encontrado.', 'nao_encontrado', 404);
+    return pedidos.filter((p) => p.clienteId === clienteId)
+      .sort((a, b) => (a.dataHora === b.dataHora ? b.id - a.id : b.dataHora.localeCompare(a.dataHora)))
+      .map((p) => ({ ...p }));
+  },
+  async criar(clienteId: ID, descricao: string, responsavelId: ID): Promise<Pedido> {
+    await simularRede();
+    const responsavel = exigirResponsavel(responsavelId);
+    if (!clientes.some((c) => c.id === clienteId)) throw new ApiError('Cliente não encontrado.', 'nao_encontrado', 404);
+    const texto = descricao.trim();
+    if (!texto) throw erroDeCampo('description', 'Escreva o que o cliente pediu.');
+    if (texto.length > 1000) throw erroDeCampo('description', 'O pedido deve ter no máximo 1000 caracteres.');
+    const p: Pedido = {
+      id: proximo.pedido++, clienteId, descricao: texto, nomeResponsavel: responsavel.nome, dataHora: new Date().toISOString(),
+    };
+    pedidos.push(p);
+    return { ...p };
   },
 };
 

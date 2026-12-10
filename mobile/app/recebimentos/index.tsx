@@ -10,6 +10,7 @@ import { TelaMusgo } from '../../src/components/TelaMusgo';
 import { colors, radius, shadow } from '../../src/constants/theme';
 import { useScreenData } from '../../src/hooks/useScreenData';
 import { recebimentosApi } from '../../src/services/api';
+import { detalheDaEntrada } from '../../src/utils/format';
 import { Periodo } from '../../src/types';
 
 /** Lista de entradas registradas, com filtro de período. */
@@ -50,7 +51,7 @@ export default function RecebimentosScreen() {
               onRefresh={reload}
               contentContainerStyle={styles.itens}
               renderItem={({ item }) => (
-                <LinhaMovimento tipo="entrada" titulo={item.clienteNome} valor={item.valor} data={item.data} detalhe={item.informacoesAdicionais} />
+                <LinhaMovimento tipo="entrada" titulo={item.clienteNome} valor={item.valor} data={item.data} detalhe={detalheDaEntrada(item.formaPagamento, item.informacoesAdicionais)} />
               )}
             />
           </View>

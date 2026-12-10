@@ -11,7 +11,7 @@ import { ClientePicker } from '../../src/components/ClientePicker';
 import { FormField } from '../../src/components/FormField';
 import { CampoData, ontemISO } from '../../src/components/MiniCalendario';
 import { FundoMusgo } from '../../src/components/FundoMusgo';
-import { IconCheck, IconReceipt, IconWarning } from '../../src/components/icons';
+import { IconCash, IconCheck, IconPix, IconReceipt, IconWarning } from '../../src/components/icons';
 import { aplicarTecla, NumericKeypad, Tecla, ValueDisplay } from '../../src/components/NumericKeypad';
 import { FaseEnvio, SaveConfirmation } from '../../src/components/SaveConfirmation';
 import { colors, fonts, gutter, radius, shadow } from '../../src/constants/theme';
@@ -21,7 +21,7 @@ import { useResponsavelDaOperacao } from '../../src/hooks/useResponsavelDaOperac
 import { clientesApi, recebimentosApi } from '../../src/services/api';
 import { CAMPOS_RECEBIMENTO, errosDoFormulario } from '../../src/services/contrato';
 import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
-import { Cliente, ID, Responsavel } from '../../src/types';
+import { Cliente, FormaPagamento, ID, Responsavel } from '../../src/types';
 import { formatCurrency, formatDate, parseMoney, todayISO } from '../../src/utils/format';
 import { EntradaPorCirculo } from '../../src/components/EntradaPorCirculo';
 
@@ -36,6 +36,7 @@ interface Envio {
   pendente: number;
   data: string; // ISO
   info: string;
+  formaPagamento: FormaPagamento | null;
   responsavel: Responsavel;
   /** Pendente atualizado vindo do servidor; null se não foi possível consultar. */
   saldo?: number | null;
@@ -50,11 +51,13 @@ function resumoDoEnvio(e: Envio) {
   const partes = [];
   if (e.valor > 0) partes.push(`${formatCurrency(e.valor)} recebido`);
   if (e.pendente > 0) partes.push(`${formatCurrency(e.pendente)} pendente`);
-  return `${partes.join(' + ')} de ${e.cliente.nome}`;
+  const forma = e.formaPagamento === 'pix' ? ' (Pix)' : e.formaPagamento === 'dinheiro' ? ' (dinheiro)' : '';
+  return `${partes.join(' + ')}${forma} de ${e.cliente.nome}`;
 }
 
 interface RascunhoRecebimento {
   clienteId: ID | null; campo: Campo; valorTxt: string; pendenteTxt: string; dataISO: string; info: string; tocouValor: boolean;
+  formaPagamento?: FormaPagamento | null;
 }
 
 function NovoRecebimentoScreenConteudo() {
@@ -74,6 +77,9 @@ function NovoRecebimentoScreenConteudo() {
   const [tocouValor, setTocouValor] = useState(false);
   const [dataISO, setDataISO] = useState(todayISO()); // aaaa-mm-dd, como vai para a API
   const [info, setInfo] = useState('');
+  // Pix ou dinheiro: só para registro e opcional. Tocar de novo na escolhida desmarca.
+  const [formaPagamento, setFormaPagamento] = useState<FormaPagamento | null>(null);
+  const alternarForma = (f: FormaPagamento) => setFormaPagamento((atual) => (atual === f ? null : f));
   const [identificando, setIdentificando] = useState(false);
   const [envio, setEnvio] = useState<Envio | null>(null);
   // Erros que o servidor apontou em cada campo; somem quando a pessoa mexe no campo.
@@ -84,7 +90,7 @@ function NovoRecebimentoScreenConteudo() {
   // Rascunho: se o iOS fechar o app em segundo plano, o formulário volta como estava.
   useRascunho<RascunhoRecebimento>('rascunho.recebimento', {
     dados: envio === null && (cliente || valorTxt || pendenteTxt || info.trim())
-      ? { clienteId: cliente?.id ?? null, campo, valorTxt, pendenteTxt, dataISO, info, tocouValor }
+      ? { clienteId: cliente?.id ?? null, campo, valorTxt, pendenteTxt, dataISO, info, tocouValor, formaPagamento }
       : null,
     podeRestaurar: !clienteId,
     restaurar: (r) => {
@@ -94,6 +100,7 @@ function NovoRecebimentoScreenConteudo() {
       setDataISO(r.dataISO);
       setInfo(r.info);
       setTocouValor(r.tocouValor);
+      setFormaPagamento(r.formaPagamento ?? null);
       // O cliente vem do servidor de novo (o pendente pode ter mudado). Se falhar, a pessoa escolhe de novo.
       if (r.clienteId !== null) clientesApi.obter(r.clienteId).then(setCliente).catch(() => undefined);
     },
@@ -167,15 +174,15 @@ function NovoRecebimentoScreenConteudo() {
     if (!responsavel) return; // cancelou: nada foi enviado e o formulário continua preenchido
 
     // Escolheu o nome: envia na hora. Gravações nunca são repetidas automaticamente (RF14).
-    const pedido: Envio = { fase: 'enviando', cliente, valor, pendente, data, info: info.trim(), responsavel };
+    const pedido: Envio = { fase: 'enviando', cliente, valor, pendente, data, info: info.trim(), formaPagamento, responsavel };
     setEnvio(pedido);
     // Mesmos dados depois de falha de rede = mesma operação = mesma Idempotency-Key (o servidor não duplica).
-    const chave = idempotencia.chavePara(JSON.stringify([cliente.id, valor, pendente, data, pedido.info]));
+    const chave = idempotencia.chavePara(JSON.stringify([cliente.id, valor, pendente, data, pedido.info, formaPagamento]));
     try {
       const salvo = await recebimentosApi.criar(
         {
           clienteId: pedido.cliente.id, valor: pedido.valor, pendente: pedido.pendente,
-          data: pedido.data, informacoesAdicionais: pedido.info,
+          data: pedido.data, informacoesAdicionais: pedido.info, formaPagamento: pedido.formaPagamento,
         },
         pedido.responsavel.id,
         chave,
@@ -223,6 +230,22 @@ function NovoRecebimentoScreenConteudo() {
         <View style={styles.atalhosData}>
           <Button label="Hoje" variant={dataISO === hoje ? 'primary' : 'outline'} compact selected={dataISO === hoje} onPress={() => escolherData(hoje)} />
           <Button label="Ontem" variant={dataISO === ontem ? 'primary' : 'outline'} compact selected={dataISO === ontem} onPress={() => escolherData(ontem)} />
+        </View>
+      </View>
+
+      <View style={styles.grupoForma}>
+        <Text style={styles.rotuloForma} nativeID="rotulo-forma">Forma de pagamento (opcional)</Text>
+        <View style={styles.formas} accessibilityRole="radiogroup" accessibilityLabelledBy="rotulo-forma">
+          <Button
+            label="Pix" compact icon={(cor) => <IconPix size={20} color={cor} />}
+            variant={formaPagamento === 'pix' ? 'primary' : 'outline'} selected={formaPagamento === 'pix'}
+            onPress={() => alternarForma('pix')}
+          />
+          <Button
+            label="Dinheiro" compact icon={(cor) => <IconCash size={20} color={cor} />}
+            variant={formaPagamento === 'dinheiro' ? 'primary' : 'outline'} selected={formaPagamento === 'dinheiro'}
+            onPress={() => alternarForma('dinheiro')}
+          />
         </View>
       </View>
 
@@ -381,6 +404,9 @@ const styles = StyleSheet.create({
   campoData: { flexGrow: 1, flexBasis: 220 },
   // Alinha os atalhos com o campo (rótulo de ~21 dp + 8 dp de espaço acima dele; campo de 56 e botão de 52).
   atalhosData: { flexDirection: 'row', gap: 12, paddingTop: 31 },
+  grupoForma: { gap: 8 },
+  rotuloForma: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },
+  formas: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 
   resumo: {
     flexDirection: 'row', alignItems: 'center', gap: 14,

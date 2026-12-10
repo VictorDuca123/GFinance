@@ -52,7 +52,7 @@ public class RecebimentoService {
 
         if (recebido.signum() == 0) {
             return new RecebimentoResponse(null, cliente.getId(), cliente.getNome(), BigDecimal.ZERO.setScale(2),
-                    pendente, dados.date(), dados.additionalInfo());
+                    pendente, dados.date(), dados.additionalInfo(), dados.paymentMethod());
         }
 
         Recebimento recebimento = new Recebimento();
@@ -60,6 +60,7 @@ public class RecebimentoService {
         recebimento.setValor(recebido);
         recebimento.setDataRecebimento(dados.date());
         recebimento.setInformacoesAdicionais(dados.additionalInfo());
+        recebimento.setFormaDePagamento(dados.paymentMethod());
         recebimento.setResponsavel(responsavel);
         recebimento.setDataHoraRegistro(LocalDateTime.now(FUSO));
         return paraResponse(repository.save(recebimento), pendente);
@@ -86,7 +87,8 @@ public class RecebimentoService {
                 Dinheiro.duasCasas(r.getValor()),
                 pendenteLancado,
                 r.getDataRecebimento(),
-                r.getInformacoesAdicionais()
+                r.getInformacoesAdicionais(),
+                r.getFormaDePagamento()
         );
     }
 }
