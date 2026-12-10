@@ -10,7 +10,7 @@ export default function NovoFornecedorScreen() {
       rotuloNome="Nome do fornecedor"
       placeholderObservacao="Ex.: entrega às terças"
       textoBotao="Salvar pagamento"
-      tituloOk="Cadastro de pagamento concluído com sucesso"
+      tituloOk="Fornecedor cadastrado"
       resumoOk={(nome) => `${nome} foi adicionado aos pagamentos`}
       enviar={(dados, responsavelId) => fornecedoresApi.criar(dados, responsavelId)}
     />

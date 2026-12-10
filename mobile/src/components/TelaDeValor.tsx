@@ -38,7 +38,9 @@ interface Props {
   extra?: ReactNode;
   onTecla: (t: Tecla) => void;
   onLimpar: () => void;
-  botao: { rotulo: string; onPress: () => void; desabilitado: boolean; carregando: boolean; dica: string };
+  botao: { rotulo: string; onPress: () => void; desabilitado: boolean; carregando: boolean; dica: string; fundo?: string };
+  /** Cor do valor grande (padrão: musgo). */
+  corValor?: string;
   /** Por que o botão está desabilitado (escrito logo abaixo dele). */
   motivo?: string | null;
   /** Esconde o formulário do leitor de tela (janela de confirmação aberta por cima). */
@@ -82,7 +84,7 @@ export function TelaDeValor(p: Props) {
             <Text
               accessibilityLabel={`Valor: ${valor}`}
               accessibilityLiveRegion="polite"
-              style={[styles.valor, !p.valorTxt && styles.valorVazio]}
+              style={[styles.valor, !!p.corValor && { color: p.corValor }, !p.valorTxt && styles.valorVazio]}
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.5}
@@ -110,6 +112,7 @@ export function TelaDeValor(p: Props) {
               desabilitado={p.botao.desabilitado}
               carregando={p.botao.carregando}
               dica={p.botao.dica}
+              fundo={p.botao.fundo}
             />
             {/* Botão cinza sem explicação confunde: o motivo fica escrito logo abaixo. */}
             {!!p.motivo && <Text style={styles.motivo}>{p.motivo}</Text>}

@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import { useVoltar } from '../../src/components/BackButton';
 import { CampoObservacao } from '../../src/components/CampoObservacao';
 import { ClientePicker } from '../../src/components/ClientePicker';
@@ -17,9 +17,9 @@ import { useResponsavelDaOperacao } from '../../src/hooks/useResponsavelDaOperac
 import { clientesApi, recebimentosApi } from '../../src/services/api';
 import { CAMPOS_RECEBIMENTO, errosDoFormulario } from '../../src/services/contrato';
 import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
-import { canto, cor, fonte } from '../../src/theme/opcaoC';
+import { cor, fonte } from '../../src/theme/opcaoC';
 import { Cliente, FormaPagamento, ID, Responsavel } from '../../src/types';
-import { formatCurrency, formatCurrencyCurto, formatDate, parseMoney, todayISO } from '../../src/utils/format';
+import { formatCurrency, formatCurrencyCurto, parseMoney, quandoFoi, todayISO } from '../../src/utils/format';
 
 type Campo = 'recebido' | 'pendente';
 type CampoForm = (typeof CAMPOS_RECEBIMENTO)[keyof typeof CAMPOS_RECEBIMENTO];
@@ -43,10 +43,15 @@ const arred = (n: number) => Math.round(n * 100) / 100;
 
 function resumoDoEnvio(e: Envio) {
   const partes = [];
-  if (e.valor > 0) partes.push(`${formatCurrency(e.valor)} recebido`);
-  if (e.pendente > 0) partes.push(`${formatCurrency(e.pendente)} pendente`);
+  if (e.valor > 0) partes.push(formatCurrencyCurto(e.valor));
+  if (e.pendente > 0) partes.push(`${formatCurrencyCurto(e.pendente)} pendente`);
   const forma = e.formaPagamento === 'pix' ? ' (Pix)' : e.formaPagamento === 'dinheiro' ? ' (dinheiro)' : '';
   return `${partes.join(' + ')}${forma} de ${e.cliente.nome}`;
+}
+
+function destaqueDoEnvio(e: Envio): string | null {
+  if (e.saldo == null) return null;
+  return e.saldo > 0 ? `${e.cliente.nome} agora deve ${formatCurrencyCurto(e.saldo)}` : `${e.cliente.nome} está em dia`;
 }
 
 interface RascunhoRecebimento {
@@ -147,6 +152,20 @@ function NovoRecebimentoScreen() {
     if (novo !== campo) setCampo(novo);
   }
 
+  function registrarOutra() {
+    setEnvio(null);
+    setCliente(null);
+    setCampo('recebido');
+    setValorTxt('');
+    setPendenteTxt('');
+    setTocouValor(false);
+    setDataISO(todayISO());
+    setInfo('');
+    setFormaPagamento(null);
+    setVerObservacao(false);
+    setErrosServidor({});
+  }
+
   function trocarCliente(c: Cliente) {
     setCliente(c);
     limparErro('cliente');
@@ -215,7 +234,7 @@ function NovoRecebimentoScreen() {
       ? <LinhaResumo rotuloAcessivel={`Depois de salvar, ${nomeCliente} fica em dia`}>{nomeCliente} fica <Text style={estiloResumoForte}>em dia</Text></LinhaResumo>
       : (
         <LinhaResumo rotuloAcessivel={`Depois de salvar, fica faltando ${formatCurrency(pendenteDepois)}`}>
-          Fica faltando <Text style={estiloResumoForte}>{formatCurrencyCurto(pendenteDepois)}</Text>
+          Depois disso, fica faltando <Text style={estiloResumoForte}>{formatCurrencyCurto(pendenteDepois)}</Text>
         </LinhaResumo>
       );
   } else if (cliente) {
@@ -298,7 +317,8 @@ function NovoRecebimentoScreen() {
       onTecla={tecla}
       onLimpar={limpar}
       botao={{
-        rotulo: 'Salvar entrada', onPress: salvar, desabilitado: !podeSalvar, carregando: identificando,
+        rotulo: valor && valor > 0 ? `Salvar entrada de ${formatCurrencyCurto(valor)}` : pendente && pendente > 0 ? `Salvar pendente de ${formatCurrencyCurto(pendente)}` : 'Salvar entrada',
+        onPress: salvar, desabilitado: !podeSalvar, carregando: identificando,
         dica: motivoDesabilitado ?? 'Pergunta quem está fazendo e depois salva',
       }}
       motivo={motivoDesabilitado}
@@ -306,15 +326,11 @@ function NovoRecebimentoScreen() {
       sobreposicao={envio && (
         <SaveConfirmation
           fase={envio.fase}
-          tituloOk="Registro de entrada concluído com sucesso"
+          tituloOk="Entrada salva"
           resumo={resumoDoEnvio(envio)}
-          detalhe={`${envio.fase === 'ok' ? 'Registrado' : 'Feito'} por ${envio.responsavel.nome} · ${formatDate(envio.data)}`}
-          extraOk={envio.saldo != null && (
-            <View style={styles.saldo} accessible accessibilityLabel={`Saldo restante: ${formatCurrency(envio.saldo)}`}>
-              <Text style={styles.rotuloSaldo}>Saldo restante</Text>
-              <Text style={styles.valorSaldo}>{formatCurrency(envio.saldo)}</Text>
-            </View>
-          )}
+          detalhe={`por ${envio.responsavel.nome}, ${quandoFoi(envio.data)}`}
+          destaque={destaqueDoEnvio(envio)}
+          onOutra={registrarOutra}
           erro={envio.erro}
           onConcluir={voltar}
           onVoltar={() => setEnvio(null)}
@@ -329,13 +345,6 @@ const CHIP_OPCIONAL = 'rgba(255,255,255,0.6)';
 
 const styles = StyleSheet.create({
   erro: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.negativo, textAlign: 'center' },
-  saldo: {
-    alignSelf: 'stretch', marginTop: 12,
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-    backgroundColor: cor.entrouFundo, borderRadius: canto.cartao, paddingVertical: 16, paddingHorizontal: 22,
-  },
-  rotuloSaldo: { fontFamily: fonte.textoSemi, fontSize: 17, color: cor.musgo },
-  valorSaldo: { fontFamily: fonte.tituloForte, fontSize: 22, color: cor.musgo, fontVariant: ['tabular-nums'] },
 });
 
 export default NovoRecebimentoScreen;

@@ -1,7 +1,7 @@
 import { Href, useRouter } from 'expo-router';
-import { ReactNode, useEffect } from 'react';
+import { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconArrowIn, IconArrowOut, IconProps } from '../src/components/icons';
 import { MenuSuperior } from '../src/components/MenuSuperior';
@@ -12,6 +12,7 @@ import { useReduceMotion } from '../src/hooks/useReduceMotion';
 import { useScreenData } from '../src/hooks/useScreenData';
 import { clientesApi, recebimentosApi, relatoriosApi, saidasApi } from '../src/services/api';
 import { canto, cor, espacamentoTitulo, fonte, movimento, tamanho } from '../src/theme/opcaoC';
+import { cascata, duracao, mola } from '../src/theme/motion';
 import { RelatorioMes, RelatorioPeriodo } from '../src/types';
 import { formatCurrencyCurto, todayISO } from '../src/utils/format';
 
@@ -25,7 +26,8 @@ import { formatCurrencyCurto, todayISO } from '../src/utils/format';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const ULTIMOS_REGISTROS = 4;
-const ALTURA_DO_BLOCO = 164;
+const ALTURA_DO_BLOCO = 140;
+const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const LARGURA_MAXIMA = 720;
 
 const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -83,6 +85,8 @@ export default function InicioScreen() {
             <MenuSuperior />
           </View>
 
+          <Animated.Text entering={reduzir ? undefined : FadeInUp.duration(duracao.media)} style={styles.data}>{dataPorExtenso(hoje)}</Animated.Text>
+
           {error && !data ? (
             <View style={styles.erro} accessibilityRole="alert">
               <Text style={styles.textoErro}>{error}</Text>
@@ -104,18 +108,21 @@ export default function InicioScreen() {
 
           <View style={styles.grade}>
             <Bloco
+              ordem={0}
               rotulo="Entrou" fundo={cor.entrouFundo} texto={cor.entrouTexto} Icone={IconArrowIn}
               valor={atual ? formatCurrencyCurto(atual.totalRecebimentos) : '—'}
               dica="Abre a lista de entradas"
               onPress={() => router.push('/recebimentos' as Href)}
             />
             <Bloco
+              ordem={1}
               rotulo="Saiu" fundo={cor.saiuFundo} texto={cor.saiuTexto} Icone={IconArrowOut}
               valor={atual ? formatCurrencyCurto(atual.totalSaidas) : '—'}
               dica="Abre Pagamentos"
               onPress={() => router.push('/fornecedores' as Href)}
             />
             <Bloco
+              ordem={2}
               rotulo="A receber" fundo={cor.receberFundo} texto={cor.receberTexto}
               detalhe={devendo === null ? undefined
                 : devendo === 0 ? 'ninguém devendo' : devendo === 1 ? '1 cliente devendo' : `${devendo} clientes devendo`}
@@ -124,6 +131,7 @@ export default function InicioScreen() {
               onPress={() => router.push('/clientes')}
             />
             <Bloco
+              ordem={3}
               rotulo="Relatórios" fundo={cor.musgo} texto={cor.sobreEscuro}
               detalhe={anterior ? `${maiuscula(nomeDoMes(anterior.mes))} fechou em` : undefined}
               valor={anterior ? formatCurrencyCurto(anterior.resultado) : '6 meses'}
@@ -133,6 +141,12 @@ export default function InicioScreen() {
             />
           </View>
 
+          <View style={styles.cabecalhoRegistros}>
+            <Text style={styles.tituloRegistros} accessibilityRole="header">Últimos registros</Text>
+            <Pressable onPress={() => router.push('/historico' as Href)} accessibilityRole="button" accessibilityHint="Abre o histórico" hitSlop={8} style={styles.verTudo}>
+              <Text style={styles.textoVerTudo}>Ver tudo</Text>
+            </Pressable>
+          </View>
           <UltimosRegistros registros={data?.registros ?? null} onRegistrar={() => router.push('/recebimentos/novo' as Href)} />
         </View>
       </ScrollView>
@@ -176,6 +190,13 @@ function TituloDoMes({ mes, valor, resultado, anterior, parcialAnterior, diaDeHo
   );
 }
 
+/** "Quinta, 10 de dezembro". */
+function dataPorExtenso(hojeISO: string): string {
+  const [a, m, d] = hojeISO.split('-').map(Number);
+  const data = new Date(a, m - 1, d);
+  return `${DIAS[data.getDay()]}, ${d} de ${MESES[m - 1]}`;
+}
+
 /** Do dia 1 ao mesmo dia do mês anterior (limitado ao último dia dele). Datas em aaaa-mm-dd. */
 function mesmoPeriodoDoMesAnterior(hojeISO: string): { inicio: string; fim: string } {
   const ano = Number(hojeISO.slice(0, 4));
@@ -189,15 +210,16 @@ function mesmoPeriodoDoMesAnterior(hojeISO: string): { inicio: string; fim: stri
 }
 
 /** Bloco do bento: rótulo em cima, valor grande embaixo, ícone redondo opcional no canto. Encolhe ao tocar. */
-function Bloco({ rotulo, valor, detalhe, fundo, texto, Icone, extra, dica, onPress }: {
-  rotulo: string; valor: string; detalhe?: string; fundo: string; texto: string;
+function Bloco({ ordem, rotulo, valor, detalhe, fundo, texto, Icone, extra, dica, onPress }: {
+  ordem: number; rotulo: string; valor: string; detalhe?: string; fundo: string; texto: string;
   Icone?: (p: IconProps) => ReactNode; extra?: ReactNode; dica: string; onPress: () => void;
 }) {
   const { onPressIn, onPressOut, progresso } = usePressMotion();
   const escala = useEstiloEscala(progresso, movimento.escalaToque);
+  const reduzir = useReduceMotion();
   return (
+    <Animated.View style={styles.celula} entering={reduzir ? undefined : FadeInDown.delay(ordem * cascata).springify().damping(mola.damping).stiffness(mola.stiffness)}>
     <Pressable
-      style={styles.celula}
       onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
@@ -221,6 +243,7 @@ function Bloco({ rotulo, valor, detalhe, fundo, texto, Icone, extra, dica, onPre
         </View>
       </Animated.View>
     </Pressable>
+    </Animated.View>
   );
 }
 
@@ -286,6 +309,11 @@ const styles = StyleSheet.create({
     backgroundColor: cor.superficie, alignItems: 'center', justifyContent: 'center',
   },
 
+  data: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario, marginTop: 8, marginBottom: -12 },
+  cabecalhoRegistros: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: -6 },
+  tituloRegistros: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo },
+  verTudo: { minHeight: tamanho.toqueMinimo, justifyContent: 'center' },
+  textoVerTudo: { fontFamily: fonte.textoForte, fontSize: 15, color: cor.destaque },
   titulo: { gap: 6, paddingTop: 12, paddingBottom: 4, alignItems: 'flex-start' },
   textoTitulo: { fontFamily: fonte.tituloForte, fontSize: 40, lineHeight: 46, letterSpacing: espacamentoTitulo(40), color: cor.musgo },
   valorTitulo: { borderRadius: canto.valorDestaque, paddingHorizontal: 10 },

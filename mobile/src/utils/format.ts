@@ -75,3 +75,11 @@ const brlSemCentavos = new Intl.NumberFormat('pt-BR', { style: 'currency', curre
 export function formatCurrencyCurto(valor: number): string {
   return Math.round(valor * 100) % 100 === 0 ? brlSemCentavos.format(valor) : formatCurrency(valor);
 }
+
+/** "hoje às 14:20" quando a data é hoje; "em 05/12/2026" nos outros dias. */
+export function quandoFoi(dataISO: string, agora = new Date()): string {
+  if (dataISO.slice(0, 10) === todayISO()) {
+    return `hoje às ${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
+  }
+  return `em ${formatDate(dataISO)}`;
+}

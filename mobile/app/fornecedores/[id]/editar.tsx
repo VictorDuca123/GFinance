@@ -16,7 +16,7 @@ export default function EditarFornecedorScreen() {
       rotuloNome="Nome do fornecedor"
       placeholderObservacao="Ex.: entrega às terças"
       textoBotao="Salvar alterações"
-      tituloOk="Alterações do pagamento salvas com sucesso"
+      tituloOk="Alterações salvas"
       resumoOk={(nome) => `Os dados de ${nome} foram atualizados`}
       enviar={(dados, responsavelId) => fornecedoresApi.atualizar(fornecedorId, dados, responsavelId)}
       inicial={data ? { nome: data.nome, outrasInformacoes: data.outrasInformacoes ?? '' } : undefined}

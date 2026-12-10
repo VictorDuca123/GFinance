@@ -232,7 +232,7 @@ export function TelaExclusao(p: Props) {
       {envio && (
         <SaveConfirmation
           fase={envio.fase}
-          tituloOk={`${p.tipo === 'cliente' ? 'Cliente' : 'Fornecedor'} excluído com sucesso`}
+          tituloOk={`${p.tipo === 'cliente' ? 'Cliente' : 'Fornecedor'} excluído`}
           tituloEnviando="Excluindo…"
           tituloErro="Não foi possível excluir"
           textoVoltar="Voltar"

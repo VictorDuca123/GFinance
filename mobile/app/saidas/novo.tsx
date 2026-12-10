@@ -18,7 +18,7 @@ import { CAMPOS_SAIDA, errosDoFormulario } from '../../src/services/contrato';
 import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
 import { cor, fonte } from '../../src/theme/opcaoC';
 import { Fornecedor, ID, Responsavel } from '../../src/types';
-import { formatCurrency, formatCurrencyCurto, formatDate, parseMoney, todayISO } from '../../src/utils/format';
+import { formatCurrency, formatCurrencyCurto, parseMoney, quandoFoi, todayISO } from '../../src/utils/format';
 
 /*
  * Registrar saída (canvas, tela 9) = registrar um valor pago a um fornecedor cadastrado em Pagamentos.
@@ -84,6 +84,21 @@ function NovaSaidaScreen() {
     },
   });
 
+  // Quanto já foi pago a este fornecedor no mês (soma das saídas do mês). null enquanto carrega ou se falhar.
+  const [pagoNoMes, setPagoNoMes] = useState<number | null>(null);
+  useEffect(() => {
+    let ativo = true;
+    if (!fornecedor) return;
+    const hoje = todayISO();
+    saidasApi.listar({ dataInicio: `${hoje.slice(0, 8)}01`, dataFim: hoje })
+      .then((lista) => {
+        if (!ativo) return;
+        setPagoNoMes(lista.filter((x) => x.fornecedorId === fornecedor.id).reduce((t, x) => t + x.valor, 0));
+      })
+      .catch(() => { if (ativo) setPagoNoMes(null); });
+    return () => { ativo = false; };
+  }, [fornecedor]);
+
   const valor = parseMoney(valorTxt);
   const valorValido = valor !== null && valor > 0;
   const podeSalvar = !!fornecedor && valorValido;
@@ -100,6 +115,17 @@ function NovaSaidaScreen() {
     setTocouValor(true);
     limparErro('valor');
     setValorTxt((v) => aplicarTecla(v, t));
+  }
+
+  function registrarOutra() {
+    setEnvio(null);
+    setFornecedor(null);
+    setValorTxt('');
+    setTocouValor(false);
+    setDataISO(todayISO());
+    setDescricao('');
+    setVerObservacao(false);
+    setErrosServidor({});
   }
 
   async function salvar() {
@@ -153,7 +179,8 @@ function NovaSaidaScreen() {
     <TelaDeValor
       titulo="Saída"
       fundo={cor.saiuFundo}
-      rotuloValor={fornecedor ? `Pagando a ${nomeFornecedor}` : 'Escolha o fornecedor'}
+      rotuloValor={fornecedor ? 'Você vai pagar' : 'Escolha o fornecedor'}
+      corValor={cor.saiuTexto}
       valorTxt={valorTxt}
       onRotuloPress={fornecedor ? undefined : () => listaDeFornecedores.current?.abrir()}
       dicaRotulo="Abre a lista de fornecedores"
@@ -176,13 +203,13 @@ function NovaSaidaScreen() {
       resumo={(
         <>
           {errosDosDados.map((e) => <Text key={e} style={styles.erro} accessibilityRole="alert">{e}</Text>)}
-          {fornecedor && (
-            fornecedor.totalPago > 0 ? (
-              <LinhaResumo rotuloAcessivel={`Já pago a este fornecedor: ${formatCurrency(fornecedor.totalPago)}`}>
-                Já pago a ele: <Text style={estiloResumoForte}>{formatCurrencyCurto(fornecedor.totalPago)}</Text>
+          {fornecedor && pagoNoMes !== null && (
+            pagoNoMes > 0 ? (
+              <LinhaResumo rotuloAcessivel={`Já pagou ${formatCurrency(pagoNoMes)} a ${nomeFornecedor} este mês`}>
+                Já pagou <Text style={estiloResumoForte}>{formatCurrencyCurto(pagoNoMes)}</Text> a ele este mês
               </LinhaResumo>
             ) : (
-              <LinhaResumo rotuloAcessivel="Nenhuma saída para este fornecedor ainda">Nenhuma saída para ele ainda</LinhaResumo>
+              <LinhaResumo rotuloAcessivel={`Nenhum pagamento a ${nomeFornecedor} este mês`}>Nenhum pagamento a ele este mês</LinhaResumo>
             )
           )}
         </>
@@ -199,7 +226,9 @@ function NovaSaidaScreen() {
       onTecla={tecla}
       onLimpar={() => { setValorTxt(''); limparErro('valor'); }}
       botao={{
-        rotulo: 'Salvar saída', onPress: salvar, desabilitado: !podeSalvar, carregando: identificando,
+        rotulo: valorValido && valor ? `Salvar saída de ${formatCurrencyCurto(valor)}` : 'Salvar saída',
+        fundo: cor.saiuTexto,
+        onPress: salvar, desabilitado: !podeSalvar, carregando: identificando,
         dica: motivoDesabilitado ?? 'Pergunta quem está fazendo e depois salva',
       }}
       motivo={motivoDesabilitado}
@@ -207,9 +236,11 @@ function NovaSaidaScreen() {
       sobreposicao={envio && (
         <SaveConfirmation
           fase={envio.fase}
-          tituloOk="Registro de saída concluído com sucesso"
-          resumo={`${formatCurrency(envio.valor)} para ${envio.fornecedor.nome}`}
-          detalhe={`${envio.fase === 'ok' ? 'Registrado' : 'Feito'} por ${envio.responsavel.nome} · ${formatDate(envio.data)}`}
+          tituloOk="Saída salva"
+          fundo={cor.saiuFundo}
+          resumo={`${formatCurrencyCurto(envio.valor)} para ${envio.fornecedor.nome}`}
+          detalhe={`por ${envio.responsavel.nome}, ${quandoFoi(envio.data)}`}
+          onOutra={registrarOutra}
           erro={envio.erro}
           onConcluir={voltar}
           onVoltar={() => setEnvio(null)}

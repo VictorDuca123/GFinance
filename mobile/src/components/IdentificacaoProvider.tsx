@@ -2,13 +2,15 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import {
   ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   Easing, interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming,
 } from 'react-native-reanimated';
-import { colors, fonts, heroGradient, radius, shadow, touch } from '../constants/theme';
+import { colors, fonts, touch } from '../constants/theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { responsaveisApi } from '../services/api';
+import { gravarUltimoResponsavel, lerUltimoResponsavel } from '../services/ultimoResponsavel';
+import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
+import { BotaoPrincipal } from './PecasOpcaoC';
 import { Responsavel } from '../types';
 import { Button } from './Button';
 import { ErrorBanner } from './ErrorBanner';
@@ -40,6 +42,7 @@ export function IdentificacaoProvider({ children }: { children: ReactNode }) {
     const resolver = resolverRef.current;
     resolverRef.current = null;
     setAberto(false);
+    if (escolhido) gravarUltimoResponsavel(escolhido.id);
     resolver?.(escolhido);
   }, []);
 
@@ -81,6 +84,7 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
   const [carregando, setCarregando] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const [escolhido, setEscolhido] = useState<Responsavel | null>(null);
+  const [ultimoId, setUltimoId] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Ao abrir ou fechar a janela, nenhum nome fica marcado e nenhum envio pendente sobra.
@@ -110,6 +114,7 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
     setCarregando(true);
     setErro(null);
     setLista(null);
+    lerUltimoResponsavel().then((id) => ativo && setUltimoId(id));
     responsaveisApi
       .listar()
       .then((r) => ativo && setLista(r))
@@ -120,13 +125,15 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
     };
   }, [visivel, tentativa]);
 
+  const ultimo = lista?.find((r) => r.id === ultimoId) ?? null;
+
   return (
     <Modal visible={visivel} transparent animationType="fade" onRequestClose={cancelar} statusBarTranslucent>
       <View style={styles.fundo}>
         <View style={[styles.janela, { maxHeight: height - 48 }]} accessibilityViewIsModal>
           <ScrollView contentContainerStyle={[styles.corpo, estreita && styles.corpoEstreito]} bounces={false}>
             <View style={styles.circuloIcone}>
-              <IconUsers size={28} color={colors.action} strokeWidth={1.9} />
+              <IconUsers size={28} color={cor.musgo} strokeWidth={1.9} />
             </View>
             {/* Quebra igual ao canvas; o leitor de tela lê a frase inteira (RF07). */}
             <Text style={styles.titulo} accessibilityRole="header" accessibilityLabel={TEXTO_PERGUNTA}>
@@ -137,7 +144,7 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
               style={styles.subtitulo}
               accessibilityLabel={`Toque no seu nome para confirmar.${acao ? ` Alteração: ${acao}.` : ''}`}
             >
-              Toque no seu nome para confirmar.
+              {ultimo ? 'Foi você da última vez neste aparelho?' : 'Toque no seu nome para confirmar.'}
             </Text>
 
             {carregando && (
@@ -176,9 +183,20 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
               </View>
             )}
 
+            {!!lista?.length && ultimo && (
+              <View style={styles.blocoUltimo}>
+                <BotaoPrincipal
+                  rotulo={`Sou ${ultimo.nome}`}
+                  onPress={() => { if (!escolhido) { setEscolhido(ultimo); onEscolher(ultimo); } }}
+                  dica="Confirma que é você quem faz esta alteração"
+                />
+                <Text style={styles.outraPessoa}>Outra pessoa:</Text>
+              </View>
+            )}
+
             {!!lista?.length && (
               <View style={styles.nomes}>
-                {lista.map((r) => {
+                {lista.filter((r) => r.id !== ultimo?.id).map((r) => {
                   const marcado = escolhido?.id === r.id;
                   return (
                     <BotaoResponsavel
@@ -261,7 +279,7 @@ function BotaoResponsavel({ nome, marcado, bloqueado, onPress }: BotaoResponsave
       ]}
     >
       <Animated.View style={[styles.varredura, estiloFundo]} pointerEvents="none">
-        <LinearGradient {...heroGradient} style={styles.degradeVarredura} />
+        <View style={[styles.degradeVarredura, { backgroundColor: cor.musgo }]} />
       </Animated.View>
       <Animated.Text style={[styles.textoNome, estiloTexto]} numberOfLines={2}>{nome}</Animated.Text>
     </Pressable>
@@ -274,7 +292,7 @@ const styles = StyleSheet.create({
   degradeVarredura: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 600 },
   fundo: {
     flex: 1,
-    backgroundColor: colors.scrimMoss,
+    backgroundColor: cor.veu,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -282,42 +300,42 @@ const styles = StyleSheet.create({
   janela: {
     width: '100%',
     maxWidth: 600,
-    backgroundColor: colors.surface,
-    borderRadius: radius.sheet,
+    backgroundColor: cor.superficie,
+    borderRadius: canto.folha,
     overflow: 'hidden',
-    ...shadow.dialog,
   },
   corpo: { paddingHorizontal: 40, paddingTop: 40, paddingBottom: 24, gap: 12, alignItems: 'stretch' },
   corpoEstreito: { paddingHorizontal: 20, paddingTop: 28 },
   circuloIcone: {
-    width: 64, height: 64, borderRadius: 32, backgroundColor: colors.tint, marginBottom: 4,
+    width: 64, height: 64, borderRadius: 20, backgroundColor: cor.entrouFundo, marginBottom: 4,
     alignItems: 'center', justifyContent: 'center', alignSelf: 'center',
   },
-  titulo: { fontFamily: fonts.heavy, fontSize: 29, lineHeight: 34, color: colors.ink, textAlign: 'center' },
-  subtitulo: { fontFamily: fonts.semibold, fontSize: 19, color: colors.muted, textAlign: 'center' },
+  titulo: { fontFamily: fonte.tituloForte, fontSize: 30, lineHeight: 34, letterSpacing: espacamentoTitulo(30), color: cor.musgo, textAlign: 'center' },
+  subtitulo: { fontFamily: fonte.texto, fontSize: 17, color: cor.textoSecundario, textAlign: 'center' },
+  blocoUltimo: { gap: 10, marginTop: 8 },
+  outraPessoa: { fontFamily: fonte.textoSemi, fontSize: 14, color: cor.textoSecundario, textAlign: 'center', marginTop: 6 },
   acao: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted, textAlign: 'center' },
   vaga: {
-    height: 76, borderRadius: 38, backgroundColor: colors.skeleton,
+    height: 58, borderRadius: canto.botao, backgroundColor: cor.esqueleto,
     alignItems: 'center', justifyContent: 'center',
   },
   bloco: { gap: 12 },
-  nomes: { gap: 12, marginTop: 8 },
+  nomes: { gap: 10, marginTop: 8 },
   botaoNome: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 16,
-    minHeight: 76,
-    borderRadius: 38,
-    borderWidth: 2,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    minHeight: 58,
+    borderRadius: canto.botao,
+    borderWidth: 0,
+    backgroundColor: cor.fundo,
     paddingHorizontal: 16,
     overflow: 'hidden',
   },
   botaoNomePressionado: { borderColor: colors.pressedBorder, backgroundColor: colors.tintSoft },
   botaoNomeEscolhido: { borderColor: colors.moss },
-  textoNome: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 21, color: colors.ink, textAlign: 'center' },
+  textoNome: { flexShrink: 1, fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo, textAlign: 'center' },
   alerta: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     backgroundColor: colors.warnBg, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 16,
@@ -325,5 +343,5 @@ const styles = StyleSheet.create({
   textoAlerta: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.ink },
   cancelar: { minHeight: touch, alignItems: 'center', justifyContent: 'center', borderRadius: touch / 2 },
   cancelarPressionado: { backgroundColor: colors.bg },
-  textoCancelar: { fontFamily: fonts.semibold, fontSize: 19, color: colors.muted },
+  textoCancelar: { fontFamily: fonte.textoSemi, fontSize: 17, color: cor.textoSecundario },
 });
