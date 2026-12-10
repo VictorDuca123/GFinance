@@ -195,6 +195,12 @@ function registrar(
   });
 }
 
+/** Modo demonstração: entra direto com os dados fictícios (a senha já foi conferida em modoDemo.ts). */
+export function iniciarSessaoDemo(usuario: string): void {
+  falhas.clear();
+  sessao = { usuario: usuario.trim(), desde: Date.now() };
+}
+
 export const authApi = {
   async entrar(usuario: string, senha: string): Promise<void> {
     await simularLatencia();

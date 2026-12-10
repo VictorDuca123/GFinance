@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Política de Privacidade · GFinance</title>
+<style>{{ESTILO}}</style>
+</head>
+<body>
+<main>
+<p class="marca">GFinance</p>
+<h1>Política de Privacidade</h1>
+<p class="data">Atualizada em {{ATUALIZADA_EM}}.</p>
+
+<p>O GFinance é um sistema de uso privado, feito para controlar as finanças da família: entradas, saídas,
+clientes, fornecedores e relatórios. Não existe cadastro aberto ao público: só entra quem recebeu um acesso
+de quem administra o sistema. Esta página explica, em linguagem simples, quais dados o GFinance guarda, para quê
+e quais são os seus direitos pela Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
+
+<h2>1. Quem cuida dos dados</h2>
+<p>Responsável pelos dados (controlador): <strong>{{RESPONSAVEL}}</strong>.<br>
+Contato para qualquer assunto de privacidade: <strong>{{EMAIL}}</strong>.</p>
+
+<h2>2. Quais dados o GFinance guarda</h2>
+<ul>
+<li><strong>Acesso:</strong> nome de usuário e senha. A senha nunca é guardada como texto: fica só uma
+"impressão digital" dela (hash BCrypt), que não pode ser revertida.</li>
+<li><strong>Responsáveis:</strong> o nome de quem faz cada lançamento.</li>
+<li><strong>Clientes e fornecedores:</strong> nome e as observações que a própria família escrever.</li>
+<li><strong>Lançamentos:</strong> valores, datas e descrições de entradas e saídas.</li>
+<li><strong>Histórico:</strong> quem criou, alterou ou excluiu cada registro, e quando.</li>
+<li><strong>Aparelhos conectados (app do iPhone/iPad):</strong> o modelo do aparelho (por exemplo, "iPhone 15")
+e as datas de entrada e de último uso. A chave de acesso do aparelho fica guardada no servidor só como hash.</li>
+<li><strong>Dados técnicos:</strong> o endereço IP de cada acesso é usado apenas na memória, por até 1 minuto,
+para bloquear tentativas repetidas de adivinhar senhas. Os registros técnicos do servidor nunca contêm senhas,
+chaves de acesso nem o conteúdo dos lançamentos.</li>
+</ul>
+
+<h2>3. O que o GFinance não faz</h2>
+<ul>
+<li>Não usa publicidade, não rastreia você em outros apps ou sites e não vende nem empresta dados.</li>
+<li>Não usa ferramentas de estatística de terceiros.</li>
+<li>Não acessa localização, contatos, fotos, câmera ou microfone.</li>
+<li><strong>Face ID:</strong> o app nunca vê o seu rosto nem o código do aparelho. Quem confere é o próprio
+iPhone, que só diz ao app "deu certo" ou "não deu". Nada disso sai do aparelho.</li>
+</ul>
+
+<h2>4. Para que os dados são usados</h2>
+<p>Só para o sistema funcionar: registrar e mostrar os lançamentos, calcular valores pendentes, gerar relatórios,
+manter o histórico de alterações e proteger o acesso. A base legal é o legítimo interesse da família em organizar
+as próprias finanças (art. 7º, IX, da LGPD) e a segurança do acesso.</p>
+
+<h2>5. Com quem os dados são compartilhados</h2>
+<p>Apenas com os provedores que hospedam o sistema e o banco de dados, que guardam os dados em nome do
+responsável e não podem usá-los para outros fins. Esses provedores podem ficar fora do Brasil; nesse caso,
+são escolhidos serviços com padrões de segurança reconhecidos, como pede a LGPD (art. 33). Os dados também podem
+ser informados a autoridades, se uma lei ou ordem judicial exigir.</p>
+
+<h2>6. Como os dados são protegidos</h2>
+<ul>
+<li>Conexão sempre criptografada (HTTPS) entre o app, o site e o servidor.</li>
+<li>Senhas e chaves de acesso guardadas só como hash.</li>
+<li>No iPhone/iPad, a chave de acesso fica no Keychain da Apple, presa ao aparelho, e o app pode pedir Face ID
+ou o código do aparelho para abrir.</li>
+<li>Bloqueio temporário depois de várias senhas erradas e limite de tentativas por minuto.</li>
+<li>Cada aparelho pode ter o acesso cancelado sem afetar os outros.</li>
+</ul>
+
+<h2>7. Por quanto tempo os dados ficam guardados</h2>
+<p>Os registros financeiros e o histórico ficam guardados enquanto a família usar o sistema, ou pelo prazo que
+alguma lei exigir. O acesso de cada aparelho vence em 30 dias (ou antes, ao tocar em "Sair") e é apagado
+automaticamente 30 dias depois de vencer.</p>
+
+<h2>8. Seus direitos</h2>
+<p>Pela LGPD (art. 18), você pode pedir, a qualquer momento e sem custo:</p>
+<ul>
+<li>confirmação de que existem dados seus e acesso a eles;</li>
+<li>correção de dados incompletos, errados ou desatualizados;</li>
+<li>anonimização, bloqueio ou exclusão de dados desnecessários ou tratados em desacordo com a lei;</li>
+<li>portabilidade dos dados;</li>
+<li>informação sobre com quem os dados foram compartilhados.</li>
+</ul>
+<p>Para pedir, escreva para <strong>{{EMAIL}}</strong>. A resposta vem em até 15 dias. Se não ficar satisfeito,
+você também pode procurar a Autoridade Nacional de Proteção de Dados (ANPD).</p>
+
+<h2>9. Crianças</h2>
+<p>O GFinance não é destinado a crianças e não coleta dados de crianças de propósito.</p>
+
+<h2>10. Mudanças nesta política</h2>
+<p>Se esta política mudar, a data no topo da página será atualizada. Mudanças importantes serão avisadas
+a quem usa o sistema.</p>
+
+<p class="rodape"><a href="/termos">Termos de Uso</a></p>
+</main>
+</body>
+</html>
