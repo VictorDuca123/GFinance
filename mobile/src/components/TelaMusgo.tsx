@@ -31,12 +31,13 @@ export function TelaMusgo({ titulo, subtitulo, acao, children }: Props) {
       <View style={[styles.conteudo, { paddingHorizontal: margem, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
         <View style={styles.topo}>
           <BotaoVoltar />
-          {acao}
+          <View style={styles.titulos}>
+            <Text style={styles.titulo} accessibilityRole="header" numberOfLines={2}>{titulo}</Text>
+            {!!subtitulo && <Text style={styles.subtitulo} numberOfLines={2}>{subtitulo}</Text>}
+          </View>
         </View>
-        <View style={styles.titulos}>
-          <Text style={styles.titulo} accessibilityRole="header" numberOfLines={2}>{titulo}</Text>
-          {!!subtitulo && <Text style={styles.subtitulo} numberOfLines={2}>{subtitulo}</Text>}
-        </View>
+        {/* Ações da tela (ex.: Registrar entrada, Editar): numa linha própria, que quebra se faltar espaço. */}
+        {!!acao && <View style={styles.acoes}>{acao}</View>}
         {children}
       </View>
     </View>
@@ -46,8 +47,9 @@ export function TelaMusgo({ titulo, subtitulo, acao, children }: Props) {
 const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cor.fundo },
   conteudo: { flex: 1, width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 16 },
-  topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
-  titulos: { gap: 2 },
+  topo: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 44 },
+  titulos: { flex: 1, gap: 2 },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   titulo: { fontFamily: fonte.tituloForte, fontSize: 36, lineHeight: 42, letterSpacing: espacamentoTitulo(36), color: cor.musgo },
   subtitulo: { fontFamily: fonte.textoMedio, fontSize: 16, color: cor.textoSecundario },
 });

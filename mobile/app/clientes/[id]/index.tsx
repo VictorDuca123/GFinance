@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ReactNode } from 'react';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Button } from '../../../src/components/Button';
 import { EstadoErro, Esqueleto } from '../../../src/components/EstadosLista';
 import { LinhaMovimento } from '../../../src/components/LinhaMovimento';
 import { TelaMusgo } from '../../../src/components/TelaMusgo';
-import { colors, fonts, radius, shadow } from '../../../src/constants/theme';
+import { colors, fonts, radius } from '../../../src/constants/theme';
 import { useScreenData } from '../../../src/hooks/useScreenData';
 import { clientesApi, pedidosApi, recebimentosApi } from '../../../src/services/api';
 import { Pedido } from '../../../src/types';
@@ -52,12 +53,13 @@ export default function ClienteDetalheScreen() {
       subtitulo={cliente.outrasInformacoes || undefined}
       acao={(
         <View style={styles.acoes}>
-          <Button label="Excluir cliente" variant="outline" tom="vermelho" onPress={excluir} />
-          <Button label="Editar cliente" variant="outline" onPress={editar} />
-          <Button label="Registrar entrada" onPress={registrar} elevated />
+          <Button label="Registrar entrada" onPress={registrar} compact />
+          <Button label="Editar" variant="outline" onPress={editar} compact hint="Editar cliente" />
+          <Button label="Excluir" variant="outline" tom="vermelho" onPress={excluir} compact hint="Excluir cliente" />
         </View>
       )}
     >
+      <Rolagem ativa={!ladoALado} atualizando={loading} onAtualizar={reload}>
       <View style={styles.totais}>
         {/* Falta pagar = max(valor que deve - já pagou, 0), vindo do servidor. Pagar a mais não vira crédito. */}
         <Total rotulo="Valor que deve" valor={cliente.totalAReceber} fundo={colors.surface} />
@@ -70,25 +72,30 @@ export default function ClienteDetalheScreen() {
       </View>
 
       <View style={[styles.listas, ladoALado && styles.listasLadoALado]}>
-      <View style={[styles.cartao, styles.cartaoLista]}>
+      <View style={[styles.cartao, styles.cartaoLista, ladoALado && styles.cartaoListaLado]}>
         <Text style={styles.tituloLista} accessibilityRole="header">Entradas deste cliente</Text>
         {recebimentos.length === 0 ? (
           <Text style={styles.vazio}>Nenhuma entrada registrada para este cliente.</Text>
         ) : (
-          <FlatList
-            data={recebimentos}
-            keyExtractor={(r) => String(r.id)}
-            refreshing={loading}
-            onRefresh={reload}
-            renderItem={({ item }) => (
-              <LinhaMovimento tipo="entrada" valor={item.valor} data={item.data}
-                detalhe={detalheDaEntrada(item.formaPagamento, item.informacoesAdicionais)} />
-            )}
-          />
+          ladoALado ? (
+            <FlatList
+              data={recebimentos}
+              keyExtractor={(r) => String(r.id)}
+              refreshing={loading}
+              onRefresh={reload}
+              renderItem={({ item }) => (
+                <LinhaMovimento tipo="entrada" valor={item.valor} data={item.data}
+                  detalhe={detalheDaEntrada(item.formaPagamento, item.informacoesAdicionais)} />
+              )}
+            />
+          ) : recebimentos.map((item) => (
+            <LinhaMovimento key={item.id} tipo="entrada" valor={item.valor} data={item.data}
+              detalhe={detalheDaEntrada(item.formaPagamento, item.informacoesAdicionais)} />
+          ))
         )}
       </View>
 
-      <View style={[styles.cartao, styles.cartaoLista]}>
+      <View style={[styles.cartao, styles.cartaoLista, ladoALado && styles.cartaoListaLado]}>
         <View style={styles.topoPedidos}>
           <Text style={[styles.tituloLista, styles.tituloPedidos]} accessibilityRole="header">Pedidos</Text>
           <Button label="Adicionar pedido" variant="outline" compact onPress={adicionarPedido} />
@@ -98,17 +105,37 @@ export default function ClienteDetalheScreen() {
         ) : pedidos.length === 0 ? (
           <Text style={styles.vazio}>Nenhum pedido anotado para este cliente.</Text>
         ) : (
-          <FlatList
-            data={pedidos}
-            keyExtractor={(p) => String(p.id)}
-            refreshing={loading}
-            onRefresh={reload}
-            renderItem={({ item }) => <LinhaPedido pedido={item} />}
-          />
+          ladoALado ? (
+            <FlatList
+              data={pedidos}
+              keyExtractor={(p) => String(p.id)}
+              refreshing={loading}
+              onRefresh={reload}
+              renderItem={({ item }) => <LinhaPedido pedido={item} />}
+            />
+          ) : pedidos.map((item) => <LinhaPedido key={item.id} pedido={item} />)
         )}
       </View>
       </View>
+      </Rolagem>
     </TelaMusgo>
+  );
+}
+
+/** No celular, a tela inteira rola junto (com puxar para atualizar); no iPad deitado, cada lista rola sozinha. */
+function Rolagem({ ativa, atualizando, onAtualizar, children }: {
+  ativa: boolean; atualizando: boolean; onAtualizar: () => void; children: ReactNode;
+}) {
+  if (!ativa) return <View style={styles.colunaFixa}>{children}</View>;
+  return (
+    <ScrollView
+      style={styles.rolagem}
+      contentContainerStyle={styles.conteudoRolagem}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={atualizando} onRefresh={onAtualizar} />}
+    >
+      {children}
+    </ScrollView>
   );
 }
 
@@ -134,20 +161,23 @@ function Total({ rotulo, valor, fundo, cor = colors.ink }: { rotulo: string; val
 }
 
 const styles = StyleSheet.create({
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  colunaFixa: { flex: 1, gap: 14 },
+  rolagem: { flex: 1, marginHorizontal: -4 },
+  conteudoRolagem: { gap: 14, paddingHorizontal: 4, paddingBottom: 16 },
   totais: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   cartao: {
-    backgroundColor: colors.surface, borderRadius: radius.sheet, borderWidth: 1, borderColor: colors.borderSoft,
-    padding: 20, ...shadow.card,
+    backgroundColor: colors.surface, borderRadius: radius.card, padding: 20,
   },
-  total: { flexGrow: 1, flexBasis: 220, gap: 6, borderRadius: 18 },
+  total: { flexGrow: 1, flexBasis: 150, gap: 6, borderRadius: 26 },
   rotuloTotal: { fontFamily: fonts.bold, fontSize: 16, color: colors.muted },
   valorTotal: { fontFamily: fonts.heavy, fontSize: 28, fontVariant: ['tabular-nums'] },
-  cartaoLista: { flex: 1, paddingHorizontal: 28, paddingBottom: 8, overflow: 'hidden' },
+  cartaoLista: { paddingHorizontal: 20, paddingBottom: 8, overflow: 'hidden' },
+  cartaoListaLado: { flex: 1 },
   tituloLista: { fontFamily: fonts.bold, fontSize: 19, color: colors.ink, paddingBottom: 4 },
   vazio: { fontFamily: fonts.semibold, fontSize: 17, color: colors.muted, paddingVertical: 16 },
-  listas: { flex: 1, gap: 14 },
-  listasLadoALado: { flexDirection: 'row' },
+  listas: { gap: 14 },
+  listasLadoALado: { flex: 1, flexDirection: 'row' },
   topoPedidos: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   tituloPedidos: { paddingBottom: 0 },
   pedido: { gap: 4, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.linhaSuave },

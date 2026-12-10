@@ -145,13 +145,13 @@ export const visualMin = 40; // chips e pílulas pequenas (completar com hitSlop
 export const shadow = {
   /** Linhas e cards sobre fundo claro. */
   card: {
-    shadowColor: '#0B0B0B', shadowOpacity: 0.06, shadowRadius: 22,
-    shadowOffset: { width: 0, height: 8 }, elevation: 2,
+    shadowColor: '#13261A', shadowOpacity: 0.05, shadowRadius: 16,
+    shadowOffset: { width: 0, height: 4 }, elevation: 1,
   },
   /** Elementos claros sobre o degradê (busca, botão principal). */
   floating: {
-    shadowColor: '#000000', shadowOpacity: 0.18, shadowRadius: 26,
-    shadowOffset: { width: 0, height: 10 }, elevation: 5,
+    shadowColor: '#13261A', shadowOpacity: 0.06, shadowRadius: 16,
+    shadowOffset: { width: 0, height: 4 }, elevation: 2,
   },
   /** Módulos da tela inicial (abaixa ao tocar). */
   module: {
@@ -164,8 +164,8 @@ export const shadow = {
   },
   /** Botão principal verde. */
   button: {
-    shadowColor: '#2A5530', shadowOpacity: 0.35, shadowRadius: 28,
-    shadowOffset: { width: 0, height: 12 }, elevation: 5,
+    shadowColor: '#13261A', shadowOpacity: 0.18, shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 }, elevation: 3,
   },
   /** Janelas sobre véu ("Quem vai fazer…", confirmação de salvo). */
   dialog: {
@@ -179,8 +179,8 @@ export const shadow = {
   },
   /** Cartões grandes e janelas. */
   sheet: {
-    shadowColor: '#0B0B0B', shadowOpacity: 0.14, shadowRadius: 60,
-    shadowOffset: { width: 0, height: 24 }, elevation: 8,
+    shadowColor: '#13261A', shadowOpacity: 0.07, shadowRadius: 30,
+    shadowOffset: { width: 0, height: 10 }, elevation: 3,
   },
 };
 

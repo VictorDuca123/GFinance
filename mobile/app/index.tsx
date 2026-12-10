@@ -166,6 +166,7 @@ function useNumeroRolando(alvo: number | null, reduzir: boolean): number | null 
       return;
     }
     jaRolou.current = true;
+    setMostrado(0); // começa do zero (nunca fica em branco, mesmo se a animação não rodar)
     const inicio = Date.now();
     let quadro = 0;
     const passo = () => {
