@@ -68,3 +68,10 @@ export function detalheDaEntrada(forma?: 'pix' | 'dinheiro', observacao?: string
   const partes = [forma === 'pix' ? 'Pix' : forma === 'dinheiro' ? 'Dinheiro' : '', observacao ?? ''].filter(Boolean);
   return partes.length ? partes.join(' · ') : undefined;
 }
+
+const brlSemCentavos = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+/** "R$ 5.700" quando o valor é redondo; "R$ 5.700,50" quando tem centavos (novo visual, valores grandes). */
+export function formatCurrencyCurto(valor: number): string {
+  return Math.round(valor * 100) % 100 === 0 ? brlSemCentavos.format(valor) : formatCurrency(valor);
+}

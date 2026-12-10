@@ -15,6 +15,7 @@ import { ALTURA_DA_BARRA, BarraDeAbas } from '../src/components/BarraDeAbas';
 import { IdentificacaoProvider } from '../src/components/IdentificacaoProvider';
 import { SessaoProvider } from '../src/components/SessaoProvider';
 import { colors } from '../src/constants/theme';
+import { cor } from '../src/theme/opcaoC';
 
 // Segura a tela de abertura até as fontes carregarem, para o texto não "pular" de fonte.
 SplashScreen.preventAutoHideAsync();
@@ -53,7 +54,7 @@ export default function RootLayout() {
           Telas abertas pela transição em círculo da tela inicial: sem animação do sistema (no Android não dá
           para escolher a duração do fade). O fade de 200 ms é feito pelo app (EntradaPorCirculo).
         */}
-        <Stack.Screen name="index" options={comBarra} />
+        <Stack.Screen name="index" options={{ contentStyle: { ...comBarra.contentStyle, backgroundColor: cor.fundo } }} />
         <Stack.Screen name="clientes/index" options={{ animation: 'none', ...comBarra }} />
         <Stack.Screen name="relatorios/index" options={{ animation: 'none', ...comBarra }} />
         <Stack.Screen name="fornecedores/index" options={{ animation: 'none' }} />
