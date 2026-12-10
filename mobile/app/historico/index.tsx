@@ -252,9 +252,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderSoft,
     overflow: 'hidden',
-    shadowColor: '#000000', shadowOpacity: 0.2, shadowRadius: 48, shadowOffset: { width: 0, height: 20 }, elevation: 8,
+    ...shadow.card,
   },
-  itens: { paddingHorizontal: 32, paddingBottom: 24 },
+  itens: { paddingHorizontal: 20, paddingBottom: 24 },
   cabecalhoGrupo: {
     paddingTop: 14, paddingBottom: 6, paddingHorizontal: 4,
     backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.borderSoft,
