@@ -1,22 +1,19 @@
 import { Stack } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useBarraDeStatusEscura } from '../hooks/useBarraDeStatusEscura';
-import { useEffect, useState } from 'react';
-import {
-  AccessibilityInfo, KeyboardAvoidingView, ScrollView, StyleSheet, Text, useWindowDimensions, View,
-} from 'react-native';
+import { ReactNode, useEffect, useState } from 'react';
+import { AccessibilityInfo, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts, gutter, radius, shadow } from '../constants/theme';
+import { cor, fonte } from '../theme/opcaoC';
 import { useResponsavelDaOperacao } from '../hooks/useResponsavelDaOperacao';
 import { CAMPOS_PESSOA, errosDoFormulario } from '../services/contrato';
 import { errosDeCampo } from '../services/http';
 import { PessoaDados, Responsavel } from '../types';
 import { parseMoney } from '../utils/format';
-import { BotaoVoltar } from '../components/PecasOpcaoC';
+import { BotaoPrincipal } from './PecasOpcaoC';
+import { CampoFlutuante } from './CampoFlutuante';
 import { useVoltar } from './BackButton';
-import { Button } from './Button';
-import { EstadoErro } from './EstadosLista';
-import { FormField } from './FormField';
+import { EstadoErro, Esqueleto } from './EstadosLista';
 import { mascararMoeda, mostrarDigitado } from './NumericKeypad';
 import { FaseEnvio, SaveConfirmation } from './SaveConfirmation';
 
@@ -47,19 +44,18 @@ type CampoForm = 'nome' | 'observacao' | 'valor';
 /** 1500 → "1500,00" (texto cru da máscara); 0 ou vazio → "". */
 const valorParaTexto = (n?: number) => (n ? n.toFixed(2).replace('.', ',') : '');
 
+const LARGURA_MAXIMA = 640;
+
 interface Envio { fase: FaseEnvio; nome: string; responsavel: Responsavel; erro?: string }
 
 /**
- * Formulário de cadastro (canvas, telas 11 e 12): uma folha branca centralizada com o nome,
- * a observação e Cancelar / Salvar lado a lado. Salvar → "Quem vai fazer…" → envia → sucesso.
+ * Formulário de cadastro: Cancelar e título no topo, campos com rótulo por cima e o botão Salvar embaixo.
+ * Salvar → "Quem vai fazer…" → envia → sucesso.
  */
 export function CadastroPessoa(p: Props) {
   const voltar = useVoltar();
   const insets = useSafeAreaInsets();
   useBarraDeStatusEscura();
-  const { width, height } = useWindowDimensions();
-  const largo = width >= 900;
-  const margem = largo ? 140 : width >= 600 ? gutter.medium : gutter.narrow;
   const { consumirResponsavel } = useResponsavelDaOperacao(p.acao);
 
   const [nome, setNome] = useState(p.inicial?.nome ?? '');
@@ -125,82 +121,83 @@ export function CadastroPessoa(p: Props) {
   // Enquanto envia, a saída da tela espera a resposta do servidor.
   usePreventRemove(envio?.fase === 'enviando', () => undefined);
 
+  const podeSalvar = !!nomeLimpo && !identificando;
+
   return (
     <KeyboardAvoidingView style={styles.tela} behavior="padding">
       <Stack.Screen options={{ headerShown: false, title: p.titulo }} />
+      <View style={[styles.barraTopo, { paddingTop: insets.top + 8 }]}>
+        <Pressable onPress={voltar} accessibilityRole="button" accessibilityHint="Fecha sem salvar" hitSlop={8} style={styles.lado}>
+          <Text style={styles.cancelar}>Cancelar</Text>
+        </Pressable>
+        <Text style={styles.titulo} accessibilityRole="header" numberOfLines={1}>{p.titulo}</Text>
+        <View style={styles.lado} />
+      </View>
       <ScrollView
-        contentContainerStyle={[
-          styles.conteudo,
-          {
-            paddingHorizontal: margem,
-            // No tablet deitado a folha fica mais ou menos no meio da altura, como no canvas.
-            paddingTop: insets.top + (largo && height >= 700 ? 108 : 24),
-            paddingBottom: insets.bottom + 32,
-          },
-        ]}
+        contentContainerStyle={[styles.conteudo, { paddingBottom: insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"
         importantForAccessibility={envio ? 'no-hide-descendants' : 'auto'}
       >
-        <View style={styles.linhaTitulo}>
-          <BotaoVoltar />
-          <Text style={styles.titulo} accessibilityRole="header">{p.titulo}</Text>
-        </View>
-
         {p.erro ? (
           <EstadoErro mensagem={p.erro} onRetry={p.onTentarDeNovo ?? voltar} />
         ) : p.carregando ? (
-          <View style={[styles.folha, styles.folhaVazia]} accessible accessibilityLabel="Carregando os dados" />
+          <Esqueleto linhas={3} altura={84} />
         ) : (
-          <View style={styles.folha}>
-            <FormField
-              label={p.rotuloNome}
-              value={nome}
-              onChangeText={(t) => { setNome(t); limparErro('nome'); }}
-              onBlur={() => setTocouNome(true)}
-              maxLength={150}
-              autoCapitalize="words"
-              minHeight={64}
-              error={erroNome}
-            />
-            {p.campoValor && (
-              <FormField
-                label={p.campoValor.rotulo}
-                prefix="R$"
-                value={valorTxt ? mostrarDigitado(valorTxt) : ''}
-                onChangeText={(t) => { setValorTxt(mascararMoeda(t)); limparErro('valor'); }}
-                placeholder={p.campoValor.placeholder ?? '0,00'}
-                keyboardType="decimal-pad"
-                minHeight={64}
-                error={errosServidor.valor}
-              />
-            )}
-            <FormField
-              label="Observação (opcional)"
-              value={obs}
-              onChangeText={(t) => { setObs(t); limparErro('observacao'); }}
-              placeholder={p.placeholderObservacao}
-              maxLength={255}
-              multiline
-              minHeight={84}
-              error={errosServidor.observacao}
-            />
-            <View style={[styles.botoes, !largo && styles.botoesEmPe]}>
-              <View style={largo && styles.cancelar}>
-                <Button label="Cancelar" variant="ghost" onPress={voltar} />
-              </View>
-              <View style={largo && styles.salvar}>
-                <Button
-                  label={p.textoBotao}
-                  onPress={salvar}
-                  loading={identificando}
-                  disabled={!nomeLimpo}
-                  hint={nomeLimpo ? 'Pergunta quem está fazendo e depois salva' : 'Para salvar, informe o nome.'}
-                  elevated
+          <>
+            <View style={styles.campos}>
+              <Campo rotulo={p.rotuloNome} erro={erroNome}>
+                <CampoFlutuante
+                  rotulo={p.rotuloNome}
+                  dica={p.campoValor ? 'Ex.: João' : 'Ex.: Fornecedor A'}
+                  value={nome}
+                  onChangeText={(t) => { setNome(t); limparErro('nome'); }}
+                  onBlur={() => setTocouNome(true)}
+                  maxLength={150}
+                  autoCapitalize="words"
+                  returnKeyType="next"
+                  erro={!!erroNome}
                 />
-              </View>
+              </Campo>
+              {p.campoValor && (
+                <Campo
+                  rotulo={p.campoValor.rotulo}
+                  erro={errosServidor.valor}
+                  ajuda="Deixe vazio se ele não deve nada agora."
+                >
+                  <CampoFlutuante
+                    rotulo={p.campoValor.rotulo}
+                    dica="0,00"
+                    Icone={() => <Text style={styles.prefixo}>R$</Text>}
+                    value={valorTxt ? mostrarDigitado(valorTxt) : ''}
+                    onChangeText={(t) => { setValorTxt(mascararMoeda(t)); limparErro('valor'); }}
+                    keyboardType="decimal-pad"
+                    erro={!!errosServidor.valor}
+                  />
+                </Campo>
+              )}
+              <Campo rotulo="Observação (opcional)" erro={errosServidor.observacao}>
+                <CampoFlutuante
+                  rotulo="Observação (opcional)"
+                  dica={p.placeholderObservacao}
+                  value={obs}
+                  onChangeText={(t) => { setObs(t); limparErro('observacao'); }}
+                  maxLength={255}
+                  multiline
+                  erro={!!errosServidor.observacao}
+                />
+              </Campo>
             </View>
-            {!nomeLimpo && <Text style={styles.motivo}>Para salvar, informe o nome.</Text>}
-          </View>
+            <View style={styles.rodape}>
+              <BotaoPrincipal
+                rotulo={p.textoBotao}
+                onPress={salvar}
+                desabilitado={!podeSalvar}
+                carregando={identificando}
+                dica={nomeLimpo ? 'Pergunta quem está fazendo e depois salva' : 'Para salvar, informe o nome.'}
+              />
+              {!nomeLimpo && <Text style={styles.motivo}>Para salvar, informe o nome.</Text>}
+            </View>
+          </>
         )}
       </ScrollView>
 
@@ -209,7 +206,7 @@ export function CadastroPessoa(p: Props) {
           fase={envio.fase}
           tituloOk={p.tituloOk}
           resumo={p.resumoOk(envio.nome)}
-          detalhe={`${envio.fase === 'ok' ? 'Registrado' : 'Feito'} por ${envio.responsavel.nome}`}
+          detalhe={`por ${envio.responsavel.nome}`}
           erro={envio.erro}
           onConcluir={voltar}
           onVoltar={() => setEnvio(null)}
@@ -219,23 +216,34 @@ export function CadastroPessoa(p: Props) {
   );
 }
 
+/** Rótulo acima do campo, ajuda e erro embaixo. */
+function Campo({ rotulo, erro, ajuda, children }: { rotulo: string; erro?: string | null; ajuda?: string; children: ReactNode }) {
+  return (
+    <View style={styles.campo}>
+      <Text style={styles.rotulo} importantForAccessibility="no" accessibilityElementsHidden>{rotulo}</Text>
+      {children}
+      {erro ? <Text style={styles.erro} accessibilityRole="alert">{erro}</Text>
+        : ajuda ? <Text style={styles.ajuda}>{ajuda}</Text> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: colors.bg },
-  conteudo: { flexGrow: 1, width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 22 },
-  linhaTitulo: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  titulo: { flex: 1, fontFamily: fonts.heavy, fontSize: 36, lineHeight: 42, letterSpacing: -0.7, color: colors.ink },
-  folha: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.sheet,
-    paddingVertical: 36,
-    paddingHorizontal: 44,
-    gap: 20,
-    ...shadow.sheet,
+  tela: { flex: 1, backgroundColor: cor.fundo },
+  barraTopo: {
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 8,
+    width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center',
   },
-  folhaVazia: { height: 320, backgroundColor: colors.skeleton },
-  botoes: { flexDirection: 'row', gap: 14, marginTop: 4 },
-  botoesEmPe: { flexDirection: 'column-reverse' },
-  cancelar: { flex: 1 },
-  salvar: { flex: 2 },
-  motivo: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted, textAlign: 'center', marginTop: -8 },
+  lado: { width: 96, minHeight: 44, justifyContent: 'center' },
+  cancelar: { fontFamily: fonte.textoSemi, fontSize: 17, color: cor.destaque },
+  titulo: { flex: 1, fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo, textAlign: 'center' },
+  conteudo: { flexGrow: 1, width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 16 },
+  campos: { gap: 20 },
+  campo: { gap: 8 },
+  rotulo: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.musgo, paddingLeft: 4 },
+  ajuda: { fontFamily: fonte.texto, fontSize: 14, color: cor.textoSecundario, paddingLeft: 4 },
+  erro: { fontFamily: fonte.textoSemi, fontSize: 14, color: cor.negativo, paddingLeft: 4 },
+  prefixo: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.textoSecundario },
+  rodape: { marginTop: 'auto', paddingTop: 28, gap: 8 },
+  motivo: { fontFamily: fonte.textoMedio, fontSize: 14, color: cor.textoSecundario, textAlign: 'center' },
 });
