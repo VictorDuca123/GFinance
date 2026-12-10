@@ -1,186 +1,227 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ReactNode } from 'react';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { Button } from '../../../src/components/Button';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EstadoErro, Esqueleto } from '../../../src/components/EstadosLista';
-import { LinhaMovimento } from '../../../src/components/LinhaMovimento';
-import { TelaMusgo } from '../../../src/components/TelaMusgo';
-import { colors, fonts, radius } from '../../../src/constants/theme';
+import { IconArrowIn } from '../../../src/components/icons';
+import { BotaoPrincipal, BotaoVoltar } from '../../../src/components/PecasOpcaoC';
+import { useBarraDeStatusEscura } from '../../../src/hooks/useBarraDeStatusEscura';
+import { useReduceMotion } from '../../../src/hooks/useReduceMotion';
 import { useScreenData } from '../../../src/hooks/useScreenData';
 import { clientesApi, pedidosApi, recebimentosApi } from '../../../src/services/api';
-import { Pedido } from '../../../src/types';
-import { detalheDaEntrada, formatCurrency, formatDateTime } from '../../../src/utils/format';
+import { curva, duracao } from '../../../src/theme/motion';
+import { canto, cor, espacamentoTitulo, fonte } from '../../../src/theme/opcaoC';
+import { Cliente, Pedido, Recebimento } from '../../../src/types';
+import { detalheDaEntrada, formatCurrency, formatCurrencyCurto, formatDateTime } from '../../../src/utils/format';
 
-/** A partir desta largura (iPad deitado), entradas e pedidos ficam lado a lado. */
-const LARGURA_LADO_A_LADO = 900;
+const LARGURA_MAXIMA = 720;
 
-/** Detalhe do cliente: valor que deve, já pagou e falta pagar; as ações; as entradas e os pedidos dele. */
+/**
+ * Detalhe do cliente: bloco amarelo "Falta pagar" com a barra do quanto já foi pago, o botão direto para
+ * registrar a entrada dele, a lista de entradas e os pedidos anotados. Editar e Excluir ficam no topo.
+ */
 export default function ClienteDetalheScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  useBarraDeStatusEscura();
   const { id } = useLocalSearchParams<{ id: string }>();
   const clienteId = Number(id);
-  const { width } = useWindowDimensions();
-  const ladoALado = width >= LARGURA_LADO_A_LADO;
 
   const { data, loading, error, reload } = useScreenData(async () => {
     const [cliente, recebimentos, pedidos] = await Promise.all([
       clientesApi.obter(clienteId),
       recebimentosApi.listar({ clienteId }),
-      // Se só os pedidos falharem, o resto da tela abre e o cartão de pedidos avisa.
       pedidosApi.listar(clienteId).catch(() => null),
     ]);
     return { cliente, recebimentos, pedidos };
   }, [clienteId]);
 
-  // As duas ações perguntam "Quem vai fazer essa alteração?" só ao salvar.
   const editar = () => router.push({ pathname: '/clientes/[id]/editar', params: { id: String(clienteId) } });
   const excluir = () => router.push({ pathname: '/clientes/[id]/excluir', params: { id: String(clienteId) } });
   const registrar = () => router.push({ pathname: '/recebimentos/novo', params: { clienteId: String(clienteId) } });
   const adicionarPedido = () => router.push({ pathname: '/clientes/[id]/pedido', params: { id: String(clienteId) } });
 
-  if (!data) {
-    return (
-      <TelaMusgo titulo="Cliente">
-        {error ? <EstadoErro mensagem={error} onRetry={reload} /> : loading ? <Esqueleto linhas={3} /> : null}
-      </TelaMusgo>
-    );
-  }
-
-  const { cliente, recebimentos, pedidos } = data;
   return (
-    <TelaMusgo
-      titulo={cliente.nome}
-      subtitulo={cliente.outrasInformacoes || undefined}
-      acao={(
-        <View style={styles.acoes}>
-          <Button label="Registrar entrada" onPress={registrar} compact />
-          <Button label="Editar" variant="outline" onPress={editar} compact hint="Editar cliente" />
-          <Button label="Excluir" variant="outline" tom="vermelho" onPress={excluir} compact hint="Excluir cliente" />
+    <View style={styles.tela}>
+      <Stack.Screen options={{ headerShown: false, title: data?.cliente.nome ?? 'Cliente' }} />
+      <ScrollView
+        contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={reload} />}
+      >
+        <View style={styles.topo}>
+          <BotaoVoltar />
+          {!!data && (
+            <View style={styles.acoesTopo}>
+              <LinkTopo rotulo="Excluir" onPress={excluir} perigo dica="Excluir cliente" />
+              <LinkTopo rotulo="Editar" onPress={editar} dica="Editar cliente" />
+            </View>
+          )}
         </View>
-      )}
-    >
-      <Rolagem ativa={!ladoALado} atualizando={loading} onAtualizar={reload}>
-      <View style={styles.totais}>
-        {/* Falta pagar = max(valor que deve - já pagou, 0), vindo do servidor. Pagar a mais não vira crédito. */}
-        <Total rotulo="Valor que deve" valor={cliente.totalAReceber} fundo={colors.surface} />
-        <Total rotulo="Já pagou" valor={cliente.totalRecebido} fundo={colors.tint} cor={colors.action} />
-        <Total
-          rotulo={cliente.valorPendente > 0 ? 'Falta pagar' : 'Falta pagar (em dia)'}
-          valor={cliente.valorPendente}
-          fundo={cliente.valorPendente > 0 ? colors.pendingBg : colors.surface}
-        />
-      </View>
 
-      <View style={[styles.listas, ladoALado && styles.listasLadoALado]}>
-      <View style={[styles.cartao, styles.cartaoLista, ladoALado && styles.cartaoListaLado]}>
-        <Text style={styles.tituloLista} accessibilityRole="header">Entradas deste cliente</Text>
-        {recebimentos.length === 0 ? (
-          <Text style={styles.vazio}>Nenhuma entrada registrada para este cliente.</Text>
+        {!data ? (
+          error ? <EstadoErro mensagem={error} onRetry={reload} /> : <Esqueleto linhas={3} altura={120} />
         ) : (
-          ladoALado ? (
-            <FlatList
-              data={recebimentos}
-              keyExtractor={(r) => String(r.id)}
-              refreshing={loading}
-              onRefresh={reload}
-              renderItem={({ item }) => (
-                <LinhaMovimento tipo="entrada" valor={item.valor} data={item.data}
-                  detalhe={detalheDaEntrada(item.formaPagamento, item.informacoesAdicionais)} />
-              )}
+          <>
+            <View style={styles.cabecalho}>
+              <Text style={styles.nome} accessibilityRole="header">{data.cliente.nome}</Text>
+              {!!data.cliente.outrasInformacoes && <Text style={styles.subtitulo}>{data.cliente.outrasInformacoes}</Text>}
+            </View>
+
+            <BlocoSaldo cliente={data.cliente} />
+
+            <BotaoPrincipal
+              rotulo={`Registrar entrada de ${data.cliente.nome}`}
+              icone={(c) => <IconArrowIn size={20} color={c} strokeWidth={2.3} />}
+              onPress={registrar}
             />
-          ) : recebimentos.map((item) => (
-            <LinhaMovimento key={item.id} tipo="entrada" valor={item.valor} data={item.data}
-              detalhe={detalheDaEntrada(item.formaPagamento, item.informacoesAdicionais)} />
-          ))
+
+            <Text style={styles.tituloLista} accessibilityRole="header">Entradas</Text>
+            {data.recebimentos.length === 0 ? (
+              <Text style={styles.vazio}>Nenhuma entrada registrada para este cliente.</Text>
+            ) : (
+              <View style={styles.cartao}>
+                {data.recebimentos.map((r, i) => <LinhaEntrada key={r.id} entrada={r} primeira={i === 0} />)}
+              </View>
+            )}
+
+            <View style={styles.topoPedidos}>
+              <Text style={styles.tituloLista} accessibilityRole="header">Pedidos</Text>
+              <LinkTopo rotulo="+ Adicionar pedido" onPress={adicionarPedido} dica="Anota um pedido deste cliente" />
+            </View>
+            {data.pedidos === null ? (
+              <Text style={styles.vazio}>Não foi possível carregar os pedidos. Puxe a tela para tentar de novo.</Text>
+            ) : data.pedidos.length === 0 ? (
+              <Text style={styles.vazio}>Nenhum pedido anotado para este cliente.</Text>
+            ) : (
+              <View style={styles.cartao}>
+                {data.pedidos.map((p, i) => <LinhaPedido key={p.id} pedido={p} primeira={i === 0} />)}
+              </View>
+            )}
+          </>
         )}
-      </View>
-
-      <View style={[styles.cartao, styles.cartaoLista, ladoALado && styles.cartaoListaLado]}>
-        <View style={styles.topoPedidos}>
-          <Text style={[styles.tituloLista, styles.tituloPedidos]} accessibilityRole="header">Pedidos</Text>
-          <Button label="Adicionar pedido" variant="outline" compact onPress={adicionarPedido} />
-        </View>
-        {pedidos === null ? (
-          <Text style={styles.vazio}>Não foi possível carregar os pedidos. Puxe a lista para tentar de novo.</Text>
-        ) : pedidos.length === 0 ? (
-          <Text style={styles.vazio}>Nenhum pedido anotado para este cliente.</Text>
-        ) : (
-          ladoALado ? (
-            <FlatList
-              data={pedidos}
-              keyExtractor={(p) => String(p.id)}
-              refreshing={loading}
-              onRefresh={reload}
-              renderItem={({ item }) => <LinhaPedido pedido={item} />}
-            />
-          ) : pedidos.map((item) => <LinhaPedido key={item.id} pedido={item} />)
-        )}
-      </View>
-      </View>
-      </Rolagem>
-    </TelaMusgo>
-  );
-}
-
-/** No celular, a tela inteira rola junto (com puxar para atualizar); no iPad deitado, cada lista rola sozinha. */
-function Rolagem({ ativa, atualizando, onAtualizar, children }: {
-  ativa: boolean; atualizando: boolean; onAtualizar: () => void; children: ReactNode;
-}) {
-  if (!ativa) return <View style={styles.colunaFixa}>{children}</View>;
-  return (
-    <ScrollView
-      style={styles.rolagem}
-      contentContainerStyle={styles.conteudoRolagem}
-      showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={atualizando} onRefresh={onAtualizar} />}
-    >
-      {children}
-    </ScrollView>
-  );
-}
-
-/** Um pedido: o texto inteiro e, embaixo, quando e quem anotou. */
-function LinhaPedido({ pedido }: { pedido: Pedido }) {
-  const quando = formatDateTime(pedido.dataHora);
-  return (
-    <View style={styles.pedido} accessible accessibilityLabel={`${pedido.descricao}. Anotado em ${quando} por ${pedido.nomeResponsavel}`}>
-      <Text style={styles.textoPedido}>{pedido.descricao}</Text>
-      <Text style={styles.infoPedido}>{quando} · {pedido.nomeResponsavel}</Text>
+      </ScrollView>
     </View>
   );
 }
 
-/** Cartão de um total: rótulo pequeno e valor grande (cor de fundo + palavra, nunca só a cor). */
-function Total({ rotulo, valor, fundo, cor = colors.ink }: { rotulo: string; valor: number; fundo: string; cor?: string }) {
+function LinkTopo({ rotulo, onPress, perigo, dica }: { rotulo: string; onPress: () => void; perigo?: boolean; dica: string }) {
   return (
-    <View style={[styles.cartao, styles.total, { backgroundColor: fundo }]} accessible accessibilityLabel={`${rotulo}: ${formatCurrency(valor)}`}>
-      <Text style={styles.rotuloTotal}>{rotulo}</Text>
-      <Text style={[styles.valorTotal, { color: cor }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(valor)}</Text>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityHint={dica}
+      hitSlop={6}
+      style={({ pressed }) => [styles.link, pressed && styles.linkPressionado]}
+    >
+      <Text style={[styles.textoLink, perigo && { color: cor.negativo }]}>{rotulo}</Text>
+    </Pressable>
+  );
+}
+
+/** Amarelo "Falta pagar" com a barra do quanto já foi pago; verde "Em dia" quando não deve nada. */
+function BlocoSaldo({ cliente }: { cliente: Cliente }) {
+  const reduzir = useReduceMotion();
+  const deve = cliente.valorPendente > 0;
+  const total = Math.max(cliente.totalAReceber, cliente.totalRecebido + cliente.valorPendente);
+  const fracao = total > 0 ? Math.min(cliente.totalRecebido / total, 1) : deve ? 0 : 1;
+  const enche = useSharedValue(reduzir ? fracao : 0);
+  useEffect(() => {
+    enche.set(reduzir ? fracao : withDelay(120, withTiming(fracao, { duration: duracao.longa, easing: curva, reduceMotion: ReduceMotion.Never })));
+  }, [fracao, reduzir, enche]);
+  const estiloBarra = useAnimatedStyle(() => ({ transform: [{ scaleX: enche.get() }] }));
+
+  const fundo = deve ? cor.receberFundo : cor.entrouFundo;
+  const texto = deve ? cor.receberTexto : cor.entrouTexto;
+  const legenda = total > 0
+    ? `pagou ${formatCurrencyCurto(cliente.totalRecebido)} de ${formatCurrencyCurto(total)}`
+    : 'nenhum valor combinado';
+  return (
+    <View
+      style={[styles.saldo, { backgroundColor: fundo }]}
+      accessible
+      accessibilityLabel={deve ? `Falta pagar ${formatCurrency(cliente.valorPendente)}. ${legenda}` : `Em dia. ${legenda}`}
+    >
+      <Text style={[styles.rotuloSaldo, { color: texto }]}>{deve ? 'Falta pagar' : 'Situação'}</Text>
+      <Text style={[styles.valorSaldo, { color: texto }]} numberOfLines={1} adjustsFontSizeToFit>
+        {deve ? formatCurrencyCurto(cliente.valorPendente) : 'Em dia'}
+      </Text>
+      {total > 0 && (
+        <View style={styles.trilho}>
+          <Animated.View style={[styles.barra, estiloBarra]} />
+        </View>
+      )}
+      <Text style={[styles.legendaSaldo, { color: texto }]}>{legenda}</Text>
+    </View>
+  );
+}
+
+function LinhaEntrada({ entrada, primeira }: { entrada: Recebimento; primeira: boolean }) {
+  const detalhe = detalheDaEntrada(entrada.formaPagamento, entrada.informacoesAdicionais);
+  const dia = `${entrada.data.slice(8, 10)}/${entrada.data.slice(5, 7)}`;
+  return (
+    <View
+      style={[styles.linha, !primeira && styles.divisoria]}
+      accessible
+      accessibilityLabel={`Pagamento de ${formatCurrency(entrada.valor)} em ${dia}${detalhe ? `. ${detalhe}` : ''}`}
+    >
+      <View style={styles.icone}><IconArrowIn size={18} color={cor.musgo} strokeWidth={2.3} /></View>
+      <View style={styles.textosLinha}>
+        <Text style={styles.tituloLinha}>Pagamento</Text>
+        <Text style={styles.detalheLinha} numberOfLines={1}>{dia}{detalhe ? ` · ${detalhe}` : ''}</Text>
+      </View>
+      <Text style={styles.valorLinha}>+ {formatCurrencyCurto(entrada.valor)}</Text>
+    </View>
+  );
+}
+
+function LinhaPedido({ pedido, primeira }: { pedido: Pedido; primeira: boolean }) {
+  const quando = formatDateTime(pedido.dataHora);
+  return (
+    <View
+      style={[styles.pedido, !primeira && styles.divisoria]}
+      accessible
+      accessibilityLabel={`${pedido.descricao}. Anotado em ${quando} por ${pedido.nomeResponsavel}`}
+    >
+      <Text style={styles.textoPedido}>{pedido.descricao}</Text>
+      <Text style={styles.detalheLinha}>{quando} · {pedido.nomeResponsavel}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  colunaFixa: { flex: 1, gap: 14 },
-  rolagem: { flex: 1, marginHorizontal: -4 },
-  conteudoRolagem: { gap: 14, paddingHorizontal: 4, paddingBottom: 16 },
-  totais: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
-  cartao: {
-    backgroundColor: colors.surface, borderRadius: radius.card, padding: 20,
-  },
-  total: { flexGrow: 1, flexBasis: 150, gap: 6, borderRadius: 26 },
-  rotuloTotal: { fontFamily: fonts.bold, fontSize: 16, color: colors.muted },
-  valorTotal: { fontFamily: fonts.heavy, fontSize: 28, fontVariant: ['tabular-nums'] },
-  cartaoLista: { paddingHorizontal: 20, paddingBottom: 8, overflow: 'hidden' },
-  cartaoListaLado: { flex: 1 },
-  tituloLista: { fontFamily: fonts.bold, fontSize: 19, color: colors.ink, paddingBottom: 4 },
-  vazio: { fontFamily: fonts.semibold, fontSize: 17, color: colors.muted, paddingVertical: 16 },
-  listas: { gap: 14 },
-  listasLadoALado: { flex: 1, flexDirection: 'row' },
-  topoPedidos: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
-  tituloPedidos: { paddingBottom: 0 },
-  pedido: { gap: 4, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.linhaSuave },
-  textoPedido: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 24, color: colors.ink },
-  infoPedido: { fontFamily: fonts.medium, fontSize: 16, color: colors.muted },
+  tela: { flex: 1, backgroundColor: cor.fundo },
+  conteudo: { width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center', paddingHorizontal: 20, gap: 14 },
+
+  topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  acoesTopo: { flexDirection: 'row', gap: 4 },
+  link: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 12 },
+  linkPressionado: { opacity: 0.6 },
+  textoLink: { fontFamily: fonte.textoSemi, fontSize: 17, color: cor.destaque },
+
+  cabecalho: { gap: 4, marginTop: 4 },
+  nome: { fontFamily: fonte.tituloForte, fontSize: 40, lineHeight: 46, letterSpacing: espacamentoTitulo(40), color: cor.musgo },
+  subtitulo: { fontFamily: fonte.texto, fontSize: 15, color: cor.textoSecundario },
+
+  saldo: { borderRadius: canto.bloco, paddingVertical: 20, paddingHorizontal: 22, gap: 6 },
+  rotuloSaldo: { fontFamily: fonte.textoSemi, fontSize: 15 },
+  valorSaldo: { fontFamily: fonte.tituloForte, fontSize: 56, lineHeight: 62, letterSpacing: espacamentoTitulo(56), fontVariant: ['tabular-nums'] },
+  trilho: { height: 10, borderRadius: 5, backgroundColor: 'rgba(19,38,26,0.1)', overflow: 'hidden', marginTop: 6 },
+  barra: { height: 10, width: '100%', borderRadius: 5, backgroundColor: cor.destaque, transformOrigin: 'left' },
+  legendaSaldo: { fontFamily: fonte.textoSemi, fontSize: 15 },
+
+  tituloLista: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo, marginTop: 8 },
+  topoPedidos: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+  vazio: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario },
+  cartao: { backgroundColor: cor.superficie, borderRadius: canto.cartao, paddingHorizontal: 16 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 10 },
+  divisoria: { borderTopWidth: 1, borderTopColor: cor.divisoria },
+  icone: { width: 40, height: 40, borderRadius: 20, backgroundColor: cor.entrouFundo, alignItems: 'center', justifyContent: 'center' },
+  textosLinha: { flex: 1, gap: 2 },
+  tituloLinha: { fontFamily: fonte.textoSemi, fontSize: 17, color: cor.musgo },
+  detalheLinha: { fontFamily: fonte.texto, fontSize: 14, color: cor.textoSecundario },
+  valorLinha: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.destaque, fontVariant: ['tabular-nums'] },
+  pedido: { gap: 4, paddingVertical: 14 },
+  textoPedido: { fontFamily: fonte.textoMedio, fontSize: 17, lineHeight: 24, color: cor.musgo },
 });
