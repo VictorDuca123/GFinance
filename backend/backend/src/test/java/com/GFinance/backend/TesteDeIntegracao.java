@@ -85,6 +85,7 @@ public abstract class TesteDeIntegracao {
         if (hashDaSenhaDeTeste == null) {
             hashDaSenhaDeTeste = passwordEncoder.encode(SENHA_DE_TESTE);
         }
+        jdbc.update("DELETE FROM app_device_sessions");
         jdbc.update("DELETE FROM app_users WHERE username <> ?", USUARIO_DE_TESTE);
         int atualizados = jdbc.update("UPDATE app_users SET password_hash = ?, active = TRUE, failed_attempts = 0, "
                 + "locked_until = NULL WHERE username = ?", hashDaSenhaDeTeste, USUARIO_DE_TESTE);

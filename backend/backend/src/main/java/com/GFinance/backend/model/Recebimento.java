@@ -15,8 +15,9 @@ public class Recebimento {
     @Column(name = "id_recebimento")
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "id_cliente", nullable = false)
+    /** Nulo quando o cliente foi excluído e a entrada ficou nos relatórios. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_cliente")
     private Cliente cliente;
 
     @Column(name = "valor", nullable = false, precision = 12, scale = 2)

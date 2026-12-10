@@ -9,6 +9,8 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient as SvgLinear, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors, fonts, shadow } from '../constants/theme';
+import * as WebBrowser from 'expo-web-browser';
+import { API_SEM_ENDERECO, API_URL } from '../constants/config';
 import { authApi } from '../services/api';
 import { ApiError } from '../services/http';
 import { Button } from './Button';
@@ -168,6 +170,18 @@ export function TelaLogin({ usuarioInicial = '', avisoInicial = null, onEntrou }
         <IconShield size={20} color={colors.textFaint} strokeWidth={2} />
         <Text style={styles.textoProtegido}>Acesso protegido por senha</Text>
       </View>
+
+      {/* Exigência da App Store: a política de privacidade abre de dentro do app (página pública do site). */}
+      {!API_SEM_ENDERECO && (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityHint="Abre a política de privacidade e os termos de uso"
+          onPress={() => WebBrowser.openBrowserAsync(`${API_URL}/privacidade`).catch(() => undefined)}
+          style={({ pressed }) => [styles.linkPrivacidade, pressed && styles.linkPressionado]}
+        >
+          <Text style={[styles.textoProtegido, styles.textoLink]}>Privacidade e termos</Text>
+        </Pressable>
+      )}
     </View>
   );
 
@@ -393,6 +407,9 @@ const styles = StyleSheet.create({
   textoEsqueceu: { fontFamily: fonts.medium, fontSize: 16, color: colors.textSoft },
   protegido: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 'auto', paddingTop: 32 },
   textoProtegido: { fontFamily: fonts.semibold, fontSize: 16, color: colors.textFaint },
+  linkPrivacidade: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center', borderRadius: 8 },
+  linkPressionado: { opacity: 0.6 },
+  textoLink: { textDecorationLine: 'underline' },
 
   // Altura: a tela toda, menos 16 em cima e embaixo (estica na linha).
   painel: { margin: MARGEM_PAINEL, borderRadius: 28, overflow: 'hidden' },

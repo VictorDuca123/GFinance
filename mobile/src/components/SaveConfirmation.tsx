@@ -31,6 +31,12 @@ interface Props {
   fase: FaseEnvio;
   /** Título depois que o servidor confirmou, ex.: "Registro de entrada concluído com sucesso". */
   tituloOk: string;
+  /** Título enquanto espera o servidor. Padrão: "Salvando…". */
+  tituloEnviando?: string;
+  /** Título quando deu erro. Padrão: "Não foi possível salvar". */
+  tituloErro?: string;
+  /** Texto do botão no erro. Padrão: "Voltar ao formulário". */
+  textoVoltar?: string;
   /** Linha principal, ex.: "R$ 800,00 de Ana Teste". */
   resumo: string;
   /** Linha menor, ex.: "Registrado por Responsável 2 · 26/11/2026". */
@@ -99,7 +105,9 @@ export function SaveConfirmation(p: Props) {
 
   // "Não foi possível salvar" (canvas, tela 13). A mensagem abaixo vem do servidor ou da falta de conexão
   // e diz se é preciso conferir a lista antes de tentar de novo (gravação nunca é repetida sozinha, RF14).
-  const titulo = p.fase === 'ok' ? p.tituloOk : p.fase === 'enviando' ? 'Salvando…' : 'Não foi possível salvar';
+  const titulo = p.fase === 'ok' ? p.tituloOk
+    : p.fase === 'enviando' ? (p.tituloEnviando ?? 'Salvando…')
+    : (p.tituloErro ?? 'Não foi possível salvar');
 
   return (
     <View style={styles.fundo} accessibilityViewIsModal>
@@ -150,7 +158,7 @@ export function SaveConfirmation(p: Props) {
           {p.fase === 'erro' && (
             <View style={styles.acoes}>
               {!!p.erro && <ErrorBanner message={p.erro} />}
-              <Button label="Voltar ao formulário" onPress={p.onVoltar} hint="O que você preencheu continua lá." />
+              <Button label={p.textoVoltar ?? 'Voltar ao formulário'} onPress={p.onVoltar} hint="O que você preencheu continua lá." />
             </View>
           )}
         </ScrollView>

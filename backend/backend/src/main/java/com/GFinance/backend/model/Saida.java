@@ -31,8 +31,9 @@ public class Saida {
     @JoinColumn(name = "id_responsavel", nullable = false)
     private Responsavel responsavel;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "id_fornecedor", nullable = false)
+    /** Nulo quando o fornecedor foi excluído e a saída ficou nos relatórios. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_fornecedor")
     private Fornecedor fornecedor;
 
     public Long getId() { return id; }

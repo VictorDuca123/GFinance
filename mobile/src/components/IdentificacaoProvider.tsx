@@ -13,7 +13,6 @@ import { Responsavel } from '../types';
 import { Button } from './Button';
 import { ErrorBanner } from './ErrorBanner';
 import { IconAlert, IconUsers } from './icons';
-import { NumberCircle } from './NumberCircle';
 
 const TEXTO_PERGUNTA = 'Quem vai fazer essa alteração?'; // texto fixo definido no RF07
 const QTD_ESPERADA = 3;
@@ -179,13 +178,12 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
 
             {!!lista?.length && (
               <View style={styles.nomes}>
-                {lista.map((r, i) => {
+                {lista.map((r) => {
                   const marcado = escolhido?.id === r.id;
                   return (
                     <BotaoResponsavel
                       key={r.id}
                       nome={r.nome}
-                      numero={i + 1}
                       marcado={marcado}
                       bloqueado={!!escolhido}
                       onPress={() => escolher(r)}
@@ -212,7 +210,7 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
 }
 
 interface BotaoResponsavelProps {
-  nome: string; numero: number; marcado: boolean; bloqueado: boolean; onPress: () => void;
+  nome: string; marcado: boolean; bloqueado: boolean; onPress: () => void;
 }
 
 /**
@@ -221,7 +219,7 @@ interface BotaoResponsavelProps {
  * e o texto passa a branco junto com o fundo (nunca fica branco sobre branco).
  * Com "Remover animações": o fundo aparece cheio com um fade de 150 ms.
  */
-function BotaoResponsavel({ nome, numero, marcado, bloqueado, onPress }: BotaoResponsavelProps) {
+function BotaoResponsavel({ nome, marcado, bloqueado, onPress }: BotaoResponsavelProps) {
   const reduzir = useReduceMotion();
   const avanco = useSharedValue(0); // largura do degradê: 0 → 1
   const opacidade = useSharedValue(0);
@@ -265,7 +263,6 @@ function BotaoResponsavel({ nome, numero, marcado, bloqueado, onPress }: BotaoRe
       <Animated.View style={[styles.varredura, estiloFundo]} pointerEvents="none">
         <LinearGradient {...heroGradient} style={styles.degradeVarredura} />
       </Animated.View>
-      <NumberCircle numero={numero} invertido={marcado} />
       <Animated.Text style={[styles.textoNome, estiloTexto]} numberOfLines={2}>{nome}</Animated.Text>
     </Pressable>
   );

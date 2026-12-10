@@ -54,6 +54,7 @@ O Aiven só aceita conexões com SSL. O script usa `verify-ca` (certificado conf
    | `DB_MIGRATION_PASSWORD` | a senha do `gfinance_migracao` |
    | `ADMIN_USERNAME` | o usuário de login do sistema |
    | `ADMIN_PASSWORD` | a senha de login do sistema (10+ caracteres) |
+   | `DELETE_PASSWORD` | a senha pedida para **excluir** clientes e fornecedores (crie uma; diferente da do login). Sem ela, a exclusão fica desligada |
 
 5. **Advanced**:
    - **Health Check Path**: `/health`

@@ -1,5 +1,5 @@
 import {
-  AcaoHistorico, Atividade, Cliente, EntradaRegistrada, Fornecedor, ID, PaginaHistorico, PessoaDados, Recebimento,
+  AcaoHistorico, Atividade, Cliente, EntradaRegistrada, Fornecedor, ID, OpcoesExclusao, PaginaHistorico, PessoaDados, Recebimento,
   RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro,
 } from '../types';
 
@@ -12,6 +12,8 @@ type Dinheiro = number | string; // o Spring pode serializar decimais como núme
 export interface ResponsavelDTO { id: ID; name: string }
 /** GET /api/auth/me */
 export interface UsuarioDTO { username: string }
+/** POST /api/auth/device-login (só no celular). O token nunca vai para log nem para a tela. */
+export interface LoginDeAparelhoDTO { token: string; expiresAt: string; username: string }
 export interface ClienteDTO {
   id: ID; name: string; otherInfo?: string | null;
   totalToReceive: Dinheiro; totalReceived: Dinheiro; pendingAmount: Dinheiro;
@@ -20,13 +22,13 @@ export interface ListaClientesDTO { items: ClienteDTO[]; totalPending: Dinheiro 
 /** totalPaid: NOVO (pedido à Pessoa A) — soma das saídas do fornecedor. */
 export interface FornecedorDTO { id: ID; name: string; otherInfo?: string | null; totalPaid?: Dinheiro | null }
 export interface RecebimentoDTO {
-  id: ID; clientId: ID; clientName: string; amount: Dinheiro; date: string; additionalInfo?: string | null;
+  id: ID; clientId: ID | null; clientName: string; amount: Dinheiro; date: string; additionalInfo?: string | null;
 }
 /** POST /api/receipts: id nulo quando só foi lançado pendente; pendingAdded = quanto somou na dívida. */
 export interface EntradaRegistradaDTO extends Omit<RecebimentoDTO, 'id'> { id: ID | null; pendingAdded?: Dinheiro | null }
 /** supplierId e supplierName: NOVOS (pedido à Pessoa A). description passou a ser opcional. */
 export interface SaidaDTO {
-  id: ID; supplierId: ID; supplierName: string; description?: string | null; amount: Dinheiro; date: string;
+  id: ID; supplierId: ID | null; supplierName: string; description?: string | null; amount: Dinheiro; date: string;
 }
 export interface AtividadeDTO {
   id: ID; responsibleName: string; action: AcaoHistorico; recordType: TipoRegistro; recordId: ID;
@@ -143,6 +145,13 @@ export const corpoRecebimento = (f: RecebimentoForm, responsavelId: ID) => ({
   responsibleId: responsavelId,
 });
 
+export const corpoExclusao = (o: OpcoesExclusao, responsavelId: ID) => ({
+  password: o.senha,
+  deleteRecords: o.apagarHistorico,
+  deleteReports: o.apagarDosRelatorios,
+  responsibleId: responsavelId,
+});
+
 export const corpoSaida = (f: SaidaForm, responsavelId: ID) => ({
   supplierId: f.fornecedorId,
   description: f.descricao || null,
@@ -155,6 +164,8 @@ export const corpoSaida = (f: SaidaForm, responsavelId: ID) => ({
  * Erros de campo: a API devolve o nome do campo em inglês ({ field: "amount" }).
  * Estes mapas dizem em qual campo de cada formulário o erro deve aparecer.
  */
+/** Campos da tela de exclusão. */
+export const CAMPOS_EXCLUSAO = { password: 'senha', responsibleId: 'responsavel' } as const;
 export const CAMPOS_PESSOA = { name: 'nome', otherInfo: 'observacao', totalToReceive: 'valor' } as const;
 export const CAMPOS_RECEBIMENTO = {
   clientId: 'cliente', amount: 'valor', date: 'data', additionalInfo: 'observacao',

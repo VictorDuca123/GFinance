@@ -18,7 +18,7 @@ export interface Fornecedor {
 }
 export interface Recebimento {
   id: ID;
-  clienteId: ID;
+  clienteId: ID | null; // null: cliente excluído
   clienteNome: string;
   valor: number;
   data: string; // ISO: aaaa-mm-dd
@@ -27,14 +27,14 @@ export interface Recebimento {
 /** Saída = valor pago a um fornecedor cadastrado. A descrição virou observação opcional. */
 export interface Saida {
   id: ID;
-  fornecedorId: ID;
+  fornecedorId: ID | null; // null: fornecedor excluído
   fornecedorNome: string;
   descricao?: string;
   valor: number;
   data: string; // ISO: aaaa-mm-dd
 }
 
-export type AcaoHistorico = 'INCLUSAO' | 'EDICAO';
+export type AcaoHistorico = 'INCLUSAO' | 'EDICAO' | 'EXCLUSAO';
 export type TipoRegistro = 'CLIENTE' | 'FORNECEDOR' | 'RECEBIMENTO' | 'SAIDA';
 export interface Atividade {
   id: ID;
@@ -85,6 +85,17 @@ export interface EntradaRegistrada {
   valor: number;
   pendenteLancado: number;
   data: string;
+}
+/**
+ * Exclusão de cliente/fornecedor. Sem marcar nada, só o cadastro sai
+ * (as entradas/saídas continuam nos relatórios, sem nome).
+ */
+export interface OpcoesExclusao {
+  senha: string;
+  /** Apaga as linhas dele (e das entradas/saídas dele) no Histórico. */
+  apagarHistorico: boolean;
+  /** Apaga as entradas/saídas dele: os valores saem dos Relatórios. */
+  apagarDosRelatorios: boolean;
 }
 export interface RecebimentoForm {
   clienteId: ID;

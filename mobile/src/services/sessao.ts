@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 
 /*
  * Sessão por cookie (login). O cookie de sessão é HttpOnly: quem guarda e envia é o próprio sistema
- * (navegador na web, o gerenciador de cookies do Android no app). O app NÃO guarda senha nem sessão.
+ * (navegador na web, o gerenciador de cookies do sistema no iPhone/iPad e no Android). O app NÃO guarda senha nem sessão.
  *
  * Este módulo cuida de duas coisas só, e tudo fica na memória:
  *  1. avisar a tela de login quando a sessão expira (qualquer 401 fora do login);
@@ -26,7 +26,7 @@ export function avisarSessaoExpirada(): void {
 }
 
 const NOME_COOKIE_CSRF = 'XSRF-TOKEN';
-// No Android não existe document.cookie: o token é lido do Set-Cookie das respostas e fica só na memória.
+// No celular (iOS e Android) não existe document.cookie: o token é lido do Set-Cookie das respostas e fica só na memória.
 let tokenCsrfNativo: string | null = null;
 
 function lerCookieWeb(nome: string): string | null {
@@ -40,7 +40,7 @@ export function tokenCsrf(): string | null {
   return Platform.OS === 'web' ? lerCookieWeb(NOME_COOKIE_CSRF) : tokenCsrfNativo;
 }
 
-/** No Android: guarda na memória o XSRF-TOKEN que vier no Set-Cookie de uma resposta. */
+/** No celular: guarda na memória o XSRF-TOKEN que vier no Set-Cookie de uma resposta. */
 export function lerCsrfDaResposta(resposta: Response): void {
   if (Platform.OS === 'web') return; // o navegador já guarda e o app lê de document.cookie
   const setCookie = resposta.headers.get('set-cookie');

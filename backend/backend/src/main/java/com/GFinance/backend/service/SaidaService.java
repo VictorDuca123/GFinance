@@ -17,6 +17,8 @@ import java.util.List;
 @Service
 public class SaidaService {
 
+    public static final String NOME_FORNECEDOR_EXCLUIDO = "Fornecedor excluído";
+
     private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
 
     private final SaidaRepository repository;
@@ -61,8 +63,8 @@ public class SaidaService {
     private SaidaResponse paraResponse(Saida s) {
         return new SaidaResponse(
                 s.getId(),
-                s.getFornecedor().getId(),
-                s.getFornecedor().getNome(),
+                s.getFornecedor() == null ? null : s.getFornecedor().getId(),
+                s.getFornecedor() == null ? NOME_FORNECEDOR_EXCLUIDO : s.getFornecedor().getNome(),
                 s.getDescricao(),
                 Dinheiro.duasCasas(s.getValor()),
                 s.getDataSaida()

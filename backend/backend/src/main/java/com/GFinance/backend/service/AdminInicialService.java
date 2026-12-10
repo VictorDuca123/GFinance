@@ -1,6 +1,7 @@
 package com.GFinance.backend.service;
 
 import com.GFinance.backend.model.Usuario;
+import com.GFinance.backend.repository.SessaoDeAparelhoRepository;
 import com.GFinance.backend.repository.UsuarioRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,17 +23,20 @@ public class AdminInicialService implements ApplicationRunner {
     public static final int TAMANHO_MINIMO_DA_SENHA = 10;
 
     private final UsuarioRepository repository;
+    private final SessaoDeAparelhoRepository sessoesDeAparelho;
     private final PasswordEncoder passwordEncoder;
     private final String adminUsername;
     private final String adminPassword;
     private final boolean redefinir;
 
     public AdminInicialService(UsuarioRepository repository,
+                               SessaoDeAparelhoRepository sessoesDeAparelho,
                                PasswordEncoder passwordEncoder,
                                @Value("${gfinance.admin.username:}") String adminUsername,
                                @Value("${gfinance.admin.password:}") String adminPassword,
                                @Value("${gfinance.admin.redefinir:false}") boolean redefinir) {
         this.repository = repository;
+        this.sessoesDeAparelho = sessoesDeAparelho;
         this.passwordEncoder = passwordEncoder;
         this.adminUsername = adminUsername.strip();
         this.adminPassword = adminPassword.strip();
@@ -64,6 +68,10 @@ public class AdminInicialService implements ApplicationRunner {
         if (existente != null) {
             existente.redefinirSenha(hash);
             repository.save(existente);
+            // Senha nova: todos os aparelhos precisam entrar de novo (um aparelho perdido para de funcionar).
+            if (existente.getId() != null) {
+                sessoesDeAparelho.revogarTodasDoUsuario(existente.getId(), LocalDateTime.now(FUSO));
+            }
             log.warn("Senha do administrador id={} redefinida por ADMIN_RESET. Remova a variável no painel.",
                     existente.getId());
             return;

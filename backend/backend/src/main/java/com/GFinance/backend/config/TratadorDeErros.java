@@ -3,6 +3,8 @@ package com.GFinance.backend.config;
 import com.GFinance.backend.dto.ErroApiResponse;
 import com.GFinance.backend.dto.ErroApiResponse.CampoComErro;
 import com.GFinance.backend.service.ChaveIdempotenciaInvalidaException;
+import com.GFinance.backend.service.ExclusaoIndisponivelException;
+import com.GFinance.backend.service.SenhaDeExclusaoInvalidaException;
 import com.GFinance.backend.service.IdempotenciaService;
 import com.GFinance.backend.service.LoginInvalidoException;
 import com.GFinance.backend.service.RegistroNaoEncontradoException;
@@ -66,6 +68,18 @@ public class TratadorDeErros {
     public ResponseEntity<ErroApiResponse> responsavelInvalido(ResponsavelInvalidoException e) {
         return resposta(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage(),
                 List.of(new CampoComErro("responsibleId", e.getMessage())));
+    }
+
+    @ExceptionHandler(SenhaDeExclusaoInvalidaException.class)
+    public ResponseEntity<ErroApiResponse> senhaDeExclusaoInvalida(SenhaDeExclusaoInvalidaException e) {
+        return resposta(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage(),
+                List.of(new CampoComErro("password", e.getMessage())));
+    }
+
+    @ExceptionHandler(ExclusaoIndisponivelException.class)
+    public ResponseEntity<ErroApiResponse> exclusaoIndisponivel(ExclusaoIndisponivelException e) {
+        // 422 com a mensagem: o app mostra o texto como veio (o 423 do app é o bloqueio do login).
+        return resposta(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
     }
 
     @ExceptionHandler(ChaveIdempotenciaInvalidaException.class)

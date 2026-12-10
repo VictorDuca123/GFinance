@@ -215,7 +215,8 @@ const styles = StyleSheet.create({
 
   lista: { flex: 1, marginTop: 6 },
   itens: { gap: 12, paddingTop: 4 },
-  nome: { width: 300, fontFamily: fonts.bold, fontSize: 22, color: colors.ink },
+  // Encolhe se faltar espaço (iPhone deitado, tela dividida no iPad); com espaço, fica nos 300 do canvas.
+  nome: { width: 300, flexShrink: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.ink },
   nomeEmpilhado: { width: '100%' },
   selos: { gap: 6, alignItems: 'flex-start' },
 });

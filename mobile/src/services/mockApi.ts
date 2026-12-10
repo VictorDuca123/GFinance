@@ -1,6 +1,6 @@
 import {
-  Atividade, Cliente, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados,
-  EntradaRegistrada, Recebimento, RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro, Usuario,
+  AcaoHistorico, Atividade, Cliente, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados,
+  EntradaRegistrada, OpcoesExclusao, Recebimento, RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro, Usuario,
 } from '../types';
 import { ApiError, MSG_BLOQUEADO, MSG_CREDENCIAIS, MSG_SESSAO_EXPIRADA } from './http';
 import { avisarSessaoExpirada } from './sessao';
@@ -17,6 +17,8 @@ const LATENCIA_MS = 400;
  * Senha errada → 401; 5 erros seguidos → 423 por 1 minuto. Nada disso vale para a API real.
  */
 const SENHA_DE_TESTE = 'teste12345';
+/** Senha de exclusão no modo de demonstração. */
+const SENHA_DE_EXCLUSAO = 'excluir123';
 const MAX_TENTATIVAS = 5;
 const BLOQUEIO_MS = 60 * 1000;
 const EXPIRA_FORCADO_MS = 30 * 1000;
@@ -115,13 +117,45 @@ semear({ nomeResponsavel: 'Responsável 3', acao: 'INCLUSAO', tipoRegistro: 'SAI
 const respostasEntrada = new Map<string, EntradaRegistrada>();
 const chavesSaida = new Map<string, ID>();
 
+/** Imita o backend: confere a senha de exclusão e apaga conforme as caixas marcadas. */
+function excluirDoMock(
+  tipo: 'CLIENTE' | 'FORNECEDOR', id: ID, o: OpcoesExclusao, responsavelId: ID,
+) {
+  if (!o.senha) throw erroDeCampo('password', 'Informe a senha de exclusão.');
+  if (o.senha !== SENHA_DE_EXCLUSAO) throw erroDeCampo('password', 'Senha de exclusão incorreta.');
+  const responsavel = exigirResponsavel(responsavelId);
+  const cadastro = tipo === 'CLIENTE' ? clientes : fornecedores;
+  const i = cadastro.findIndex((x) => x.id === id);
+  if (i < 0) throw new ApiError(tipo === 'CLIENTE' ? 'Cliente não encontrado.' : 'Fornecedor não encontrado.', 'nao_encontrado', 404);
+  const tipoMov = tipo === 'CLIENTE' ? 'RECEBIMENTO' : 'SAIDA';
+  const movimentos: { id: ID; clienteId?: ID | null; fornecedorId?: ID | null }[] = tipo === 'CLIENTE' ? recebimentos : saidas;
+  const doDono = (m: (typeof movimentos)[number]) => (tipo === 'CLIENTE' ? m.clienteId : m.fornecedorId) === id;
+  const ids = new Set(movimentos.filter(doDono).map((m) => m.id));
+  if (o.apagarHistorico) {
+    for (let k = atividades.length - 1; k >= 0; k--) {
+      const a = atividades[k];
+      if ((a.tipoRegistro === tipo && a.idRegistro === id) || (a.tipoRegistro === tipoMov && ids.has(a.idRegistro))) {
+        atividades.splice(k, 1);
+      }
+    }
+  }
+  for (let k = movimentos.length - 1; k >= 0; k--) {
+    if (!doDono(movimentos[k])) continue;
+    if (o.apagarDosRelatorios) movimentos.splice(k, 1);
+    else if (tipo === 'CLIENTE') movimentos[k].clienteId = null;
+    else movimentos[k].fornecedorId = null;
+  }
+  cadastro.splice(i, 1);
+  registrar('EXCLUSAO', tipo, id, responsavel);
+}
+
 function paraCliente(r: ClienteRegistro): Cliente {
   const totalRecebido = arred(recebimentos.filter((x) => x.clienteId === r.id).reduce((s, x) => s + x.valor, 0));
   // Pendente = max(valor que deve - já pagou, 0). Sem crédito: pagar a mais deixa o pendente em 0.
   return { ...r, totalRecebido, valorPendente: Math.max(arred(r.totalAReceber - totalRecebido), 0) };
 }
 function paraRecebimento(r: RecebimentoRegistro): Recebimento {
-  return { ...r, clienteNome: clientes.find((c) => c.id === r.clienteId)?.nome ?? '—' };
+  return { ...r, clienteNome: clientes.find((c) => c.id === r.clienteId)?.nome ?? 'Cliente excluído' };
 }
 // Imita o backend: o total pago é a soma das saídas do fornecedor.
 function paraFornecedor(f: FornecedorRegistro): Fornecedor {
@@ -129,7 +163,7 @@ function paraFornecedor(f: FornecedorRegistro): Fornecedor {
   return { ...f, totalPago };
 }
 function paraSaida(s: SaidaRegistro): Saida {
-  return { ...s, fornecedorNome: fornecedores.find((f) => f.id === s.fornecedorId)?.nome ?? '—' };
+  return { ...s, fornecedorNome: fornecedores.find((f) => f.id === s.fornecedorId)?.nome ?? 'Fornecedor excluído' };
 }
 
 // Imita o backend (RF08, RNF04): o id precisa existir e estar ativo; senão rejeita ANTES de gravar.
@@ -152,13 +186,19 @@ function validarLancamento(valor: number, data: string) {
 }
 
 function registrar(
-  acao: 'INCLUSAO' | 'EDICAO', tipoRegistro: TipoRegistro, idRegistro: ID, responsavel: Responsavel,
+  acao: AcaoHistorico, tipoRegistro: TipoRegistro, idRegistro: ID, responsavel: Responsavel,
   nomeRegistro?: string, valor?: number,
 ) {
   atividades.push({
     id: proximo.atividade++, nomeResponsavel: responsavel.nome, acao, tipoRegistro, idRegistro,
     nomeRegistro, valor, dataHora: new Date().toISOString(),
   });
+}
+
+/** Modo demonstração: entra direto com os dados fictícios (a senha já foi conferida em modoDemo.ts). */
+export function iniciarSessaoDemo(usuario: string): void {
+  falhas.clear();
+  sessao = { usuario: usuario.trim(), desde: Date.now() };
 }
 
 export const authApi = {
@@ -242,6 +282,10 @@ export const clientesApi = {
     registrar('EDICAO', 'CLIENTE', id, responsavel, r.nome, r.totalAReceber || undefined);
     return paraCliente(r);
   },
+  async excluir(id: ID, o: OpcoesExclusao, responsavelId: ID): Promise<void> {
+    await simularRede();
+    excluirDoMock('CLIENTE', id, o, responsavelId);
+  },
 };
 
 export const fornecedoresApi = {
@@ -278,6 +322,10 @@ export const fornecedoresApi = {
     f.outrasInformacoes = d.outrasInformacoes || undefined;
     registrar('EDICAO', 'FORNECEDOR', id, responsavel, f.nome);
     return paraFornecedor(f);
+  },
+  async excluir(id: ID, o: OpcoesExclusao, responsavelId: ID): Promise<void> {
+    await simularRede();
+    excluirDoMock('FORNECEDOR', id, o, responsavelId);
   },
 };
 

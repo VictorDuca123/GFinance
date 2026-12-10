@@ -23,6 +23,10 @@ public class CsrfCookieFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return request.getRequestURI().equals(request.getContextPath() + "/api/auth/login");
+        // O login do site gera o token sozinho; o app (login próprio e token no cabeçalho) não usa cookie.
+        String caminho = request.getRequestURI().substring(request.getContextPath().length());
+        return caminho.equals("/api/auth/login")
+                || caminho.equals("/api/auth/device-login")
+                || TokenDeAparelhoFilter.temToken(request);
     }
 }

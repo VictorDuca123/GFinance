@@ -25,6 +25,7 @@ export default function ClienteDetalheScreen() {
 
   // As duas ações perguntam "Quem vai fazer essa alteração?" só ao salvar.
   const editar = () => router.push({ pathname: '/clientes/[id]/editar', params: { id: String(clienteId) } });
+  const excluir = () => router.push({ pathname: '/clientes/[id]/excluir', params: { id: String(clienteId) } });
   const registrar = () => router.push({ pathname: '/recebimentos/novo', params: { clienteId: String(clienteId) } });
 
   if (!data) {
@@ -42,6 +43,7 @@ export default function ClienteDetalheScreen() {
       subtitulo={cliente.outrasInformacoes || undefined}
       acao={(
         <View style={styles.acoes}>
+          <Button label="Excluir cliente" variant="outline" tom="vermelho" onPress={excluir} />
           <Button label="Editar cliente" variant="outline" onPress={editar} />
           <Button label="Registrar entrada" onPress={registrar} elevated />
         </View>
