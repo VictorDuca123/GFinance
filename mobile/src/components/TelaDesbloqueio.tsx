@@ -1,3 +1,5 @@
+import { setStatusBarStyle } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts } from '../constants/theme';
@@ -21,6 +23,11 @@ interface Props {
  */
 export function TelaDesbloqueio({ pedindo, onDesbloquear, onUsarSenha }: Props) {
   const insets = useSafeAreaInsets();
+  // Fundo escuro: ícones da barra de status claros enquanto a tela de bloqueio estiver aberta.
+  useEffect(() => {
+    setStatusBarStyle('light');
+    return () => setStatusBarStyle('dark');
+  }, []);
   return (
     <View style={styles.tela} accessibilityViewIsModal>
       <FundoMusgo />

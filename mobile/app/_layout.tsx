@@ -14,7 +14,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ALTURA_DA_BARRA, BarraDeAbas } from '../src/components/BarraDeAbas';
 import { IdentificacaoProvider } from '../src/components/IdentificacaoProvider';
 import { SessaoProvider } from '../src/components/SessaoProvider';
-import { colors } from '../src/constants/theme';
 import { cor } from '../src/theme/opcaoC';
 
 // Segura a tela de abertura até as fontes carregarem, para o texto não "pular" de fonte.
@@ -27,7 +26,7 @@ export default function RootLayout() {
   });
   const insets = useSafeAreaInsets();
   // As quatro telas com a barra de abas reservam o espaço dela embaixo (a barra fica por cima).
-  const comBarra = { contentStyle: { backgroundColor: colors.forest, paddingBottom: ALTURA_DA_BARRA + insets.bottom } };
+  const comBarra = { contentStyle: { backgroundColor: cor.fundo, paddingBottom: ALTURA_DA_BARRA + insets.bottom } };
   // Se a fonte falhar, o app abre mesmo assim com a fonte do sistema (melhor que travar na abertura).
   const pronto = carregadas || !!erro;
 
@@ -41,21 +40,21 @@ export default function RootLayout() {
     // Login (sessão por cookie) por fora de tudo: sem sessão, a tela de login cobre o app.
     <SessaoProvider>
     <IdentificacaoProvider>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Stack
         screenOptions={{
           // Cada tela desenha o próprio topo (voltar + título), como no canvas.
           headerShown: false,
-          // Fundo musgo por trás das telas: na troca de tela nada pisca em branco.
-          contentStyle: { backgroundColor: colors.forest },
+          // Fundo claro do novo visual por trás das telas: na troca de tela nada pisca.
+          contentStyle: { backgroundColor: cor.fundo },
         }}
       >
         {/*
           Abas (Clientes, Relatórios, Histórico): trocam sem animação. As outras telas são empilhadas com a
           transição padrão do sistema.
         */}
-        <Stack.Screen name="index" options={{ contentStyle: { ...comBarra.contentStyle, backgroundColor: cor.fundo } }} />
-        <Stack.Screen name="clientes/index" options={{ animation: 'none', contentStyle: { ...comBarra.contentStyle, backgroundColor: cor.fundo } }} />
+        <Stack.Screen name="index" options={comBarra} />
+        <Stack.Screen name="clientes/index" options={{ animation: 'none', ...comBarra }} />
         <Stack.Screen name="relatorios/index" options={{ animation: 'none', ...comBarra }} />
         <Stack.Screen name="historico/index" options={{ animation: 'none', ...comBarra }} />
       </Stack>

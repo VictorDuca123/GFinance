@@ -1,12 +1,12 @@
 import { Href, Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
+import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
+import { BotaoVoltar } from '../../src/components/PecasOpcaoC';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton } from '../../src/components/BackButton';
 import { Badge } from '../../src/components/Badge';
 import { Button } from '../../src/components/Button';
 import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
-import { FundoMusgo } from '../../src/components/FundoMusgo';
 import { IconClose, IconPlus, IconSearch } from '../../src/components/icons';
 import { ListRow } from '../../src/components/ListRow';
 import { colors, fonts, gutter, radius, shadow, touch } from '../../src/constants/theme';
@@ -29,6 +29,7 @@ const LARGURA_ESTREITA = 600;
 function PagamentosScreenConteudo() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  useBarraDeStatusEscura();
   const { width } = useWindowDimensions();
   const margem = width >= LARGURA_LARGA ? gutter.wide : width >= LARGURA_ESTREITA ? gutter.medium : gutter.narrow;
   const estreita = width < LARGURA_ESTREITA;
@@ -44,11 +45,10 @@ function PagamentosScreenConteudo() {
   return (
     <View style={styles.tela}>
       <Stack.Screen options={{ headerShown: false, title: 'Pagamentos' }} />
-      <FundoMusgo />
 
       <View style={[styles.conteudo, { paddingHorizontal: margem, paddingTop: insets.top + 24 }]}>
         <View style={styles.linhaTitulo}>
-          <BackButton />
+          <BotaoVoltar />
           <Text style={styles.titulo} accessibilityRole="header">Pagamentos</Text>
         </View>
 
@@ -136,10 +136,10 @@ function PagamentosScreenConteudo() {
 }
 
 const styles = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: colors.forest },
+  tela: { flex: 1, backgroundColor: colors.bg },
   conteudo: { flex: 1, width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 18 },
   linhaTitulo: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  titulo: { flex: 1, fontFamily: fonts.heavy, fontSize: 32, color: colors.onDark },
+  titulo: { flex: 1, fontFamily: fonts.heavy, fontSize: 36, lineHeight: 42, letterSpacing: -0.7, color: colors.ink },
 
   linhaBusca: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16 },
   busca: {

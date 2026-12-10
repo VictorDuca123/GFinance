@@ -1,5 +1,6 @@
 import { Stack, useRouter } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
+import { useBarraDeStatusEscura } from '../hooks/useBarraDeStatusEscura';
 import { useState } from 'react';
 import {
   AccessibilityInfo, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
@@ -11,11 +12,11 @@ import { CAMPOS_EXCLUSAO, errosDoFormulario } from '../services/contrato';
 import { errosDeCampo } from '../services/http';
 import { OpcoesExclusao, Responsavel } from '../types';
 import { formatCurrency } from '../utils/format';
-import { BackButton, useVoltar } from './BackButton';
+import { BotaoVoltar } from '../components/PecasOpcaoC';
+import { useVoltar } from './BackButton';
 import { Button } from './Button';
 import { EstadoErro } from './EstadosLista';
 import { FormField } from './FormField';
-import { FundoMusgo } from './FundoMusgo';
 import { IconCheck, IconWarning } from './icons';
 import { FaseEnvio, SaveConfirmation } from './SaveConfirmation';
 
@@ -63,6 +64,7 @@ export function TelaExclusao(p: Props) {
   const router = useRouter();
   const voltar = useVoltar();
   const insets = useSafeAreaInsets();
+  useBarraDeStatusEscura();
   const { width, height } = useWindowDimensions();
   const largo = width >= 900;
   const margem = largo ? 140 : width >= 600 ? gutter.medium : gutter.narrow;
@@ -132,7 +134,6 @@ export function TelaExclusao(p: Props) {
   return (
     <KeyboardAvoidingView style={styles.tela} behavior="padding">
       <Stack.Screen options={{ headerShown: false, title: t.titulo }} />
-      <FundoMusgo />
       <ScrollView
         contentContainerStyle={[
           styles.conteudo,
@@ -146,7 +147,7 @@ export function TelaExclusao(p: Props) {
         importantForAccessibility={envio ? 'no-hide-descendants' : 'auto'}
       >
         <View style={styles.linhaTitulo}>
-          <BackButton />
+          <BotaoVoltar />
           <Text style={styles.titulo} accessibilityRole="header">{t.titulo}</Text>
         </View>
 
@@ -273,10 +274,10 @@ function CaixaMarcar({ rotulo, detalhe, marcada, onTrocar }: {
 }
 
 const styles = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: colors.forest },
+  tela: { flex: 1, backgroundColor: colors.bg },
   conteudo: { flexGrow: 1, width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 22 },
   linhaTitulo: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  titulo: { flex: 1, fontFamily: fonts.heavy, fontSize: 32, color: colors.onDark },
+  titulo: { flex: 1, fontFamily: fonts.heavy, fontSize: 36, lineHeight: 42, letterSpacing: -0.7, color: colors.ink },
   folha: {
     backgroundColor: colors.surface,
     borderRadius: radius.sheet,

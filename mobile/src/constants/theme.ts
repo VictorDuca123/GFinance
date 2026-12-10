@@ -1,5 +1,7 @@
 /*
  * Tema do GFinance: identidade verde musgo, sóbria e confiável.
+ * Novo visual (Opção C): as cores claras e as fontes de título daqui seguem src/theme/opcaoC.ts, para que
+ * as telas antigas e as novas fiquem iguais. Telas novas usam direto src/theme/opcaoC.ts.
  * Valores tirados do canvas "GFinance: telas do tablet" (tablet na horizontal, 1280 x 800 dp).
  * Paleta, fontes e degradê só mudam com decisão da equipe.
  *
@@ -14,56 +16,56 @@
 export const colors = {
   // Musgo (do mais escuro ao mais claro)
   forest: '#0E2215', // início do degradê; foco e textos sobre claro quando precisa de mais peso
-  deep: '#1A3A20',
-  action: '#2A5530', // botões, chips ativos, setas, círculos de número
-  moss: '#3F6F3C', // fim do degradê; borda de campo em foco
-  mossLight: '#4E7F47',
+  deep: '#24402B',
+  action: '#13261A', // botões, chips ativos, setas, círculos de número
+  moss: '#2A5530', // fim do degradê; borda de campo em foco
+  mossLight: '#3F6F3C',
   black: '#0B0B0B',
 
   // Tons claros de musgo (fundos de selo, ícone e estados de toque)
-  tint: '#E5EEE0', // selo "recebido", fundo de ícone
-  tintSoft: '#F1F5EF', // fundo de faixas informativas
-  neutralChip: '#EEF1EC', // selo neutro ("Nenhuma entrada ainda")
-  pressedRow: '#DCE7D6', // linha de lista pressionada
-  pressedKey: '#C9D8C2', // tecla do teclado numérico pressionada
-  pressedBorder: '#C3D6BA',
-  ripple: 'rgba(42,85,48,0.2)', // onda nos filtros e na escolha de pessoa
-  focusRing: 'rgba(42,85,48,0.12)',
+  tint: '#D5E6CB', // selo "recebido", fundo de ícone
+  tintSoft: '#EAF2E4', // fundo de faixas informativas
+  neutralChip: '#EEF0EB', // selo neutro ("Nenhuma entrada ainda")
+  pressedRow: '#E4E8DF', // linha de lista pressionada
+  pressedKey: '#DCE0D7', // tecla do teclado numérico pressionada
+  pressedBorder: '#C9CEC4',
+  ripple: 'rgba(19,38,26,0.12)', // onda nos filtros e na escolha de pessoa
+  focusRing: 'rgba(19,38,26,0.10)',
 
   // Base
-  bg: '#F7F8F6',
+  bg: '#F1F3EE',
   surface: '#FFFFFF',
-  border: '#E1E6DE',
-  borderSoft: '#E8ECE6',
-  ink: '#111111',
-  muted: '#2A2D31', // texto secundário (cinza quase preto, contraste alto)
-  placeholder: '#2A2D31', // texto de exemplo (o canvas usa o mesmo cinza do texto secundário)
-  disabledBg: '#DDE2DA',
-  disabledText: '#4A4F55',
-  skeleton: '#E6EAE3',
+  border: '#E4E7E0',
+  borderSoft: '#EEF0EB',
+  ink: '#13261A',
+  muted: '#5E645B', // texto secundário (cinza quase preto, contraste alto)
+  placeholder: '#5E645B', // texto de exemplo (o canvas usa o mesmo cinza do texto secundário)
+  disabledBg: '#E2E5DE',
+  disabledText: '#5E645B',
+  skeleton: '#E8EBE4',
 
   // Pendente (amarelo)
-  yellow: '#F5E6A6', // selo de valor pendente (texto ink)
-  pendingBg: '#F5E6A6',
-  pendingSoft: '#FBF5DE',
-  pendingBorder: '#E9DEB4',
-  warnBg: '#FBF5DE',
+  yellow: '#FFF6C4', // selo de valor pendente (texto ink)
+  pendingBg: '#FFF6C4',
+  pendingSoft: '#FFFBE3',
+  pendingBorder: '#F0E3A0',
+  warnBg: '#FFFBE3',
 
   // Vermelhos (saídas e erros)
-  red: '#C0392B', // saídas e seta de saídas
-  redSoft: '#E0735F', // ícone de saídas
-  redTint: '#FDE8E6',
-  errorFieldBg: '#FDF1EF', // fundo do campo com erro no login (canvas, tela 15)
+  red: '#8A2E1E', // saídas e seta de saídas
+  redSoft: '#C4705F', // ícone de saídas
+  redTint: '#F8D6CF',
+  errorFieldBg: '#FCEDEA', // fundo do campo com erro no login (canvas, tela 15)
   // Login e mini calendário (canvas, telas 14 a 16)
-  textSoft: '#4A4F47', // subtítulos sobre branco
-  textFaint: '#6A7066', // rodapés, dias da semana
-  fieldBg: '#F5F7F4', // campo do login sem foco
-  fieldBorder: '#E3E8DF',
+  textSoft: '#5E645B', // subtítulos sobre branco
+  textFaint: '#5E645B', // rodapés, dias da semana
+  fieldBg: '#F1F3EE', // campo do login sem foco
+  fieldBorder: '#E4E7E0',
   lucroClaro: '#D6EBC8', // "+30%" no cartão de vidro do login
   outroMes: '#B5BAB2', // dias de outro mês no calendário
-  linhaSuave: '#EEF1EB',
-  redTintSoft: '#FDF1EF',
-  redBorder: '#F4CBC6',
+  linhaSuave: '#EEF0EB',
+  redTintSoft: '#FCEDEA',
+  redBorder: '#F0BDB2',
   error: '#B3261E',
 
   // Sobre o degradê
@@ -83,8 +85,8 @@ export const colors = {
   // sem desfoque (exigiria nova dependência), 0,5 mantém o formulário de trás em segundo plano.
   scrimMoss: 'rgba(4,40,16,0.5)',
   // Caixa "Depois de salvar" do formulário de entrada (canvas).
-  summaryBg: '#F1F5EE',
-  summaryBorder: '#D6E3CF',
+  summaryBg: '#EAF2E4',
+  summaryBorder: '#D5E6CB',
 };
 
 /** Degradê musgo do fundo das telas (115°, do escuro para o claro). Use pelo <FundoMusgo />. */
@@ -106,7 +108,7 @@ export const fonts = {
   medium: 'Inter_500Medium',
   semibold: 'Inter_600SemiBold', // texto corrente
   bold: 'Inter_700Bold', // botões, rótulos fortes, valores
-  heavy: 'Inter_800ExtraBold', // títulos e valores em destaque
+  heavy: 'BricolageGrotesque_800ExtraBold', // títulos e valores em destaque (novo visual: Bricolage)
   logo: 'Philosopher_700Bold', // só o nome "GFinance"
 };
 
@@ -124,11 +126,11 @@ export const type = {
 /** Cantos (valores do canvas). */
 export const radius = {
   chip: 14, // selos de valor
-  row: 18, // linhas de lista
+  row: 22, // linhas de lista
   module: 20, // cards de módulo da tela inicial
   card: 22,
-  key: 22, // teclas do teclado numérico
-  sheet: 24, // cartões grandes e janelas
+  key: 18, // teclas do teclado numérico
+  sheet: 26, // cartões grandes e janelas
   filter: 26, // chips de filtro
   field: 28, // campos e busca (pílula de 56)
   button: 30, // botões de 60

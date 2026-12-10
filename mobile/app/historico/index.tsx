@@ -1,14 +1,13 @@
 import { Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
+import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
 import {
   ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton } from '../../src/components/BackButton';
 import { Button } from '../../src/components/Button';
 import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
 import { FilterChip } from '../../src/components/FilterChip';
-import { FundoMusgo } from '../../src/components/FundoMusgo';
 import { IconClose, IconHistory, IconSearch } from '../../src/components/icons';
 import { colors, fonts, gutter, radius, shadow, touch } from '../../src/constants/theme';
 import { useDebounce } from '../../src/hooks/useDebounce';
@@ -40,6 +39,7 @@ const CORES_SELO: Record<TomSelo, { fundo: string; texto: string; bolinha: strin
 
 function HistoricoScreenConteudo() {
   const insets = useSafeAreaInsets();
+  useBarraDeStatusEscura();
   const { width } = useWindowDimensions();
   const largo = width >= LARGURA_LARGA;
   const colunas = width >= LARGURA_COLUNAS;
@@ -82,11 +82,9 @@ function HistoricoScreenConteudo() {
   return (
     <View style={styles.tela}>
       <Stack.Screen options={{ headerShown: false, title: 'Histórico' }} />
-      <FundoMusgo />
 
       <View style={[styles.conteudo, { paddingHorizontal: margem, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.linhaTitulo}>
-          <BackButton />
           <Text style={styles.titulo} accessibilityRole="header">Histórico</Text>
         </View>
 
@@ -231,10 +229,10 @@ function LinhaAtividade({ a, grupo, largo }: { a: Atividade; grupo: string; larg
 }
 
 const styles = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: colors.forest },
+  tela: { flex: 1, backgroundColor: colors.bg },
   conteudo: { flex: 1, width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 18 },
   linhaTitulo: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  titulo: { flex: 1, fontFamily: fonts.heavy, fontSize: 32, color: colors.onDark },
+  titulo: { flex: 1, fontFamily: fonts.heavy, fontSize: 36, lineHeight: 42, letterSpacing: -0.7, color: colors.ink },
 
   busca: {
     flexDirection: 'row', alignItems: 'center', gap: 12,

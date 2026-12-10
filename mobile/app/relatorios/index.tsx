@@ -1,8 +1,8 @@
 import { Stack } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton } from '../../src/components/BackButton';
 import { Button } from '../../src/components/Button';
 import { ErrorBanner } from '../../src/components/ErrorBanner';
 import { EstadoErro, EstadoVazio } from '../../src/components/EstadosLista';
@@ -55,6 +55,7 @@ type Grafico = { estado: 'carregando' } | { estado: 'ok'; meses: MesGrafico[] } 
 
 function RelatoriosScreenConteudo() {
   const insets = useSafeAreaInsets();
+  useBarraDeStatusEscura();
   const { width } = useWindowDimensions();
   const margem = width >= 900 ? 24 : 20;
 
@@ -159,7 +160,6 @@ function RelatoriosScreenConteudo() {
       >
         <View style={styles.cabecalho}>
           <View style={styles.tituloBloco}>
-            <BackButton escuro />
             <View style={styles.titulos}>
               <Text style={styles.titulo} accessibilityRole="header">Relatórios</Text>
               {!!periodo && <Text style={styles.subtitulo}>{descreverPeriodo(periodo)}</Text>}
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   cabecalho: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 4 },
   tituloBloco: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   titulos: { gap: 4 },
-  titulo: { fontFamily: fonts.heavy, fontSize: 32, lineHeight: 36, color: colors.ink },
+  titulo: { fontFamily: fonts.heavy, fontSize: 36, lineHeight: 42, letterSpacing: -0.7, color: colors.ink },
   subtitulo: { fontFamily: fonts.semibold, fontSize: 17, color: colors.muted },
   acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 },
   segmentos: {
