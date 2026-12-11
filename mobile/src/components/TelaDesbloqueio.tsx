@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
 import { IconFaceId, IconLock } from './icons';

@@ -1,0 +1,329 @@
+import { Href, useLocalSearchParams, useRouter } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
+import { AbasValor } from '../../src/components/AbasValor';
+import { useVoltar } from '../../src/components/BackButton';
+import { IconCash, IconPix, IconUser } from '../../src/components/icons';
+import { CampoData } from '../../src/components/MiniCalendario';
+import { aplicarTecla, Tecla } from '../../src/components/NumericKeypad';
+import { Chip } from '../../src/components/PecasOpcaoC';
+import { FaseEnvio, SaveConfirmation } from '../../src/components/SaveConfirmation';
+import { estiloResumoForte, LinhaResumo, TelaDeValor } from '../../src/components/TelaDeValor';
+import { useChaveIdempotencia } from '../../src/hooks/useChaveIdempotencia';
+import { apagarRascunho, useRascunho } from '../../src/hooks/useRascunho';
+import { useResponsavelDaOperacao } from '../../src/hooks/useResponsavelDaOperacao';
+import { vibrar } from '../../src/utils/vibrar';
+import { clientesApi, recebimentosApi } from '../../src/services/api';
+import { CAMPOS_RECEBIMENTO, errosDoFormulario } from '../../src/services/contrato';
+import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
+import { cor, fonte } from '../../src/theme/opcaoC';
+import { Cliente, FormaPagamento, Responsavel } from '../../src/types';
+import { formatCurrency, formatCurrencyCurto, parseMoney, quandoFoi, todayISO } from '../../src/utils/format';
+
+/*
+ * Registrar entrada, passo 2 (o passo 1 é a lista de clientes em recebimentos/novo).
+ * Abas "Entrada" e "Pendente": cada uma tem o seu valor, digitado no mesmo teclado.
+ * Pix ou dinheiro é opcional (tocar de novo desmarca). Sem observação.
+ */
+
+type Campo = 'recebido' | 'pendente';
+type CampoForm = (typeof CAMPOS_RECEBIMENTO)[keyof typeof CAMPOS_RECEBIMENTO];
+
+interface Envio {
+  fase: FaseEnvio;
+  cliente: Cliente;
+  valor: number;
+  /** Quanto o cliente passou a dever nesta entrada. */
+  pendente: number;
+  data: string; // ISO
+  formaPagamento: FormaPagamento | null;
+  responsavel: Responsavel;
+  /** Pendente atualizado vindo do servidor; null se não foi possível consultar. */
+  saldo?: number | null;
+  erro?: string;
+}
+
+const arred = (n: number) => Math.round(n * 100) / 100;
+
+function resumoDoEnvio(e: Envio) {
+  const partes = [];
+  if (e.valor > 0) partes.push(formatCurrencyCurto(e.valor));
+  if (e.pendente > 0) partes.push(`${formatCurrencyCurto(e.pendente)} pendente`);
+  const forma = e.formaPagamento === 'pix' ? ' (Pix)' : e.formaPagamento === 'dinheiro' ? ' (dinheiro)' : '';
+  return `${partes.join(' + ')}${forma} de ${e.cliente.nome}`;
+}
+
+function destaqueDoEnvio(e: Envio): string | null {
+  if (e.saldo == null) return null;
+  return e.saldo > 0 ? `${e.cliente.nome} agora deve ${formatCurrencyCurto(e.saldo)}` : `${e.cliente.nome} está em dia`;
+}
+
+interface RascunhoRecebimento {
+  clienteId: number | null; campo: Campo; valorTxt: string; pendenteTxt: string; dataISO: string; tocouValor: boolean;
+  formaPagamento?: FormaPagamento | null;
+}
+
+function ValorDaEntradaScreen() {
+  const voltar = useVoltar();
+  const router = useRouter();
+  const { consumirResponsavel } = useResponsavelDaOperacao('Registrar entrada');
+  const idempotencia = useChaveIdempotencia();
+  // deLista = veio do passo 1: trocar de cliente é só voltar para a lista.
+  const { clienteId, deLista } = useLocalSearchParams<{ clienteId?: string; deLista?: string }>();
+
+  const [cliente, setCliente] = useState<Cliente | null>(null);
+  const [campo, setCampo] = useState<Campo>('recebido');
+  const [valorTxt, setValorTxt] = useState('');
+  const [pendenteTxt, setPendenteTxt] = useState('');
+  const [tocouValor, setTocouValor] = useState(false);
+  const [dataISO, setDataISO] = useState(todayISO()); // aaaa-mm-dd, como vai para a API
+  // Pix ou dinheiro: só para registro e opcional. Tocar de novo na escolhida desmarca.
+  const [formaPagamento, setFormaPagamento] = useState<FormaPagamento | null>(null);
+  const alternarForma = (f: FormaPagamento) => { vibrar.selecao(); setFormaPagamento((atual) => (atual === f ? null : f)); };
+  const [identificando, setIdentificando] = useState(false);
+  const [envio, setEnvio] = useState<Envio | null>(null);
+  // Erros que o servidor apontou em cada campo; somem quando a pessoa mexe no campo.
+  const [errosServidor, setErrosServidor] = useState<Partial<Record<CampoForm, string>>>({});
+  const limparErro = (c: CampoForm) => errosServidor[c] && setErrosServidor((e) => ({ ...e, [c]: undefined }));
+  const escolherData = (iso: string) => { setDataISO(iso); limparErro('data'); };
+
+  // Rascunho: se o iOS fechar o app em segundo plano, o formulário volta como estava.
+  useRascunho<RascunhoRecebimento>('rascunho.recebimento', {
+    dados: envio === null && cliente && (valorTxt || pendenteTxt)
+      ? { clienteId: cliente.id, campo, valorTxt, pendenteTxt, dataISO, tocouValor, formaPagamento }
+      : null,
+    podeRestaurar: true,
+    restaurar: (r) => {
+      // Só volta o rascunho do mesmo cliente que foi escolhido agora.
+      if (r.clienteId !== Number(clienteId)) return;
+      setCampo(r.campo);
+      setValorTxt(r.valorTxt);
+      setPendenteTxt(r.pendenteTxt);
+      setDataISO(r.dataISO);
+      setTocouValor(r.tocouValor);
+      setFormaPagamento(r.formaPagamento ?? null);
+    },
+  });
+
+  const [erroCliente, setErroCliente] = useState<string | null>(null);
+  useEffect(() => {
+    if (!clienteId) return;
+    clientesApi.obter(Number(clienteId))
+      .then((c) => { setCliente(c); setErroCliente(null); })
+      .catch((e) => setErroCliente(e instanceof Error ? e.message : 'Não foi possível carregar o cliente.'));
+  }, [clienteId]);
+
+  // Trocar de cliente: volta para a lista (passo 1).
+  function trocarCliente() {
+    if (deLista && router.canGoBack()) router.back();
+    else router.replace('/recebimentos/novo' as Href);
+  }
+
+  const pendenteAtual = cliente?.valorPendente ?? 0;
+
+  // Os dois mostradores são independentes e começam em zero:
+  // "Valor recebido" é o que o cliente pagou agora; "Valor pendente" é o que ele passou a dever hoje.
+  // Só para mostrar: quem calcula o pendente oficial é o servidor.
+  const valor = valorTxt === '' ? 0 : parseMoney(valorTxt);
+  const pendente = pendenteTxt === '' ? 0 : parseMoney(pendenteTxt);
+  const algumValor = valor !== null && pendente !== null && (valor > 0 || pendente > 0);
+  // Regra (igual à do servidor): o recebido abate só a dívida que já existia;
+  // o pendente lançado entra inteiro e só cai nas próximas entradas.
+  const dividaAoVivo = arred(Math.max(pendenteAtual - (valor ?? 0), 0) + (pendente ?? 0));
+  const pendenteDepois = cliente && algumValor ? dividaAoVivo : null;
+
+  const podeSalvar = !!cliente && algumValor;
+
+  // O erro só acende depois que a pessoa mexeu no teclado e apagou tudo (os dois em zero).
+  const faltaValor = tocouValor && !algumValor && !/^0(,0?)?$/.test(campo === 'recebido' ? valorTxt : pendenteTxt);
+  const motivoDesabilitado = podeSalvar ? null
+    : !cliente ? 'Carregando o cliente...'
+    : 'Para salvar, informe o valor da entrada ou o pendente.';
+
+  function tecla(t: Tecla) {
+    setTocouValor(true);
+    limparErro('valor');
+    if (campo === 'recebido') setValorTxt((v) => aplicarTecla(v, t));
+    else setPendenteTxt((v) => aplicarTecla(v, t));
+  }
+
+  function limpar() {
+    limparErro('valor');
+    if (campo === 'recebido') setValorTxt('');
+    else setPendenteTxt('');
+  }
+
+  // Registrar outra: começa de novo pela lista de clientes.
+  function registrarOutra() {
+    router.replace('/recebimentos/novo' as Href);
+  }
+
+  async function salvar() {
+    const data = dataISO;
+    if (!podeSalvar || !cliente || valor === null || pendente === null || !data) return;
+
+    setIdentificando(true);
+    const responsavel = await consumirResponsavel();
+    setIdentificando(false);
+    if (!responsavel) return; // cancelou: nada foi enviado e o formulário continua preenchido
+
+    // Escolheu o nome: envia na hora. Gravações nunca são repetidas automaticamente (RF14).
+    const pedido: Envio = { fase: 'enviando', cliente, valor, pendente, data, formaPagamento, responsavel };
+    setEnvio(pedido);
+    // Mesmos dados depois de falha de rede = mesma operação = mesma Idempotency-Key (o servidor não duplica).
+    const chave = idempotencia.chavePara(JSON.stringify([cliente.id, valor, pendente, data, formaPagamento]));
+    try {
+      const salvo = await recebimentosApi.criar(
+        {
+          clienteId: pedido.cliente.id, valor: pedido.valor, pendente: pedido.pendente,
+          data: pedido.data, informacoesAdicionais: '', formaPagamento: pedido.formaPagamento,
+        },
+        pedido.responsavel.id,
+        chave,
+      );
+      // O saldo vem do servidor; se a consulta falhar, não mostramos número.
+      const saldo = await clientesApi.obter(pedido.cliente.id).then((c) => c.valorPendente).catch(() => null);
+      setEnvio({ ...pedido, valor: salvo.valor, pendente: salvo.pendenteLancado, data: salvo.data, saldo, fase: 'ok' });
+      vibrar.sucesso();
+      apagarRascunho('rascunho.recebimento');
+      AccessibilityInfo.announceForAccessibility('Entrada registrada com sucesso');
+    } catch (e) {
+      if (foiFalhaDeRede(e)) idempotencia.falhouPorRede();
+      // Erro de um campo específico: volta ao formulário e mostra a mensagem junto do campo.
+      const porCampo = errosDoFormulario(errosDeCampo(e), CAMPOS_RECEBIMENTO);
+      if (Object.keys(porCampo).length) {
+        setErrosServidor(porCampo);
+        setEnvio(null);
+        AccessibilityInfo.announceForAccessibility('Confira os campos destacados.');
+        return;
+      }
+      setEnvio({
+        ...pedido,
+        fase: 'erro',
+        erro: e instanceof Error ? e.message : 'Não foi possível salvar. Confira a lista antes de tentar de novo.',
+      });
+    }
+  }
+
+  // Enquanto envia, a saída espera a resposta do servidor: ninguém sai sem saber se foi gravado.
+  usePreventRemove(envio?.fase === 'enviando', () => undefined);
+
+  const nomeCliente = cliente?.nome ?? 'o cliente';
+  const errosDosDados = [erroCliente, errosServidor.cliente, errosServidor.data, errosServidor.observacao].filter(Boolean) as string[];
+
+  // Resumo abaixo dos chips: como o cliente fica depois de salvar (ou como está hoje, antes de digitar).
+  let resumo = null;
+  if (pendenteDepois !== null) {
+    resumo = pendenteDepois === 0
+      ? <LinhaResumo rotuloAcessivel={`Depois de salvar, ${nomeCliente} fica em dia`}>{nomeCliente} fica <Text style={estiloResumoForte}>em dia</Text></LinhaResumo>
+      : (
+        <LinhaResumo rotuloAcessivel={`Depois de salvar, fica faltando ${formatCurrency(pendenteDepois)}`}>
+          Depois disso, fica faltando <Text style={estiloResumoForte}>{formatCurrencyCurto(pendenteDepois)}</Text>
+        </LinhaResumo>
+      );
+  } else if (cliente) {
+    resumo = pendenteAtual > 0
+      ? (
+        <LinhaResumo rotuloAcessivel={`Hoje ${nomeCliente} deve ${formatCurrency(pendenteAtual)}`}>
+          Hoje deve <Text style={estiloResumoForte}>{formatCurrencyCurto(pendenteAtual)}</Text>
+        </LinhaResumo>
+      )
+      : <LinhaResumo rotuloAcessivel={`${nomeCliente} está em dia`}>{nomeCliente} está <Text style={estiloResumoForte}>em dia</Text></LinhaResumo>;
+  }
+
+  const emPendente = campo === 'pendente';
+
+  return (
+    <TelaDeValor
+      titulo="Entrada"
+      fundo={cor.entrouFundo}
+      abas={(
+        <AbasValor<Campo>
+          rotuloAcessivel="O que o teclado está preenchendo"
+          valor={campo}
+          onMudar={setCampo}
+          opcoes={[
+            {
+              chave: 'recebido', rotulo: 'Entrada', detalhe: valor ? formatCurrencyCurto(valor) : null,
+              rotuloAcessivel: `Entrada: ${formatCurrency(valor ?? 0)}`,
+            },
+            {
+              chave: 'pendente', rotulo: 'Pendente', detalhe: pendente ? formatCurrencyCurto(pendente) : null,
+              rotuloAcessivel: `Pendente: ${formatCurrency(pendente ?? 0)}`,
+            },
+          ]}
+        />
+      )}
+      chaveValor={campo}
+      rotuloValor={emPendente ? `${nomeCliente} fica devendo` : `${nomeCliente} vai pagar`}
+      valorTxt={emPendente ? pendenteTxt : valorTxt}
+      erroValor={faltaValor ? 'Informe o valor da entrada ou o pendente.' : errosServidor.valor}
+      chips={(
+        <>
+          <Chip
+            rotulo={cliente?.nome ?? 'Cliente'}
+            rotuloAcessivel={cliente ? `Cliente: ${cliente.nome}. Toque para trocar` : 'Trocar cliente'}
+            dica="Volta para a lista de clientes"
+            icone={(c) => <IconUser size={16} color={c} strokeWidth={2.2} />}
+            erro={!!errosServidor.cliente}
+            onPress={trocarCliente}
+          />
+          <CampoData aparencia="chip" rotulo="Data" valor={dataISO} onChange={escolherData} erro={errosServidor.data} />
+        </>
+      )}
+      chipsOpcionais={(
+        <>
+          <Chip
+            fundo={CHIP_OPCIONAL}
+            rotulo="Pix" selecionado={formaPagamento === 'pix'} onPress={() => alternarForma('pix')}
+            icone={(c) => <IconPix size={16} color={c} />} dica="Forma de pagamento (opcional)"
+          />
+          <Chip
+            fundo={CHIP_OPCIONAL}
+            rotulo="Dinheiro" selecionado={formaPagamento === 'dinheiro'} onPress={() => alternarForma('dinheiro')}
+            icone={(c) => <IconCash size={16} color={c} />} dica="Forma de pagamento (opcional)"
+          />
+        </>
+      )}
+      resumo={(
+        <>
+          {errosDosDados.map((e) => <Text key={e} style={styles.erro} accessibilityRole="alert">{e}</Text>)}
+          {resumo}
+        </>
+      )}
+      onTecla={tecla}
+      onLimpar={limpar}
+      botao={{
+        rotulo: valor && valor > 0 && pendente && pendente > 0 ? `Salvar ${formatCurrencyCurto(valor)} + ${formatCurrencyCurto(pendente)} pendente`
+          : valor && valor > 0 ? `Salvar entrada de ${formatCurrencyCurto(valor)}` : pendente && pendente > 0 ? `Salvar pendente de ${formatCurrencyCurto(pendente)}` : 'Salvar entrada',
+        onPress: salvar, desabilitado: !podeSalvar, carregando: identificando,
+        dica: motivoDesabilitado ?? 'Pergunta quem está fazendo e depois salva',
+      }}
+      motivo={motivoDesabilitado}
+      escondido={!!envio}
+      sobreposicao={envio && (
+        <SaveConfirmation
+          fase={envio.fase}
+          tituloOk="Entrada salva"
+          resumo={resumoDoEnvio(envio)}
+          detalhe={`por ${envio.responsavel.nome}, ${quandoFoi(envio.data)}`}
+          destaque={destaqueDoEnvio(envio)}
+          onOutra={registrarOutra}
+          erro={envio.erro}
+          onConcluir={voltar}
+          onVoltar={() => setEnvio(null)}
+        />
+      )}
+    />
+  );
+}
+
+/** Chips opcionais: branco translúcido, um degrau abaixo dos principais. */
+const CHIP_OPCIONAL = 'rgba(255,255,255,0.6)';
+
+const styles = StyleSheet.create({
+  erro: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.negativo, textAlign: 'center' },
+});
+
+export default ValorDaEntradaScreen;

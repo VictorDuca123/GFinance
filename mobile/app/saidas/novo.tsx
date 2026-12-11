@@ -3,11 +3,9 @@ import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import { useVoltar } from '../../src/components/BackButton';
-import { CampoObservacao } from '../../src/components/CampoObservacao';
 import { FornecedorPicker } from '../../src/components/FornecedorPicker';
 import { CampoData } from '../../src/components/MiniCalendario';
 import { aplicarTecla, Tecla } from '../../src/components/NumericKeypad';
-import { Chip } from '../../src/components/PecasOpcaoC';
 import { FaseEnvio, SaveConfirmation } from '../../src/components/SaveConfirmation';
 import { estiloResumoForte, LinhaResumo, TelaDeValor } from '../../src/components/TelaDeValor';
 import { useChaveIdempotencia } from '../../src/hooks/useChaveIdempotencia';
@@ -18,6 +16,7 @@ import { CAMPOS_SAIDA, errosDoFormulario } from '../../src/services/contrato';
 import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
 import { cor, fonte } from '../../src/theme/opcaoC';
 import { Fornecedor, ID, Responsavel } from '../../src/types';
+import { vibrar } from '../../src/utils/vibrar';
 import { formatCurrency, formatCurrencyCurto, parseMoney, quandoFoi, todayISO } from '../../src/utils/format';
 
 /*
@@ -31,7 +30,6 @@ type CampoForm = (typeof CAMPOS_SAIDA)[keyof typeof CAMPOS_SAIDA];
 interface Envio {
   fase: FaseEnvio;
   fornecedor: Fornecedor;
-  descricao: string;
   valor: number;
   data: string; // ISO
   responsavel: Responsavel;
@@ -40,7 +38,7 @@ interface Envio {
 
 
 interface RascunhoSaida {
-  fornecedorId: ID | null; descricao: string; valorTxt: string; dataISO: string; tocouValor: boolean;
+  fornecedorId: ID | null; valorTxt: string; dataISO: string; tocouValor: boolean;
 }
 
 function NovaSaidaScreen() {
@@ -54,15 +52,11 @@ function NovaSaidaScreen() {
   useEffect(() => {
     if (fornecedorId) fornecedoresApi.obter(Number(fornecedorId)).then(setFornecedor).catch(() => undefined);
   }, [fornecedorId]);
-  const [descricao, setDescricao] = useState('');
   const [valorTxt, setValorTxt] = useState('');
   const [tocouValor, setTocouValor] = useState(false);
   const [dataISO, setDataISO] = useState(todayISO()); // aaaa-mm-dd, como vai para a API
   const [identificando, setIdentificando] = useState(false);
-  // Observação: aparece ao tocar em "+ Observação" (ou já aberta, se houver texto do rascunho).
-  const [verObservacao, setVerObservacao] = useState(false);
   const listaDeFornecedores = useRef<{ abrir: () => void }>(null);
-  const mostrarObservacao = verObservacao || !!descricao;
   const [envio, setEnvio] = useState<Envio | null>(null);
   // Erros que o servidor apontou em cada campo; somem quando a pessoa mexe no campo.
   const [errosServidor, setErrosServidor] = useState<Partial<Record<CampoForm, string>>>({});
@@ -71,12 +65,11 @@ function NovaSaidaScreen() {
 
   // Rascunho: se o iOS fechar o app em segundo plano, o formulário volta como estava.
   useRascunho<RascunhoSaida>('rascunho.saida', {
-    dados: envio === null && (fornecedor || valorTxt || descricao.trim())
-      ? { fornecedorId: fornecedor?.id ?? null, descricao, valorTxt, dataISO, tocouValor }
+    dados: envio === null && (fornecedor || valorTxt)
+      ? { fornecedorId: fornecedor?.id ?? null, valorTxt, dataISO, tocouValor }
       : null,
     podeRestaurar: !fornecedorId,
     restaurar: (r) => {
-      setDescricao(r.descricao);
       setValorTxt(r.valorTxt);
       setDataISO(r.dataISO);
       setTocouValor(r.tocouValor);
@@ -123,8 +116,6 @@ function NovaSaidaScreen() {
     setValorTxt('');
     setTocouValor(false);
     setDataISO(todayISO());
-    setDescricao('');
-    setVerObservacao(false);
     setErrosServidor({});
   }
 
@@ -138,17 +129,18 @@ function NovaSaidaScreen() {
     if (!responsavel) return; // cancelou: nada foi enviado e o formulário continua preenchido
 
     // Escolheu o nome: envia na hora. Gravações nunca são repetidas automaticamente (RF14).
-    const pedido: Envio = { fase: 'enviando', fornecedor, descricao: descricao.trim(), valor, data, responsavel };
+    const pedido: Envio = { fase: 'enviando', fornecedor, valor, data, responsavel };
     setEnvio(pedido);
     // Mesmos dados depois de falha de rede = mesma operação = mesma Idempotency-Key (o servidor não duplica).
-    const chave = idempotencia.chavePara(JSON.stringify([fornecedor.id, valor, data, pedido.descricao]));
+    const chave = idempotencia.chavePara(JSON.stringify([fornecedor.id, valor, data]));
     try {
       const salvo = await saidasApi.criar(
-        { fornecedorId: fornecedor.id, descricao: pedido.descricao, valor: pedido.valor, data: pedido.data },
+        { fornecedorId: fornecedor.id, descricao: '', valor: pedido.valor, data: pedido.data },
         responsavel.id,
         chave,
       );
       setEnvio({ ...pedido, valor: salvo.valor, data: salvo.data, fase: 'ok' });
+      vibrar.sucesso();
       apagarRascunho('rascunho.saida');
       AccessibilityInfo.announceForAccessibility('Saída registrada com sucesso');
     } catch (e) {
@@ -173,7 +165,7 @@ function NovaSaidaScreen() {
   usePreventRemove(envio?.fase === 'enviando', () => undefined);
 
   const nomeFornecedor = fornecedor?.nome ?? 'o fornecedor';
-  const errosDosDados = [errosServidor.fornecedor, errosServidor.data].filter(Boolean) as string[];
+  const errosDosDados = [errosServidor.fornecedor, errosServidor.data, errosServidor.observacao].filter(Boolean) as string[];
 
   return (
     <TelaDeValor
@@ -197,9 +189,6 @@ function NovaSaidaScreen() {
           <CampoData aparencia="chip" rotulo="Data" valor={dataISO} onChange={escolherData} erro={errosServidor.data} />
         </>
       )}
-      chipsOpcionais={!mostrarObservacao && (
-        <Chip fundo="rgba(255,255,255,0.6)" rotulo="+ Observação" onPress={() => setVerObservacao(true)} />
-      )}
       resumo={(
         <>
           {errosDosDados.map((e) => <Text key={e} style={styles.erro} accessibilityRole="alert">{e}</Text>)}
@@ -213,15 +202,6 @@ function NovaSaidaScreen() {
             )
           )}
         </>
-      )}
-      extra={mostrarObservacao && (
-        <CampoObservacao
-          valor={descricao}
-          onChange={(t) => { setDescricao(t); limparErro('observacao'); }}
-          erro={errosServidor.observacao}
-          placeholder="Ex.: pagamento parcial"
-          focar={!descricao}
-        />
       )}
       onTecla={tecla}
       onLimpar={() => { setValorTxt(''); limparErro('valor'); }}

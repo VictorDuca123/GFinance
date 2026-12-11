@@ -1,8 +1,13 @@
 import { Stack } from 'expo-router';
-import { ReactNode } from 'react';
+import { ReactNode, useEffect, useRef } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Easing, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBarraDeStatusEscura } from '../hooks/useBarraDeStatusEscura';
+import { useReduceMotion } from '../hooks/useReduceMotion';
+import { cascata, duracao, mola } from '../theme/motion';
 import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
 import { mostrarDigitado, Tecla } from './NumericKeypad';
 import { BotaoPrincipal, BotaoVoltar, Teclado } from './PecasOpcaoC';
@@ -19,6 +24,10 @@ const LARGURA_MAXIMA = 560;
 interface Props {
   titulo: string;
   fundo: string;
+  /** Abas acima do valor (ex.: Entrada / Pendente). */
+  abas?: ReactNode;
+  /** Muda quando o valor mostrado passa a ser outro (troca de aba): o número entra de novo, deslizando. */
+  chaveValor?: string;
   /** Ex.: "João vai pagar". */
   rotuloValor: string;
   /** Texto digitado ("1234,5"); vazio mostra R$ 0. */
@@ -56,6 +65,23 @@ export function TelaDeValor(p: Props) {
 
   const valor = `R$ ${p.valorTxt ? mostrarDigitado(p.valorTxt) : '0'}`;
 
+  // A cada tecla o número dá um pulinho (cresce 4% e volta com mola). Sem pulo com "Remover animações".
+  const reduzir = useReduceMotion();
+  const pulo = useSharedValue(1);
+  const anterior = useRef(p.valorTxt);
+  useEffect(() => {
+    if (anterior.current === p.valorTxt) return;
+    anterior.current = p.valorTxt;
+    if (reduzir) return;
+    pulo.set(withSequence(
+      withTiming(1.04, { duration: 70, easing: Easing.out(Easing.quad), reduceMotion: ReduceMotion.Never }),
+      withSpring(1, { ...mola, reduceMotion: ReduceMotion.Never }),
+    ));
+  }, [p.valorTxt, reduzir, pulo]);
+  const estiloPulo = useAnimatedStyle(() => ({ transform: [{ scale: pulo.get() }] }));
+  const entrar = (ordem: number) => (reduzir ? undefined
+    : FadeInDown.delay(80 + ordem * cascata).springify().damping(mola.damping + 3).stiffness(mola.stiffness));
+
   return (
     // KeyboardAvoidingView: o teclado do sistema (observação) não cobre o campo.
     <KeyboardAvoidingView style={[styles.tela, { backgroundColor: p.fundo }]} behavior="padding">
@@ -73,7 +99,9 @@ export function TelaDeValor(p: Props) {
             <View style={styles.vagaDireita} />
           </View>
 
-          <View style={styles.blocoValor}>
+          {!!p.abas && <Animated.View entering={entrar(0)} style={styles.abas}>{p.abas}</Animated.View>}
+
+          <Animated.View entering={entrar(1)} style={styles.blocoValor}>
             {p.onRotuloPress ? (
               <Pressable onPress={p.onRotuloPress} accessibilityRole="button" accessibilityHint={p.dicaRotulo} hitSlop={8} style={styles.rotuloTocavel}>
                 <Text style={[styles.rotuloValor, styles.rotuloLink]} numberOfLines={1}>{p.rotuloValor}</Text>
@@ -81,28 +109,37 @@ export function TelaDeValor(p: Props) {
             ) : (
               <Text style={styles.rotuloValor} numberOfLines={1}>{p.rotuloValor}</Text>
             )}
-            <Text
-              accessibilityLabel={`Valor: ${valor}`}
-              accessibilityLiveRegion="polite"
-              style={[styles.valor, !!p.corValor && { color: p.corValor }, !p.valorTxt && styles.valorVazio]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.5}
+            <Animated.View
+              key={p.chaveValor}
+              entering={reduzir ? undefined : FadeInDown.duration(duracao.media)}
+              style={[styles.linhaValor, estiloPulo]}
             >
-              {valor}
-            </Text>
-          </View>
+              <Text
+                accessibilityLabel={`Valor: ${valor}`}
+                accessibilityLiveRegion="polite"
+                style={[styles.valor, !!p.corValor && { color: p.corValor }, !p.valorTxt && styles.valorVazio]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.5}
+              >
+                {valor}
+              </Text>
+            </Animated.View>
+          </Animated.View>
           {!!p.erroValor && (
             <Text style={styles.erro} accessibilityRole="alert" accessibilityLiveRegion="polite">{p.erroValor}</Text>
           )}
 
-          <View style={styles.chips}>{p.chips}</View>
-          {!!p.chipsOpcionais && <View style={styles.chips}>{p.chipsOpcionais}</View>}
+          <Animated.View entering={entrar(2)} style={styles.chips}>{p.chips}</Animated.View>
+          {!!p.chipsOpcionais && <Animated.View entering={entrar(3)} style={styles.chips}>{p.chipsOpcionais}</Animated.View>}
           {p.resumo}
           {p.extra}
         </View>
 
-        <View style={[styles.folha, { paddingBottom: insets.bottom + 16 }]}>
+        <Animated.View
+          entering={reduzir ? undefined : FadeInDown.delay(60).springify().damping(mola.damping + 5).stiffness(mola.stiffness)}
+          style={[styles.folha, { paddingBottom: insets.bottom + 16 }]}
+        >
           <View style={styles.alca} />
           <View style={styles.conteudoFolha}>
             <Teclado onTecla={p.onTecla} onLimpar={p.onLimpar} />
@@ -117,7 +154,7 @@ export function TelaDeValor(p: Props) {
             {/* Botão cinza sem explicação confunde: o motivo fica escrito logo abaixo. */}
             {!!p.motivo && <Text style={styles.motivo}>{p.motivo}</Text>}
           </View>
-        </View>
+        </Animated.View>
       </ScrollView>
       {p.sobreposicao}
     </KeyboardAvoidingView>
@@ -145,7 +182,9 @@ const styles = StyleSheet.create({
   titulo: { flex: 1, textAlign: 'center', fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo },
   vagaDireita: { width: 44 },
 
+  abas: { alignSelf: 'stretch', paddingTop: 4 },
   blocoValor: { alignSelf: 'stretch', alignItems: 'center', paddingTop: 12 },
+  linhaValor: { alignSelf: 'stretch', alignItems: 'center' },
   rotuloValor: { fontFamily: fonte.textoMedio, fontSize: 16, color: cor.textoSecundario },
   rotuloTocavel: { minHeight: 44, justifyContent: 'center' },
   rotuloLink: { fontFamily: fonte.textoSemi, color: cor.musgo, textDecorationLine: 'underline' },

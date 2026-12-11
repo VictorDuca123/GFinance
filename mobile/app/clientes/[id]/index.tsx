@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Href, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
@@ -39,7 +39,7 @@ export default function ClienteDetalheScreen() {
 
   const editar = () => router.push({ pathname: '/clientes/[id]/editar', params: { id: String(clienteId) } });
   const excluir = () => router.push({ pathname: '/clientes/[id]/excluir', params: { id: String(clienteId) } });
-  const registrar = () => router.push({ pathname: '/recebimentos/novo', params: { clienteId: String(clienteId) } });
+  const registrar = () => router.push({ pathname: '/recebimentos/valor', params: { clienteId: String(clienteId) } } as Href);
   const adicionarPedido = () => router.push({ pathname: '/clientes/[id]/pedido', params: { id: String(clienteId) } });
 
   return (
