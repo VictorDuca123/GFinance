@@ -24,6 +24,8 @@ const LARGURA_MAXIMA = 560;
 interface Props {
   titulo: string;
   fundo: string;
+  /** Botão no canto direito do topo (ex.: calendário). */
+  direita?: ReactNode;
   /** Abas acima do valor (ex.: Entrada / Pendente). */
   abas?: ReactNode;
   /** Muda quando o valor mostrado passa a ser outro (troca de aba): o número entra de novo, deslizando. */
@@ -37,6 +39,8 @@ interface Props {
   chips: ReactNode;
   /** Chips opcionais, numa segunda linha mais discreta (Pix, Dinheiro, Observação...). */
   chipsOpcionais?: ReactNode;
+  /** Os chips ocupam a largura toda, divididos em partes iguais (use com <Chip largo />). */
+  chipsLargos?: boolean;
   /** Ao tocar no rótulo do valor (ex.: "Escolha o cliente" abre a lista). */
   onRotuloPress?: () => void;
   /** Dica falada do rótulo tocável. */
@@ -95,8 +99,11 @@ export function TelaDeValor(p: Props) {
         <View style={[styles.topo, { paddingTop: insets.top + 8 }]}>
           <View style={styles.cabecalho}>
             <BotaoVoltar />
-            <Text style={styles.titulo} accessibilityRole="header">{p.titulo}</Text>
-            <View style={styles.vagaDireita} />
+            {/* O título fica no centro da tela, seja qual for a largura do botão da direita. */}
+            <View style={styles.centroTitulo} pointerEvents="none">
+              <Text style={styles.titulo} accessibilityRole="header">{p.titulo}</Text>
+            </View>
+            {p.direita}
           </View>
 
           {!!p.abas && <Animated.View entering={entrar(0)} style={styles.abas}>{p.abas}</Animated.View>}
@@ -130,8 +137,8 @@ export function TelaDeValor(p: Props) {
             <Text style={styles.erro} accessibilityRole="alert" accessibilityLiveRegion="polite">{p.erroValor}</Text>
           )}
 
-          <Animated.View entering={entrar(2)} style={styles.chips}>{p.chips}</Animated.View>
-          {!!p.chipsOpcionais && <Animated.View entering={entrar(3)} style={styles.chips}>{p.chipsOpcionais}</Animated.View>}
+          <Animated.View entering={entrar(2)} style={[styles.chips, p.chipsLargos && styles.chipsLargos]}>{p.chips}</Animated.View>
+          {!!p.chipsOpcionais && <Animated.View entering={entrar(3)} style={[styles.chips, p.chipsLargos && styles.chipsLargos]}>{p.chipsOpcionais}</Animated.View>}
           {p.resumo}
           {p.extra}
         </View>
@@ -178,9 +185,9 @@ const styles = StyleSheet.create({
     width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center',
     paddingHorizontal: 20, paddingBottom: 24, gap: 14, alignItems: 'center',
   },
-  cabecalho: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center' },
-  titulo: { flex: 1, textAlign: 'center', fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo },
-  vagaDireita: { width: 44 },
+  cabecalho: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  centroTitulo: { position: 'absolute', left: 0, right: 0 },
+  titulo: { textAlign: 'center', fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo },
 
   abas: { alignSelf: 'stretch', paddingTop: 4 },
   blocoValor: { alignSelf: 'stretch', alignItems: 'center', paddingTop: 12 },
@@ -196,6 +203,8 @@ const styles = StyleSheet.create({
   erro: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.negativo, textAlign: 'center' },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  // As duas linhas (data e pagamento) com o mesmo respiro entre si e entre os chips, formando uma grade.
+  chipsLargos: { alignSelf: 'stretch', flexWrap: 'nowrap', marginBottom: -6 },
   resumo: { fontFamily: fonte.textoSemi, fontSize: 16, color: cor.musgo, textAlign: 'center' },
 
   folha: {

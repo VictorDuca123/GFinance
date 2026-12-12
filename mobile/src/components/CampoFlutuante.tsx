@@ -82,6 +82,6 @@ const styles = StyleSheet.create({
   rotulo: {
     position: 'absolute', left: 0, right: 0, fontFamily: fonte.textoMedio, fontSize: 17, transformOrigin: 'left',
   },
-  entrada: { minHeight: 44, fontFamily: fonte.textoMedio, fontSize: 17, color: cor.musgo, paddingVertical: 0 },
+  entrada: { minHeight: 44, outlineStyle: 'solid', outlineWidth: 0, fontFamily: fonte.textoMedio, fontSize: 17, color: cor.musgo, paddingVertical: 0 },
   entradaComRotulo: { paddingTop: 16 },
 });

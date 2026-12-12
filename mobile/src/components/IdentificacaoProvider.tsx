@@ -8,16 +8,13 @@ import Animated, {
 import { colors, fonts, touch } from '../constants/theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { responsaveisApi } from '../services/api';
-import { gravarUltimoResponsavel, lerUltimoResponsavel } from '../services/ultimoResponsavel';
 import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
-import { BotaoPrincipal } from './PecasOpcaoC';
 import { Responsavel } from '../types';
 import { Button } from './Button';
 import { ErrorBanner } from './ErrorBanner';
-import { IconAlert, IconUsers } from './icons';
 
 const TEXTO_PERGUNTA = 'Quem vai fazer essa alteração?'; // texto fixo definido no RF07
-const QTD_ESPERADA = 3;
+const VAGAS_CARREGANDO = 4; // espaço reservado enquanto os nomes chegam
 
 interface IdentificacaoContextValue {
   /** Abre a janela. Devolve o responsável escolhido, ou null se a pessoa cancelar. */
@@ -34,6 +31,8 @@ export function useIdentificacao(): IdentificacaoContextValue {
 
 export function IdentificacaoProvider({ children }: { children: ReactNode }) {
   const [aberto, setAberto] = useState(false);
+  // Cada abertura monta uma janela nova: nenhum nome marcado, nenhum erro antigo.
+  const [abertura, setAbertura] = useState(0);
   const [acao, setAcao] = useState('');
   // Guarda a função que "preenche o vale" (Promise) de quem pediu a identificação.
   const resolverRef = useRef<((r: Responsavel | null) => void) | null>(null);
@@ -42,7 +41,6 @@ export function IdentificacaoProvider({ children }: { children: ReactNode }) {
     const resolver = resolverRef.current;
     resolverRef.current = null;
     setAberto(false);
-    if (escolhido) gravarUltimoResponsavel(escolhido.id);
     resolver?.(escolhido);
   }, []);
 
@@ -51,6 +49,7 @@ export function IdentificacaoProvider({ children }: { children: ReactNode }) {
     return new Promise<Responsavel | null>((resolve) => {
       resolverRef.current = resolve;
       setAcao(acaoSolicitada);
+      setAbertura((n) => n + 1);
       setAberto(true);
     });
   }, []);
@@ -60,7 +59,7 @@ export function IdentificacaoProvider({ children }: { children: ReactNode }) {
   return (
     <IdentificacaoContext.Provider value={valor}>
       {children}
-      <JanelaIdentificacao visivel={aberto} acao={acao} onEscolher={encerrar} onCancelar={() => encerrar(null)} />
+      <JanelaIdentificacao key={abertura} visivel={aberto} acao={acao} onEscolher={encerrar} onCancelar={() => encerrar(null)} />
     </IdentificacaoContext.Provider>
   );
 }
@@ -81,20 +80,15 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
   const estreita = width < 520; // tela dividida: menos recuo para sobrar espaço aos nomes
   const [lista, setLista] = useState<Responsavel[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [carregando, setCarregando] = useState(false);
+  const [carregando, setCarregando] = useState(true);
   const [tentativa, setTentativa] = useState(0);
   const [escolhido, setEscolhido] = useState<Responsavel | null>(null);
-  const [ultimoId, setUltimoId] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Ao abrir ou fechar a janela, nenhum nome fica marcado e nenhum envio pendente sobra.
-  useEffect(() => {
-    setEscolhido(null);
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = null;
-    };
-  }, [visivel]);
+  // Se a janela sumir no meio do caminho, nenhum envio pendente sobra.
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
 
   function escolher(r: Responsavel) {
     if (escolhido) return; // toque duplo ou em outro nome: vale o primeiro
@@ -111,10 +105,6 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
   useEffect(() => {
     if (!visivel) return;
     let ativo = true;
-    setCarregando(true);
-    setErro(null);
-    setLista(null);
-    lerUltimoResponsavel().then((id) => ativo && setUltimoId(id));
     responsaveisApi
       .listar()
       .then((r) => ativo && setLista(r))
@@ -125,37 +115,35 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
     };
   }, [visivel, tentativa]);
 
-  const ultimo = lista?.find((r) => r.id === ultimoId) ?? null;
+  function tentarDeNovo() {
+    setErro(null);
+    setCarregando(true);
+    setTentativa((t) => t + 1);
+  }
 
   return (
     <Modal visible={visivel} transparent animationType="fade" onRequestClose={cancelar} statusBarTranslucent>
       <View style={styles.fundo}>
         <View style={[styles.janela, { maxHeight: height - 48 }]} accessibilityViewIsModal>
           <ScrollView contentContainerStyle={[styles.corpo, estreita && styles.corpoEstreito]} bounces={false}>
-            <View style={styles.circuloIcone}>
-              <IconUsers size={28} color={cor.musgo} strokeWidth={1.9} />
-            </View>
-            {/* Quebra igual ao canvas; o leitor de tela lê a frase inteira (RF07). */}
-            <Text style={styles.titulo} accessibilityRole="header" accessibilityLabel={TEXTO_PERGUNTA}>
-              {estreita ? TEXTO_PERGUNTA : 'Quem vai fazer\nessa alteração?'}
-            </Text>
-            {/* A ação ("Registrar entrada"…) não aparece na tela; só o leitor de tela a fala. */}
+            {/* Só a pergunta e os nomes. A ação ("Registrar entrada"…) não aparece; o leitor de tela a fala. */}
             <Text
-              style={styles.subtitulo}
-              accessibilityLabel={`Toque no seu nome para confirmar.${acao ? ` Alteração: ${acao}.` : ''}`}
+              style={styles.titulo}
+              accessibilityRole="header"
+              accessibilityLabel={`${TEXTO_PERGUNTA}${acao ? ` Alteração: ${acao}.` : ''}`}
             >
-              {ultimo ? 'Foi você da última vez neste aparelho?' : 'Toque no seu nome para confirmar.'}
+              {estreita ? TEXTO_PERGUNTA : 'Quem vai fazer\nessa alteração?'}
             </Text>
 
             {carregando && (
-              // Três vagas do tamanho dos nomes: a janela não "pula" quando a lista chega.
+              // Vagas do tamanho dos nomes: a janela não "pula" quando a lista chega.
               <View
                 style={styles.nomes}
                 accessible
                 accessibilityLabel="Carregando os nomes"
                 accessibilityLiveRegion="polite"
               >
-                {Array.from({ length: QTD_ESPERADA }, (_, i) => (
+                {Array.from({ length: VAGAS_CARREGANDO }, (_, i) => (
                   <View key={i} style={styles.vaga}>
                     {i === 1 && <ActivityIndicator color={colors.action} />}
                   </View>
@@ -167,36 +155,16 @@ function JanelaIdentificacao({ visivel, acao, onEscolher, onCancelar }: JanelaPr
               <View style={styles.bloco}>
                 <ErrorBanner message={erro} />
                 <Text style={styles.acao}>Sem escolher um nome, nada é salvo. O que você preencheu continua na tela.</Text>
-                <Button label="Tentar de novo" onPress={() => setTentativa((t) => t + 1)} />
+                <Button label="Tentar de novo" onPress={tentarDeNovo} />
               </View>
             )}
 
             {lista !== null && lista.length === 0 && (
               <ErrorBanner message="Nenhum responsável ativo cadastrado. Avise a equipe." />
             )}
-            {lista !== null && lista.length > 0 && lista.length !== QTD_ESPERADA && (
-              <View style={styles.alerta} accessibilityRole="alert">
-                <IconAlert size={22} color={colors.ink} />
-                <Text style={styles.textoAlerta}>
-                  Atenção: eram esperados {QTD_ESPERADA} responsáveis ativos, mas há {lista.length}. Avise a equipe.
-                </Text>
-              </View>
-            )}
-
-            {!!lista?.length && ultimo && (
-              <View style={styles.blocoUltimo}>
-                <BotaoPrincipal
-                  rotulo={`Sou ${ultimo.nome}`}
-                  onPress={() => { if (!escolhido) { setEscolhido(ultimo); onEscolher(ultimo); } }}
-                  dica="Confirma que é você quem faz esta alteração"
-                />
-                <Text style={styles.outraPessoa}>Outra pessoa:</Text>
-              </View>
-            )}
-
             {!!lista?.length && (
               <View style={styles.nomes}>
-                {lista.filter((r) => r.id !== ultimo?.id).map((r) => {
+                {lista.map((r) => {
                   const marcado = escolhido?.id === r.id;
                   return (
                     <BotaoResponsavel
@@ -306,14 +274,7 @@ const styles = StyleSheet.create({
   },
   corpo: { paddingHorizontal: 40, paddingTop: 40, paddingBottom: 24, gap: 12, alignItems: 'stretch' },
   corpoEstreito: { paddingHorizontal: 20, paddingTop: 28 },
-  circuloIcone: {
-    width: 64, height: 64, borderRadius: 20, backgroundColor: cor.entrouFundo, marginBottom: 4,
-    alignItems: 'center', justifyContent: 'center', alignSelf: 'center',
-  },
   titulo: { fontFamily: fonte.tituloForte, fontSize: 30, lineHeight: 34, letterSpacing: espacamentoTitulo(30), color: cor.musgo, textAlign: 'center' },
-  subtitulo: { fontFamily: fonte.texto, fontSize: 17, color: cor.textoSecundario, textAlign: 'center' },
-  blocoUltimo: { gap: 10, marginTop: 8 },
-  outraPessoa: { fontFamily: fonte.textoSemi, fontSize: 14, color: cor.textoSecundario, textAlign: 'center', marginTop: 6 },
   acao: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted, textAlign: 'center' },
   vaga: {
     height: 58, borderRadius: canto.botao, backgroundColor: cor.esqueleto,
@@ -336,11 +297,6 @@ const styles = StyleSheet.create({
   botaoNomePressionado: { borderColor: colors.pressedBorder, backgroundColor: colors.tintSoft },
   botaoNomeEscolhido: { borderColor: colors.moss },
   textoNome: { flexShrink: 1, fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo, textAlign: 'center' },
-  alerta: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: colors.warnBg, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 16,
-  },
-  textoAlerta: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.ink },
   cancelar: { minHeight: touch, alignItems: 'center', justifyContent: 'center', borderRadius: touch / 2 },
   cancelarPressionado: { backgroundColor: colors.bg },
   textoCancelar: { fontFamily: fonte.textoSemi, fontSize: 17, color: cor.textoSecundario },

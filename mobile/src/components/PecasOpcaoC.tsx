@@ -1,6 +1,6 @@
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useEstiloEscala, usePressColor, usePressMotion } from '../hooks/usePressMotion';
 import { canto, cor, espacamentoTitulo, fonte, movimento, tamanho } from '../theme/opcaoC';
 import { useVoltar } from './BackButton';
@@ -13,7 +13,7 @@ import { Tecla } from './NumericKeypad';
  */
 
 /** Chip em pílula de 36 de altura (toque de 44 com a folga). Encolhe para 0,96 ao tocar. */
-export function Chip({ rotulo, icone, selecionado, destaque, erro, onPress, dica, rotuloAcessivel, fundo }: {
+export function Chip({ rotulo, icone, selecionado, destaque, erro, onPress, dica, rotuloAcessivel, fundo, largo }: {
   rotulo: string;
   icone?: (cor: string) => ReactNode;
   selecionado?: boolean;
@@ -25,6 +25,8 @@ export function Chip({ rotulo, icone, selecionado, destaque, erro, onPress, dica
   rotuloAcessivel?: string;
   /** Fundo quando não está selecionado (padrão: branco). */
   fundo?: string;
+  /** Divide a linha em partes iguais com os outros chips largos dela, com 44 de altura. */
+  largo?: boolean;
 }) {
   const { onPressIn, onPressOut, progresso } = usePressMotion();
   const escala = useEstiloEscala(progresso, movimento.escalaToque);
@@ -35,7 +37,8 @@ export function Chip({ rotulo, icone, selecionado, destaque, erro, onPress, dica
       onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
-      hitSlop={(tamanho.toqueMinimo - tamanho.chip) / 2}
+      hitSlop={largo ? undefined : (tamanho.toqueMinimo - tamanho.chip) / 2}
+      style={largo && styles.celulaLarga}
       accessibilityRole="button"
       accessibilityLabel={rotuloAcessivel ?? rotulo}
       accessibilityHint={dica}
@@ -44,6 +47,7 @@ export function Chip({ rotulo, icone, selecionado, destaque, erro, onPress, dica
       <Animated.View
         style={[
           styles.chip,
+          largo && styles.chipLargo,
           { backgroundColor: escuro ? cor.musgo : fundo ?? cor.superficie },
           erro && styles.chipErro,
           escala,
@@ -136,8 +140,9 @@ export function BotaoNovo({ onPress, rotuloAcessivel }: { onPress: () => void; r
 export function CampoBusca({ valor, onMudar, placeholder, rotuloAcessivel }: {
   valor: string; onMudar: (t: string) => void; placeholder: string; rotuloAcessivel?: string;
 }) {
+  const [foco, setFoco] = useState(false);
   return (
-    <View style={styles.busca}>
+    <View style={[styles.busca, foco && styles.buscaFoco]}>
       <IconSearch size={20} color={cor.textoSecundario} strokeWidth={2.2} />
       <TextInput
         value={valor}
@@ -148,12 +153,16 @@ export function CampoBusca({ valor, onMudar, placeholder, rotuloAcessivel }: {
         returnKeyType="search"
         autoCorrect={false}
         maxLength={150}
+        onFocus={() => setFoco(true)}
+        onBlur={() => setFoco(false)}
         style={styles.campoBusca}
       />
       {!!valor && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Limpar busca" onPress={() => onMudar('')} hitSlop={6} style={styles.limpar}>
-          <IconClose size={18} color={cor.textoSecundario} strokeWidth={2.4} />
-        </Pressable>
+        <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Limpar busca" onPress={() => onMudar('')} hitSlop={6} style={styles.limpar}>
+            <IconClose size={18} color={cor.textoSecundario} strokeWidth={2.4} />
+          </Pressable>
+        </Animated.View>
       )}
     </View>
   );
@@ -198,6 +207,8 @@ const styles = StyleSheet.create({
     minHeight: tamanho.chip, borderRadius: canto.pilula, paddingHorizontal: 14, paddingVertical: 6,
     flexDirection: 'row', alignItems: 'center', gap: 6,
   },
+  celulaLarga: { flex: 1 },
+  chipLargo: { minHeight: tamanho.toqueMinimo, justifyContent: 'center' },
   chipErro: { borderWidth: 2, borderColor: cor.negativo },
   textoChip: { fontFamily: fonte.textoSemi, fontSize: 15, maxWidth: 200 },
 
@@ -224,9 +235,11 @@ const styles = StyleSheet.create({
   textoNovo: { fontFamily: fonte.textoForte, fontSize: 15, color: cor.sobreEscuro },
   busca: {
     minHeight: tamanho.busca, borderRadius: canto.pilula, backgroundColor: cor.superficie,
-    flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 8,
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16, paddingRight: 6,
+    borderWidth: 2, borderColor: 'transparent',
   },
-  campoBusca: { flex: 1, minHeight: tamanho.busca, fontFamily: fonte.textoMedio, fontSize: 16, color: cor.musgo },
+  buscaFoco: { borderColor: cor.musgo },
+  campoBusca: { flex: 1, minHeight: tamanho.busca - 4, outlineStyle: 'solid', outlineWidth: 0, fontFamily: fonte.textoMedio, fontSize: 16, color: cor.musgo },
   limpar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: cor.tecla },
 
   grade: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },

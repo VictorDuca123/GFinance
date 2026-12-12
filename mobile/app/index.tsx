@@ -1,8 +1,9 @@
 import { Href, useRouter } from 'expo-router';
 import { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AvisoDesatualizado } from '../src/components/EstadosLista';
 import { IconArrowIn, IconArrowOut, IconProps } from '../src/components/icons';
 import { MenuSuperior } from '../src/components/MenuSuperior';
 import { useEstiloEscala, usePressMotion } from '../src/hooks/usePressMotion';
@@ -47,7 +48,7 @@ export default function InicioScreen() {
   // Comparação justa: do dia 1 até o mesmo dia do mês passado (ou o último dia dele, se for mais curto).
   const { inicio: inicioAnterior, fim: fimAnterior } = mesmoPeriodoDoMesAnterior(hoje);
 
-  const { data, error, reload } = useScreenData(async () => {
+  const { data, atualizando, error, reload } = useScreenData(async () => {
     const [meses, clientes, entradas, saidas, parcialAnterior] = await Promise.all([
       relatoriosApi.mensal(6),
       clientesApi.listar().catch(() => null),
@@ -78,6 +79,7 @@ export default function InicioScreen() {
       <ScrollView
         contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 12 }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={atualizando} onRefresh={reload} progressViewOffset={insets.top} tintColor={cor.musgo} colors={[cor.musgo]} />}
       >
         <View style={styles.coluna}>
           <View style={styles.topo}>
@@ -87,6 +89,7 @@ export default function InicioScreen() {
 
           <Animated.Text entering={reduzir ? undefined : FadeInUp.duration(duracao.media)} style={styles.data}>{dataPorExtenso(hoje)}</Animated.Text>
 
+          {!!error && !!data && <AvisoDesatualizado />}
           {error && !data ? (
             <View style={styles.erro} accessibilityRole="alert">
               <Text style={styles.textoErro}>{error}</Text>
@@ -209,6 +212,12 @@ function mesmoPeriodoDoMesAnterior(hojeISO: string): { inicio: string; fim: stri
   return { inicio: `${anoAnt}-${p(mesAnt)}-01`, fim: `${anoAnt}-${p(mesAnt)}-${p(Math.min(dia, ultimoDia))}` };
 }
 
+/** Valores longos ("R$ 1.330,75") diminuem para caber inteiros no bloco, em vez de terminar em reticências. */
+function tamanhoDoValor(valor: string) {
+  const t = valor.length <= 8 ? 32 : valor.length <= 10 ? 26 : valor.length <= 12 ? 22 : 18;
+  return { fontSize: t, letterSpacing: espacamentoTitulo(t) };
+}
+
 /** Bloco do bento: rótulo em cima, valor grande embaixo, ícone redondo opcional no canto. Encolhe ao tocar. */
 function Bloco({ ordem, rotulo, valor, detalhe, fundo, texto, Icone, extra, dica, onPress }: {
   ordem: number; rotulo: string; valor: string; detalhe?: string; fundo: string; texto: string;
@@ -239,7 +248,7 @@ function Bloco({ ordem, rotulo, valor, detalhe, fundo, texto, Icone, extra, dica
         </View>
         {!!detalhe && <Text style={[styles.detalheBloco, { color: texto }]} numberOfLines={2}>{detalhe}</Text>}
         <View style={styles.baseBloco}>
-          <Text style={[styles.valorBloco, { color: texto }]} numberOfLines={1} adjustsFontSizeToFit>{valor}</Text>
+          <Text style={[styles.valorBloco, tamanhoDoValor(valor), { color: texto }]} numberOfLines={1} adjustsFontSizeToFit>{valor}</Text>
         </View>
       </Animated.View>
     </Pressable>
@@ -339,10 +348,10 @@ const styles = StyleSheet.create({
   },
   detalheBloco: { fontFamily: fonte.textoMedio, fontSize: 15, marginTop: 8, opacity: 0.85 },
   baseBloco: { marginTop: 'auto' },
-  valorBloco: { fontFamily: fonte.tituloForte, fontSize: 32, letterSpacing: espacamentoTitulo(32) },
+  valorBloco: { fontFamily: fonte.tituloForte },
 
-  barras: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 32 },
-  barra: { width: 8, borderRadius: 4 },
+  barras: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 32 },
+  barra: { width: 6, borderRadius: 3 },
 
   cartaoRegistros: { backgroundColor: cor.superficie, borderRadius: canto.cartao, paddingHorizontal: 16, paddingVertical: 4 },
   vazioRegistros: { paddingVertical: 14, gap: 8, alignItems: 'flex-start' },

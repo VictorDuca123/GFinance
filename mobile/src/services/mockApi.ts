@@ -95,6 +95,7 @@ const responsaveis: Responsavel[] = [
   { id: 1, nome: 'Responsável 1' },
   { id: 2, nome: 'Responsável 2' },
   { id: 3, nome: 'Responsável 3' },
+  { id: 4, nome: 'Responsável 4' },
 ];
 
 /*

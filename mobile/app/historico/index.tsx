@@ -1,8 +1,8 @@
 import { Stack } from 'expo-router';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
+import { AvisoDesatualizado, EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
 import {
   IconArrowIn, IconArrowOut, IconClose, IconHistory, IconProps, IconSearch, IconUser,
 } from '../../src/components/icons';
@@ -44,7 +44,7 @@ export default function HistoricoScreen() {
   const [quem, setQuem] = useState<string | null>(null);
   const [responsaveis, setResponsaveis] = useState<Responsavel[]>([]);
   const {
-    itens: data, carregando: loading, erro: error, recarregar: reload,
+    itens: data, carregando: loading, atualizando, erro: error, recarregar: reload,
     carregarMais, carregandoMais, erroMais, temMais,
   } = useHistoricoPaginado();
 
@@ -99,12 +99,13 @@ export default function HistoricoScreen() {
           ))}
         </ScrollView>
       )}
+      {!!error && !!data && <AvisoDesatualizado />}
     </View>
   );
 
   let vazio: ReactNode = null;
   if (loading && !data) vazio = <Esqueleto linhas={5} />;
-  else if (error) vazio = <EstadoErro mensagem={error} onRetry={reload} />;
+  else if (error && !data) vazio = <EstadoErro mensagem={error} onRetry={reload} />;
   else if (grupos.length === 0 && !temMais) {
     vazio = temFiltro ? (
       <EstadoVazio
@@ -127,8 +128,10 @@ export default function HistoricoScreen() {
         sections={vazio ? [] : grupos}
         keyExtractor={(a) => String(a.id)}
         stickySectionHeadersEnabled={false}
-        refreshing={loading && !!data}
-        onRefresh={reload}
+        refreshControl={(
+          <RefreshControl refreshing={atualizando} onRefresh={reload} progressViewOffset={insets.top} tintColor={cor.musgo} colors={[cor.musgo]} />
+        )}
+        keyboardDismissMode="on-drag"
         ListHeaderComponent={cabecalho}
         ListEmptyComponent={vazio ? <>{vazio}</> : undefined}
         contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}

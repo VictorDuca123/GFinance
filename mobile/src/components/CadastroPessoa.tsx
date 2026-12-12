@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useBarraDeStatusEscura } from '../hooks/useBarraDeStatusEscura';
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cor, fonte } from '../theme/opcaoC';
@@ -72,13 +72,14 @@ export function CadastroPessoa(p: Props) {
   const nomeInicial = p.inicial?.nome;
   const obsInicial = p.inicial?.outrasInformacoes;
   const valorInicial = p.inicial?.totalAReceber;
-  useEffect(() => {
-    if (nomeInicial !== undefined) {
-      setNome(nomeInicial);
-      setObs(obsInicial ?? '');
-      setValorTxt(valorParaTexto(valorInicial));
-    }
-  }, [nomeInicial, obsInicial, valorInicial]);
+  const chaveInicial = nomeInicial === undefined ? null : JSON.stringify([nomeInicial, obsInicial, valorInicial]);
+  const [chavePreenchida, setChavePreenchida] = useState(chaveInicial);
+  if (nomeInicial !== undefined && chaveInicial !== chavePreenchida) {
+    setChavePreenchida(chaveInicial);
+    setNome(nomeInicial);
+    setObs(obsInicial ?? '');
+    setValorTxt(valorParaTexto(valorInicial));
+  }
 
   const nomeLimpo = nome.trim();
   const erroNome = (tocouNome && !nomeLimpo ? 'Informe o nome.' : null) ?? errosServidor.nome ?? null; // RF01

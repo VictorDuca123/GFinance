@@ -2,6 +2,9 @@ import { Easing } from 'react-native-reanimated';
 
 export const curva = Easing.bezier(0.2, 0.8, 0.2, 1);
 
+/** Começa e termina devagar: para o que já está na tela e muda de lugar (ex.: a lista ao buscar). */
+export const curvaSuave = Easing.bezier(0.4, 0, 0.2, 1);
+
 export const duracao = {
   curta: 160,
   media: 240,

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Periodo } from '../types';
 import { Button } from './Button';
 import { CampoData } from './MiniCalendario';
@@ -15,6 +15,7 @@ interface Props {
  * O erro aparece junto do campo que precisa ser corrigido.
  */
 export function PeriodFilter({ obrigatorio = false, textoBotao = 'Filtrar', onApply }: Props) {
+  const estreita = useWindowDimensions().width < 600; // os botões descem para uma linha só deles
   const [inicio, setInicio] = useState(''); // aaaa-mm-dd ou ''
   const [fim, setFim] = useState('');
   const [erroInicio, setErroInicio] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export function PeriodFilter({ obrigatorio = false, textoBotao = 'Filtrar', onAp
         <CampoData rotulo="Data final" valor={fim} onChange={(d) => { setFim(d); setErroFim(null); }} erro={erroFim} />
       </View>
       {/* Alinhado com os campos: rótulo de ~21 dp + 8 dp de espaço acima deles. */}
-      <View style={styles.botoes}>
+      <View style={[styles.botoes, estreita && styles.botoesEmbaixo]}>
         <Button label={textoBotao} onPress={aplicar} compact />
         {!obrigatorio && <Button label="Limpar" variant="ghost" onPress={limpar} compact />}
       </View>
@@ -59,4 +60,5 @@ const styles = StyleSheet.create({
   linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 16 },
   campo: { flexGrow: 1, flexBasis: 200 },
   botoes: { flexDirection: 'row', gap: 12, paddingTop: 31 },
+  botoesEmbaixo: { paddingTop: 0, width: '100%' },
 });

@@ -1,7 +1,7 @@
 import { ReactNode, useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
-  cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
+  cancelAnimation, Easing, FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
@@ -45,8 +45,10 @@ interface EstadoProps {
 
 function Estado({ Icone, tom, titulo, texto, acao }: EstadoProps) {
   const vermelho = tom === 'vermelho';
+  const reduzir = useReduceMotion();
   return (
-    <View style={styles.estado} accessibilityLiveRegion="polite">
+    // Entra depois que os cartões da lista terminam de sair, para os dois não se misturarem.
+    <Animated.View entering={reduzir ? undefined : FadeIn.delay(140).duration(260)} style={styles.estado} accessibilityLiveRegion="polite">
       <View style={[styles.quadroIcone, { backgroundColor: vermelho ? cor.saiuFundo : cor.entrouFundo }]}>
         <Icone size={44} color={vermelho ? cor.saiuTexto : cor.musgo} strokeWidth={1.9} />
       </View>
@@ -57,7 +59,7 @@ function Estado({ Icone, tom, titulo, texto, acao }: EstadoProps) {
           <BotaoPrincipal rotulo={acao.rotulo} onPress={acao.onPress} />
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -80,7 +82,23 @@ export function EstadoErro({ mensagem, onRetry }: { mensagem: string; onRetry: (
   );
 }
 
+/** A atualização falhou, mas há dados de antes na tela: avisa em vez de deixar parecer que está tudo em dia. */
+export function AvisoDesatualizado() {
+  return (
+    <View style={styles.desatualizado} accessible accessibilityRole="alert">
+      <IconWifiOff size={18} color={cor.receberTexto} strokeWidth={2.2} />
+      <Text style={styles.textoDesatualizado}>Não foi possível atualizar. Estes são os últimos dados carregados.</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  desatualizado: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 16,
+    borderRadius: canto.tecla, backgroundColor: cor.receberFundo,
+  },
+  textoDesatualizado: { flex: 1, fontFamily: fonte.textoMedio, fontSize: 14, lineHeight: 19, color: cor.receberTexto },
+
   esqueleto: { gap: 12, paddingTop: 4 },
   blocoEsqueleto: { borderRadius: canto.cartao, backgroundColor: cor.esqueleto },
 

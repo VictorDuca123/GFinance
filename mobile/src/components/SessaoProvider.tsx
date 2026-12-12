@@ -31,6 +31,8 @@ type Estado =
 interface SessaoContexto {
   /** Usuário que entrou (só na memória). */
   usuario: string | null;
+  /** Quantas vezes alguém entrou desde que o app abriu: as telas buscam os dados de novo quando muda. */
+  acessos: number;
   /** POST /api/auth/logout e volta ao login. */
   sair: () => Promise<void>;
   /** Face ID ao abrir o app (só no celular com trava). `alternar` liga (pedindo o Face ID) ou desliga. */
@@ -50,6 +52,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   // Celular: app travado esperando o Face ID (por cima de tudo, inclusive do login).
   const [travado, setTravado] = useState(false);
   const [pedindo, setPedindo] = useState(false);
+  const [acessos, setAcessos] = useState(0);
   const estadoRef = useRef(estado);
   useEffect(() => { estadoRef.current = estado; }, [estado]);
   const pedindoRef = useRef(false);
@@ -179,6 +182,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   /** Depois do login no celular: pergunta uma vez se a pessoa quer usar o Face ID nos próximos acessos. */
   const entrou = useCallback((usuario: string) => {
     setEstado({ fase: 'dentro', usuario, expirou: false });
+    setAcessos((n) => n + 1);
     if (!USA_TOKEN_DE_APARELHO || !temTrava || preferenciaRef.current !== null) return;
     Alert.alert(
       'Usar Face ID nos próximos acessos?',
@@ -193,17 +197,25 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   const valor = useMemo<SessaoContexto>(
     () => ({
       usuario: estado.fase === 'dentro' ? estado.usuario : null,
+      acessos,
       sair,
       faceId: { disponivel: USA_TOKEN_DE_APARELHO && temTrava, ativo: preferencia !== 'nao', alternar: alternarFaceId },
     }),
-    [estado, sair, temTrava, preferencia, alternarFaceId],
+    [estado, acessos, sair, temTrava, preferencia, alternarFaceId],
   );
 
   return (
     <Contexto.Provider value={valor}>
-      {/* O app fica montado por baixo; com o login visível, o leitor de tela não o enxerga. */}
-      <View style={styles.app} importantForAccessibility={loginVisivel || travado ? 'no-hide-descendants' : 'auto'}>
-        {children}
+      {/*
+        As telas só existem com alguém dentro: antes do login elas buscariam dados sem sessão e ficariam com erro.
+        Se a sessão expira, continuam montadas por baixo do login; aí o leitor de tela não as enxerga.
+      */}
+      <View
+        style={styles.app}
+        importantForAccessibility={loginVisivel || travado ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={loginVisivel || travado}
+      >
+        {estado.fase === 'dentro' && children}
       </View>
       {estado.fase === 'verificando' && !travado && (
         <View style={StyleSheet.absoluteFill} accessible accessibilityLabel="Verificando o acesso" accessibilityLiveRegion="polite">

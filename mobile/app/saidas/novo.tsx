@@ -180,7 +180,6 @@ function NovaSaidaScreen() {
       chips={(
         <>
           <FornecedorPicker
-            aparencia="chip"
             controle={listaDeFornecedores}
             selecionado={fornecedor}
             onSelect={(f) => { setFornecedor(f); limparErro('fornecedor'); }}

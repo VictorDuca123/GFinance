@@ -61,8 +61,13 @@ export function BarraDeAbas() {
     }
   }, [aberto, reduzir, progresso]);
 
-  // Fecha o leque ao trocar de tela e com o "voltar" do Android.
-  useEffect(() => { setAberto(false); }, [caminho]);
+  // Fecha o leque ao trocar de tela (ajuste durante o desenho, sem um quadro com o leque ainda aberto).
+  const [caminhoAnterior, setCaminhoAnterior] = useState(caminho);
+  if (caminho !== caminhoAnterior) {
+    setCaminhoAnterior(caminho);
+    setAberto(false);
+  }
+  // E com o "voltar" do Android.
   useEffect(() => {
     if (!aberto) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { setAberto(false); return true; });

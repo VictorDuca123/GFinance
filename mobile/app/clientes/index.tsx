@@ -1,10 +1,11 @@
 import { Href, Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
+import { AvisoDesatualizado, EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
 import { IconPlus } from '../../src/components/icons';
+import { ListaSuave } from '../../src/components/ListaSuave';
 import { BotaoNovo, CampoBusca, Chip } from '../../src/components/PecasOpcaoC';
 import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
 import { useDebounce } from '../../src/hooks/useDebounce';
@@ -13,13 +14,14 @@ import { useScreenData } from '../../src/hooks/useScreenData';
 import { clientesApi } from '../../src/services/api';
 import { canto, cor, espacamentoTitulo, fonte, movimento } from '../../src/theme/opcaoC';
 import { Cliente } from '../../src/types';
+import { filtrarPorNome } from '../../src/utils/busca';
 import { formatCurrency, formatCurrencyCurto } from '../../src/utils/format';
 
 /*
  * Clientes (novo visual): título grande, busca de 48, chips "Todos / Devendo / Em dia" com as contagens
  * e cartões coloridos (amarelo = falta pagar, verde = em dia). Mantém tudo o que havia antes:
  * busca pelo nome, filtro de quem deve, total pendente, "Novo cliente", puxar para atualizar e os estados vazios.
- * A busca continua no servidor; o filtro Devendo / Em dia é feito sobre a lista que voltou (para mostrar as contagens).
+ * A lista vem inteira do servidor; a busca e o filtro Devendo / Em dia são feitos no aparelho, na hora.
  */
 
 type Filtro = 'todos' | 'devendo' | 'emDia';
@@ -32,11 +34,11 @@ export default function ClientesScreen() {
 
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
-  const termo = useDebounce(busca);
+  const termo = useDebounce(busca, 160);
 
-  const { data, loading, error, reload } = useScreenData(() => clientesApi.listar({ busca: termo }), [termo]);
+  const { data, loading, atualizando, error, reload } = useScreenData(() => clientesApi.listar(), []);
 
-  const todos = data?.itens ?? [];
+  const todos = filtrarPorNome(data?.itens ?? [], termo);
   const devendo = todos.filter((c) => c.valorPendente > 0);
   const emDia = todos.filter((c) => c.valorPendente <= 0);
   const lista = filtro === 'devendo' ? devendo : filtro === 'emDia' ? emDia : todos;
@@ -69,6 +71,7 @@ export default function ClientesScreen() {
         <Chip rotulo={data ? `Devendo ${devendo.length}` : 'Devendo'} selecionado={filtro === 'devendo'} onPress={() => setFiltro('devendo')} />
         <Chip rotulo={data ? `Em dia ${emDia.length}` : 'Em dia'} selecionado={filtro === 'emDia'} onPress={() => setFiltro('emDia')} />
       </View>
+      {!!error && !!data && <AvisoDesatualizado />}
     </View>
   );
 
@@ -98,18 +101,15 @@ export default function ClientesScreen() {
   return (
     <View style={styles.tela}>
       <Stack.Screen options={{ title: 'Clientes' }} />
-      <FlatList
-        data={vazio ? [] : lista}
-        keyExtractor={(c) => String(c.id)}
-        ListHeaderComponent={cabecalho}
-        ListEmptyComponent={vazio ?? undefined}
-        contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 12 }]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        // Puxar para baixo atualiza; o mesmo indicador aparece enquanto a busca nova carrega.
-        refreshing={loading && !!data}
-        onRefresh={reload}
-        renderItem={({ item }) => <CartaoCliente cliente={item} onPress={() => abrir(item)} />}
+      <ListaSuave
+        itens={lista}
+        vazio={vazio}
+        cabecalho={cabecalho}
+        atualizando={atualizando}
+        onAtualizar={reload}
+        recuoIndicador={insets.top}
+        estiloConteudo={[styles.conteudo, { paddingTop: insets.top + 12 }]}
+        renderizar={(item) => <CartaoCliente cliente={item} onPress={() => abrir(item)} />}
       />
     </View>
   );

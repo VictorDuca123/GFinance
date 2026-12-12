@@ -1,10 +1,11 @@
 import { Href, Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
+import { AvisoDesatualizado, EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
 import { IconChevronRight, IconPlus } from '../../src/components/icons';
+import { ListaSuave } from '../../src/components/ListaSuave';
 import { BotaoVoltar, CampoBusca } from '../../src/components/PecasOpcaoC';
 import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
 import { useDebounce } from '../../src/hooks/useDebounce';
@@ -15,12 +16,13 @@ import { clientesApi } from '../../src/services/api';
 import { cascata, duracao, mola } from '../../src/theme/motion';
 import { canto, cor, espacamentoTitulo, fonte, movimento } from '../../src/theme/opcaoC';
 import { Cliente } from '../../src/types';
+import { filtrarPorNome } from '../../src/utils/busca';
 import { formatCurrency, formatCurrencyCurto } from '../../src/utils/format';
 import { vibrar } from '../../src/utils/vibrar';
 
 /*
  * Registrar entrada, passo 1: escolher o cliente.
- * Busca no servidor; os cartões entram em cascata. Tocar num cliente abre o passo 2 (valor).
+ * Os cartões entram em cascata só na primeira vez; ao buscar (no aparelho), a lista muda com calma. Tocar num cliente abre o passo 2 (valor).
  */
 
 const LARGURA_MAXIMA = 720;
@@ -34,13 +36,16 @@ export default function EscolherClienteDaEntrada() {
   useBarraDeStatusEscura();
 
   const [busca, setBusca] = useState('');
-  const termo = useDebounce(busca);
-  const { data, loading, error, reload } = useScreenData(() => clientesApi.listar({ busca: termo }), [termo]);
-  const lista = data?.itens ?? [];
+  const termo = useDebounce(busca, 160);
+  // Depois da primeira letra digitada, a cascata não volta mais: ela fazia os cartões saltarem a cada busca.
+  const [jaBuscou, setJaBuscou] = useState(false);
+  const mudarBusca = (t: string) => { setBusca(t); setJaBuscou(true); };
+  const { data, loading, atualizando, error, reload } = useScreenData(() => clientesApi.listar(), []);
+  const lista = filtrarPorNome(data?.itens ?? [], termo);
 
   function escolher(c: Cliente) {
     vibrar.leve();
-    router.push({ pathname: '/recebimentos/valor', params: { clienteId: String(c.id), deLista: '1' } } as Href);
+    router.push({ pathname: '/recebimentos/valor', params: { clienteId: String(c.id) } } as Href);
   }
   const novoCliente = () => router.push('/clientes/novo' as Href);
 
@@ -56,8 +61,9 @@ export default function EscolherClienteDaEntrada() {
         <Text style={styles.titulo} accessibilityRole="header">Quem está pagando?</Text>
       </Animated.View>
       <Animated.View entering={reduzir ? undefined : FadeInDown.delay(cascata).duration(duracao.longa)}>
-        <CampoBusca valor={busca} onMudar={setBusca} placeholder="Buscar cliente" rotuloAcessivel="Buscar cliente pelo nome" />
+        <CampoBusca valor={busca} onMudar={mudarBusca} placeholder="Buscar cliente" rotuloAcessivel="Buscar cliente pelo nome" />
       </Animated.View>
+      {!!error && !!data && <AvisoDesatualizado />}
     </View>
   );
 
@@ -79,31 +85,24 @@ export default function EscolherClienteDaEntrada() {
   return (
     <View style={styles.tela}>
       <Stack.Screen options={{ title: 'Entrada' }} />
-      <FlatList
-        data={vazio ? [] : lista}
-        keyExtractor={(c) => String(c.id)}
-        ListHeaderComponent={cabecalho}
-        ListEmptyComponent={vazio ?? undefined}
-        contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32 }]}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        showsVerticalScrollIndicator={false}
-        refreshing={loading && !!data}
-        onRefresh={reload}
-        renderItem={({ item, index }) => (
-          <Animated.View
-            entering={reduzir ? undefined
-              : FadeInDown.delay(2 * cascata + Math.min(index, MAX_CASCATA) * (cascata * 0.7))
-                .springify().damping(mola.damping + 3).stiffness(mola.stiffness)}
-            layout={reduzir ? undefined : LinearTransition.springify().damping(mola.damping + 5)}
-          >
-            <CartaoEscolha cliente={item} onPress={() => escolher(item)} />
-          </Animated.View>
-        )}
+      <ListaSuave
+        itens={lista}
+        vazio={vazio}
+        cabecalho={cabecalho}
+        atualizando={atualizando}
+        onAtualizar={reload}
+        recuoIndicador={insets.top}
+        estiloConteudo={[styles.conteudo, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32 }]}
+        entrada={jaBuscou ? undefined : cascataInicial}
+        renderizar={(item) => <CartaoEscolha cliente={item} onPress={() => escolher(item)} />}
       />
     </View>
   );
 }
+
+const cascataInicial = (indice: number) => FadeInDown
+  .delay(2 * cascata + Math.min(indice, MAX_CASCATA) * (cascata * 0.7))
+  .springify().damping(mola.damping + 3).stiffness(mola.stiffness);
 
 /** Iniciais do nome para o círculo (ex.: "Maria Souza" -> "MS"). */
 function iniciais(nome: string) {

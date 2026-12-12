@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import { AbasValor } from '../../src/components/AbasValor';
 import { useVoltar } from '../../src/components/BackButton';
-import { IconCash, IconPix, IconUser } from '../../src/components/icons';
-import { CampoData } from '../../src/components/MiniCalendario';
+import { IconCash, IconPix } from '../../src/components/icons';
+import { CampoData, ontemISO } from '../../src/components/MiniCalendario';
 import { aplicarTecla, Tecla } from '../../src/components/NumericKeypad';
 import { Chip } from '../../src/components/PecasOpcaoC';
 import { FaseEnvio, SaveConfirmation } from '../../src/components/SaveConfirmation';
@@ -24,6 +24,7 @@ import { formatCurrency, formatCurrencyCurto, parseMoney, quandoFoi, todayISO } 
 /*
  * Registrar entrada, passo 2 (o passo 1 é a lista de clientes em recebimentos/novo).
  * Abas "Entrada" e "Pendente": cada uma tem o seu valor, digitado no mesmo teclado.
+ * A data é Hoje ou Ontem com um toque; outro dia, pelo calendário no topo.
  * Pix ou dinheiro é opcional (tocar de novo desmarca). Sem observação.
  */
 
@@ -69,14 +70,16 @@ function ValorDaEntradaScreen() {
   const router = useRouter();
   const { consumirResponsavel } = useResponsavelDaOperacao('Registrar entrada');
   const idempotencia = useChaveIdempotencia();
-  // deLista = veio do passo 1: trocar de cliente é só voltar para a lista.
-  const { clienteId, deLista } = useLocalSearchParams<{ clienteId?: string; deLista?: string }>();
+  // Trocar de cliente é voltar para a lista (passo 1).
+  const { clienteId } = useLocalSearchParams<{ clienteId?: string }>();
 
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [campo, setCampo] = useState<Campo>('recebido');
   const [valorTxt, setValorTxt] = useState('');
   const [pendenteTxt, setPendenteTxt] = useState('');
   const [tocouValor, setTocouValor] = useState(false);
+  const hoje = todayISO();
+  const ontem = ontemISO();
   const [dataISO, setDataISO] = useState(todayISO()); // aaaa-mm-dd, como vai para a API
   // Pix ou dinheiro: só para registro e opcional. Tocar de novo na escolhida desmarca.
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento | null>(null);
@@ -114,12 +117,6 @@ function ValorDaEntradaScreen() {
       .catch((e) => setErroCliente(e instanceof Error ? e.message : 'Não foi possível carregar o cliente.'));
   }, [clienteId]);
 
-  // Trocar de cliente: volta para a lista (passo 1).
-  function trocarCliente() {
-    if (deLista && router.canGoBack()) router.back();
-    else router.replace('/recebimentos/novo' as Href);
-  }
-
   const pendenteAtual = cliente?.valorPendente ?? 0;
 
   // Os dois mostradores são independentes e começam em zero:
@@ -138,7 +135,8 @@ function ValorDaEntradaScreen() {
   // O erro só acende depois que a pessoa mexeu no teclado e apagou tudo (os dois em zero).
   const faltaValor = tocouValor && !algumValor && !/^0(,0?)?$/.test(campo === 'recebido' ? valorTxt : pendenteTxt);
   const motivoDesabilitado = podeSalvar ? null
-    : !cliente ? 'Carregando o cliente...'
+    : erroCliente || !clienteId ? 'Volte e escolha o cliente de novo.'
+    : !cliente ? 'Carregando o cliente…'
     : 'Para salvar, informe o valor da entrada ou o pendente.';
 
   function tecla(t: Tecla) {
@@ -216,7 +214,7 @@ function ValorDaEntradaScreen() {
   let resumo = null;
   if (pendenteDepois !== null) {
     resumo = pendenteDepois === 0
-      ? <LinhaResumo rotuloAcessivel={`Depois de salvar, ${nomeCliente} fica em dia`}>{nomeCliente} fica <Text style={estiloResumoForte}>em dia</Text></LinhaResumo>
+      ? <LinhaResumo rotuloAcessivel={`Depois de salvar, ${nomeCliente} fica em dia`}>Depois disso, fica <Text style={estiloResumoForte}>em dia</Text></LinhaResumo>
       : (
         <LinhaResumo rotuloAcessivel={`Depois de salvar, fica faltando ${formatCurrency(pendenteDepois)}`}>
           Depois disso, fica faltando <Text style={estiloResumoForte}>{formatCurrencyCurto(pendenteDepois)}</Text>
@@ -229,7 +227,7 @@ function ValorDaEntradaScreen() {
           Hoje deve <Text style={estiloResumoForte}>{formatCurrencyCurto(pendenteAtual)}</Text>
         </LinhaResumo>
       )
-      : <LinhaResumo rotuloAcessivel={`${nomeCliente} está em dia`}>{nomeCliente} está <Text style={estiloResumoForte}>em dia</Text></LinhaResumo>;
+      : <LinhaResumo rotuloAcessivel={`${nomeCliente} está em dia`}>Hoje está <Text style={estiloResumoForte}>em dia</Text></LinhaResumo>;
   }
 
   const emPendente = campo === 'pendente';
@@ -256,32 +254,25 @@ function ValorDaEntradaScreen() {
         />
       )}
       chaveValor={campo}
-      rotuloValor={emPendente ? `${nomeCliente} fica devendo` : `${nomeCliente} vai pagar`}
+      rotuloValor={!cliente ? 'Valor' : emPendente ? `${nomeCliente} fica devendo` : `${nomeCliente} vai pagar`}
       valorTxt={emPendente ? pendenteTxt : valorTxt}
       erroValor={faltaValor ? 'Informe o valor da entrada ou o pendente.' : errosServidor.valor}
+      direita={<CampoData aparencia="icone" rotulo="Data" valor={dataISO} onChange={escolherData} erro={errosServidor.data} />}
+      chipsLargos
       chips={(
         <>
-          <Chip
-            rotulo={cliente?.nome ?? 'Cliente'}
-            rotuloAcessivel={cliente ? `Cliente: ${cliente.nome}. Toque para trocar` : 'Trocar cliente'}
-            dica="Volta para a lista de clientes"
-            icone={(c) => <IconUser size={16} color={c} strokeWidth={2.2} />}
-            erro={!!errosServidor.cliente}
-            onPress={trocarCliente}
-          />
-          <CampoData aparencia="chip" rotulo="Data" valor={dataISO} onChange={escolherData} erro={errosServidor.data} />
+          <Chip largo rotulo="Hoje" selecionado={dataISO === hoje} onPress={() => { vibrar.selecao(); escolherData(hoje); }} dica="Data da entrada" />
+          <Chip largo rotulo="Ontem" selecionado={dataISO === ontem} onPress={() => { vibrar.selecao(); escolherData(ontem); }} dica="Data da entrada" />
         </>
       )}
       chipsOpcionais={(
         <>
           <Chip
-            fundo={CHIP_OPCIONAL}
-            rotulo="Pix" selecionado={formaPagamento === 'pix'} onPress={() => alternarForma('pix')}
+            largo rotulo="Pix" selecionado={formaPagamento === 'pix'} onPress={() => alternarForma('pix')}
             icone={(c) => <IconPix size={16} color={c} />} dica="Forma de pagamento (opcional)"
           />
           <Chip
-            fundo={CHIP_OPCIONAL}
-            rotulo="Dinheiro" selecionado={formaPagamento === 'dinheiro'} onPress={() => alternarForma('dinheiro')}
+            largo rotulo="Dinheiro" selecionado={formaPagamento === 'dinheiro'} onPress={() => alternarForma('dinheiro')}
             icone={(c) => <IconCash size={16} color={c} />} dica="Forma de pagamento (opcional)"
           />
         </>
@@ -318,9 +309,6 @@ function ValorDaEntradaScreen() {
     />
   );
 }
-
-/** Chips opcionais: branco translúcido, um degrau abaixo dos principais. */
-const CHIP_OPCIONAL = 'rgba(255,255,255,0.6)';
 
 const styles = StyleSheet.create({
   erro: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.negativo, textAlign: 'center' },

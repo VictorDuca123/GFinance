@@ -156,7 +156,7 @@ export function TelaExclusao(p: Props) {
         ) : p.carregando || !p.nome ? (
           <View style={[styles.folha, styles.folhaVazia]} accessible accessibilityLabel="Carregando os dados" />
         ) : (
-          <View style={styles.folha}>
+          <View style={[styles.folha, width < 600 && styles.folhaEstreita]}>
             <View style={styles.aviso} accessible accessibilityRole="alert">
               <IconWarning size={26} color={colors.error} strokeWidth={2.2} />
               <View style={styles.textosAviso}>
@@ -286,6 +286,7 @@ const styles = StyleSheet.create({
     gap: 22,
     ...shadow.sheet,
   },
+  folhaEstreita: { paddingVertical: 20, paddingHorizontal: 18, gap: 18 },
   folhaVazia: { height: 420, backgroundColor: colors.skeleton },
 
   aviso: {

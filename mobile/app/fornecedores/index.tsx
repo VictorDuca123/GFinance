@@ -1,10 +1,11 @@
 import { Href, Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
+import { AvisoDesatualizado, EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
 import { IconPackage, IconPlus } from '../../src/components/icons';
+import { ListaSuave } from '../../src/components/ListaSuave';
 import { BotaoNovo, CampoBusca, Chip } from '../../src/components/PecasOpcaoC';
 import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
 import { useDebounce } from '../../src/hooks/useDebounce';
@@ -13,6 +14,7 @@ import { useScreenData } from '../../src/hooks/useScreenData';
 import { fornecedoresApi, relatoriosApi } from '../../src/services/api';
 import { canto, cor, espacamentoTitulo, fonte, movimento } from '../../src/theme/opcaoC';
 import { Fornecedor } from '../../src/types';
+import { filtrarPorNome } from '../../src/utils/busca';
 import { formatCurrency, formatCurrencyCurto, todayISO } from '../../src/utils/format';
 import { NOMES_MESES } from '../../src/utils/relatorio';
 
@@ -32,14 +34,15 @@ export default function PagamentosScreen() {
 
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
-  const termo = useDebounce(busca);
-  const { data, loading, error, reload } = useScreenData(() => fornecedoresApi.listar(termo), [termo]);
+  const termo = useDebounce(busca, 160);
+  // A lista vem inteira do servidor; a busca é feita no aparelho, na hora.
+  const { data, loading, atualizando, error, reload } = useScreenData(() => fornecedoresApi.listar(), []);
   const mes = useScreenData(() => {
     const hoje = todayISO();
     return relatoriosApi.periodo(`${hoje.slice(0, 7)}-01`, hoje);
   }, []);
 
-  const todos = data ?? [];
+  const todos = filtrarPorNome(data ?? [], termo);
   const comPagamento = todos.filter((f) => f.totalPago > 0);
   const semPagamento = todos.filter((f) => f.totalPago <= 0);
   const lista = filtro === 'com' ? comPagamento : filtro === 'sem' ? semPagamento : todos;
@@ -73,6 +76,7 @@ export default function PagamentosScreen() {
         <Chip rotulo={data ? `Com pagamentos ${comPagamento.length}` : 'Com pagamentos'} selecionado={filtro === 'com'} onPress={() => setFiltro('com')} />
         <Chip rotulo={data ? `Sem pagamentos ${semPagamento.length}` : 'Sem pagamentos'} selecionado={filtro === 'sem'} onPress={() => setFiltro('sem')} />
       </View>
+      {!!error && !!data && <AvisoDesatualizado />}
     </View>
   );
 
@@ -107,17 +111,15 @@ export default function PagamentosScreen() {
   return (
     <View style={styles.tela}>
       <Stack.Screen options={{ headerShown: false, title: 'Pagamentos' }} />
-      <FlatList
-        data={vazio ? [] : lista}
-        keyExtractor={(f) => String(f.id)}
-        ListHeaderComponent={cabecalho}
-        ListEmptyComponent={vazio ?? undefined}
-        contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 12 }]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        refreshing={loading && !!data}
-        onRefresh={recarregar}
-        renderItem={({ item }) => <CartaoFornecedor fornecedor={item} onPress={() => abrir(item)} />}
+      <ListaSuave
+        itens={lista}
+        vazio={vazio}
+        cabecalho={cabecalho}
+        atualizando={atualizando}
+        onAtualizar={recarregar}
+        recuoIndicador={insets.top}
+        estiloConteudo={[styles.conteudo, { paddingTop: insets.top + 12 }]}
+        renderizar={(item) => <CartaoFornecedor fornecedor={item} onPress={() => abrir(item)} />}
       />
     </View>
   );

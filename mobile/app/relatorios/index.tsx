@@ -1,5 +1,5 @@
-import { Stack } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -98,7 +98,11 @@ export default function RelatoriosScreen() {
   const [erroPdf, setErroPdf] = useState<string | null>(null);
   const ultimaRequisicao = useRef(0);
 
+  // O que está na tela agora, para refazer a conta ao voltar para ela.
+  const naTela = useRef<{ periodo: PeriodoFechado; atalho: AtalhoPeriodo | null } | null>(null);
+
   const gerar = useCallback(async (p: PeriodoFechado, atalho: AtalhoPeriodo | null) => {
+    naTela.current = { periodo: p, atalho };
     const id = ++ultimaRequisicao.current;
     setPeriodo(p);
     setCarregando(true);
@@ -134,18 +138,22 @@ export default function RelatoriosScreen() {
   }, []);
 
   const carregarGrafico = useCallback(async () => {
-    setGrafico({ estado: 'carregando' });
+    // Com o gráfico já na tela, a atualização é silenciosa (sem voltar ao bloco cinza).
+    setGrafico((g) => (g.estado === 'ok' ? g : { estado: 'carregando' }));
     try {
       setGrafico({ estado: 'ok', meses: mesesDoGrafico(await relatoriosApi.mensal(6)) });
     } catch {
-      setGrafico({ estado: 'erro' });
+      setGrafico((g) => (g.estado === 'ok' ? g : { estado: 'erro' }));
     }
   }, []);
 
-  useEffect(() => {
-    gerar(periodoDoAtalho('este_mes'), 'este_mes');
+  // Ao abrir e ao voltar para a tela: um registro feito pelo "+" já aparece nos números.
+  useFocusEffect(useCallback(() => {
+    const { periodo: p, atalho } = naTela.current ?? { periodo: null, atalho: 'este_mes' as const };
+    if (atalho) gerar(periodoDoAtalho(atalho), atalho);
+    else if (p) gerar(p, null);
     carregarGrafico();
-  }, [gerar, carregarGrafico]);
+  }, [gerar, carregarGrafico]));
 
   function escolher(nova: Exclude<Opcao, 'mes'>) {
     setOpcao(nova);
@@ -414,7 +422,11 @@ function BlocoPequeno({ rotulo, valor, detalhe, fundo, texto }: {
 }) {
   const reduzir = useReduceMotion();
   const rolando = useNumeroRolando(valor, reduzir, true);
-  const mostrado = valor === null ? '—' : formatCurrencyCurto(rolando ?? valor).replace(/^R\$\s?/, '');
+  const semCifrao = (v: number) => formatCurrencyCurto(v).replace(/^R\$\s?/, '');
+  const mostrado = valor === null ? '—' : semCifrao(rolando ?? valor);
+  // Tamanho pelo valor final (não pelo que está rolando), para o número longo caber inteiro e não mudar no caminho.
+  const letras = valor === null ? 1 : semCifrao(valor).length;
+  const fontSize = letras <= 5 ? 30 : letras <= 7 ? 23 : letras <= 9 ? 18 : 15;
   return (
     <View
       style={[styles.blocoPequeno, { backgroundColor: fundo }]}
@@ -422,7 +434,7 @@ function BlocoPequeno({ rotulo, valor, detalhe, fundo, texto }: {
       accessibilityLabel={`${rotulo}: ${valor === null ? 'indisponível' : formatCurrency(valor)}${detalhe ? `, ${detalhe}` : ''}`}
     >
       <Text style={[styles.rotuloPequeno, { color: texto }]} numberOfLines={1}>{rotulo}</Text>
-      <Text style={[styles.valorPequeno, { color: texto }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{mostrado}</Text>
+      <Text style={[styles.valorPequeno, { color: texto, fontSize, letterSpacing: espacamentoTitulo(fontSize) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{mostrado}</Text>
       {!!detalhe && <Text style={[styles.detalhePequeno, { color: texto }]} numberOfLines={1}>{detalhe}</Text>}
     </View>
   );
@@ -493,7 +505,7 @@ const styles = StyleSheet.create({
   blocoEsqueleto: { flex: 1, height: 110, borderRadius: canto.cartao, backgroundColor: cor.esqueleto, marginTop: 12 },
   blocoPequeno: { flex: 1, borderRadius: canto.cartao, paddingVertical: 14, paddingHorizontal: 14, gap: 2, minHeight: 110 },
   rotuloPequeno: { fontFamily: fonte.textoSemi, fontSize: 15 },
-  valorPequeno: { fontFamily: fonte.tituloForte, fontSize: 30, letterSpacing: espacamentoTitulo(30), fontVariant: ['tabular-nums'] },
+  valorPequeno: { fontFamily: fonte.tituloForte, lineHeight: 38, fontVariant: ['tabular-nums'] },
   detalhePequeno: { fontFamily: fonte.textoMedio, fontSize: 13, opacity: 0.8 },
 
   cartaoGrafico: { backgroundColor: cor.superficie, borderRadius: canto.bloco, paddingVertical: 18, paddingHorizontal: 18, gap: 12 },

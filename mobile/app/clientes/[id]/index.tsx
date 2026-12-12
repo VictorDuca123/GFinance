@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EstadoErro, Esqueleto } from '../../../src/components/EstadosLista';
+import { AvisoDesatualizado, EstadoErro, Esqueleto } from '../../../src/components/EstadosLista';
 import { IconArrowIn } from '../../../src/components/icons';
 import { BotaoPrincipal, BotaoVoltar } from '../../../src/components/PecasOpcaoC';
 import { useBarraDeStatusEscura } from '../../../src/hooks/useBarraDeStatusEscura';
@@ -28,7 +28,7 @@ export default function ClienteDetalheScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const clienteId = Number(id);
 
-  const { data, loading, error, reload } = useScreenData(async () => {
+  const { data, atualizando, error, reload } = useScreenData(async () => {
     const [cliente, recebimentos, pedidos] = await Promise.all([
       clientesApi.obter(clienteId),
       recebimentosApi.listar({ clienteId }),
@@ -48,7 +48,7 @@ export default function ClienteDetalheScreen() {
       <ScrollView
         contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={reload} />}
+        refreshControl={<RefreshControl refreshing={atualizando} onRefresh={reload} progressViewOffset={insets.top} tintColor={cor.musgo} colors={[cor.musgo]} />}
       >
         <View style={styles.topo}>
           <BotaoVoltar />
@@ -69,10 +69,11 @@ export default function ClienteDetalheScreen() {
               {!!data.cliente.outrasInformacoes && <Text style={styles.subtitulo}>{data.cliente.outrasInformacoes}</Text>}
             </View>
 
+            {!!error && <AvisoDesatualizado />}
             <BlocoSaldo cliente={data.cliente} />
 
             <BotaoPrincipal
-              rotulo={`Registrar entrada de ${data.cliente.nome}`}
+              rotulo="Registrar entrada"
               icone={(c) => <IconArrowIn size={20} color={c} strokeWidth={2.3} />}
               onPress={registrar}
             />
