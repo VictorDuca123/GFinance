@@ -7,6 +7,7 @@ import { colors, fonts, radius, shadow, touch } from '../constants/theme';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { addDaysISO, formatDate, formatDateLong, todayISO } from '../utils/format';
 import { NOMES_MESES } from '../utils/relatorio';
+import { Chip } from './PecasOpcaoC';
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconWarning } from './icons';
 
 /*
@@ -25,9 +26,14 @@ interface CampoProps {
   valor: string;
   onChange: (iso: string) => void;
   erro?: string | null;
+  /**
+   * 'chip': pílula "Hoje" / "Ontem" / dd/mm do novo visual (o erro fica a cargo da tela).
+   * 'icone': botão redondo com o calendário; vira pílula com a data quando ela não é hoje nem ontem.
+   */
+  aparencia?: 'campo' | 'chip' | 'icone';
 }
 
-export function CampoData({ rotulo, valor, onChange, erro }: CampoProps) {
+export function CampoData({ rotulo, valor, onChange, erro, aparencia = 'campo' }: CampoProps) {
   const ref = useRef<Elemento>(null);
   const [ancora, setAncora] = useState<Ancora | null>(null);
 
@@ -36,6 +42,53 @@ export function CampoData({ rotulo, valor, onChange, erro }: CampoProps) {
   }
 
   const aberto = !!ancora;
+  const calendario = ancora && (
+    <MiniCalendario
+      ancora={ancora}
+      selecionado={valor || todayISO()}
+      onEscolher={onChange}
+      onFechar={() => setAncora(null)}
+    />
+  );
+
+  if (aparencia === 'icone') {
+    const outroDia = !!valor && valor !== todayISO() && valor !== ontemISO();
+    return (
+      <View ref={ref} collapsable={false}>
+        <Pressable
+          onPress={abrir}
+          accessibilityRole="button"
+          accessibilityLabel={`${rotulo}: ${valor ? formatDateLong(valor) : 'nenhuma data escolhida'}`}
+          accessibilityHint="Abre o calendário para escolher outro dia"
+          accessibilityState={{ expanded: aberto }}
+          style={({ pressed }) => [styles.icone, outroDia && styles.iconeComData, pressed && styles.iconePressionado]}
+        >
+          <IconCalendar size={20} color={outroDia ? colors.onDark : colors.action} strokeWidth={2.2} />
+          {outroDia && <Text style={styles.textoIcone}>{valor.slice(0, 4) === todayISO().slice(0, 4) ? formatDate(valor).slice(0, 5) : formatDate(valor)}</Text>}
+        </Pressable>
+        {calendario}
+      </View>
+    );
+  }
+
+  if (aparencia === 'chip') {
+    const hoje = todayISO();
+    const texto = !valor ? 'Escolher data' : valor === hoje ? 'Hoje' : valor === ontemISO() ? 'Ontem' : formatDate(valor);
+    return (
+      <View ref={ref} collapsable={false}>
+        <Chip
+          rotulo={texto}
+          rotuloAcessivel={`${rotulo}: ${valor ? formatDateLong(valor) : 'nenhuma data escolhida'}`}
+          dica={erro ?? 'Abre o calendário'}
+          icone={(c) => <IconCalendar size={16} color={c} strokeWidth={2.2} />}
+          erro={!!erro}
+          onPress={abrir}
+        />
+        {calendario}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.bloco}>
       <Text style={styles.rotulo}>{rotulo}</Text>
@@ -64,14 +117,7 @@ export function CampoData({ rotulo, valor, onChange, erro }: CampoProps) {
           <Text style={styles.textoErro}>{erro}</Text>
         </View>
       )}
-      {ancora && (
-        <MiniCalendario
-          ancora={ancora}
-          selecionado={valor || todayISO()}
-          onEscolher={onChange}
-          onFechar={() => setAncora(null)}
-        />
-      )}
+      {calendario}
     </View>
   );
 }
@@ -281,6 +327,14 @@ function BotaoSeta({ direcao, onPress }: { direcao: 'anterior' | 'proximo'; onPr
 export const ontemISO = () => addDaysISO(todayISO(), -1);
 
 const styles = StyleSheet.create({
+  icone: {
+    minWidth: 44, height: 44, borderRadius: 22, flexDirection: 'row', gap: 6,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.7)',
+  },
+  iconeComData: { backgroundColor: colors.action, paddingHorizontal: 14 },
+  iconePressionado: { opacity: 0.7 },
+  textoIcone: { fontFamily: fonts.semibold, fontSize: 15, color: colors.onDark, fontVariant: ['tabular-nums'] },
+
   bloco: { gap: 8 },
   rotulo: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },
   campo: {

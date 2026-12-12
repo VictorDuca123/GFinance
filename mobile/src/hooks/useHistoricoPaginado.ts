@@ -13,6 +13,8 @@ export function useHistoricoPaginado() {
   const [itens, setItens] = useState<Atividade[] | null>(null);
   const [totalItens, setTotalItens] = useState(0);
   const [carregando, setCarregando] = useState(true);
+  /** Só a recarga que a pessoa pediu (puxar a tela): é ela que liga o indicador. */
+  const [atualizando, setAtualizando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [carregandoMais, setCarregandoMais] = useState(false);
   const [erroMais, setErroMais] = useState<string | null>(null);
@@ -21,7 +23,7 @@ export function useHistoricoPaginado() {
   const geracao = useRef(0);
   const ocupado = useRef(false);
 
-  const recarregar = useCallback(() => {
+  const buscarDoInicio = useCallback(() => {
     const g = ++geracao.current;
     ocupado.current = true;
     setCarregando(true);
@@ -39,10 +41,17 @@ export function useHistoricoPaginado() {
         if (g !== geracao.current) return;
         ocupado.current = false;
         setCarregando(false);
+        setAtualizando(false);
+        setCarregandoMais(false); // uma página que estava chegando foi descartada por esta recarga
       });
   }, []);
 
-  useFocusEffect(recarregar);
+  useFocusEffect(buscarDoInicio);
+
+  const recarregar = useCallback(() => {
+    setAtualizando(true);
+    buscarDoInicio();
+  }, [buscarDoInicio]);
 
   const temMais = !!itens && itens.length < totalItens;
 
@@ -71,5 +80,5 @@ export function useHistoricoPaginado() {
       });
   }, [temMais]);
 
-  return { itens, carregando, erro, recarregar, carregarMais, carregandoMais, erroMais, temMais };
+  return { itens, carregando, atualizando, erro, recarregar, carregarMais, carregandoMais, erroMais, temMais };
 }

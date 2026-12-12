@@ -1,152 +1,120 @@
-import { useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, fonts, radius, shadow, touch } from '../constants/theme';
+import { Ref, useImperativeHandle, useState } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDebounce } from '../hooks/useDebounce';
 import { useScreenData } from '../hooks/useScreenData';
 import { fornecedoresApi } from '../services/api';
+import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
 import { Fornecedor } from '../types';
-import { formatCurrency } from '../utils/format';
-import { Badge } from './Badge';
-import { Button } from './Button';
+import { filtrarPorNome } from '../utils/busca';
+import { formatCurrency, formatCurrencyCurto } from '../utils/format';
 import { EstadoErro, EstadoVazio, Esqueleto } from './EstadosLista';
-import { IconChevronDown, IconSearch, IconWarning } from './icons';
+import { IconChevronRight, IconPackage } from './icons';
+import { ListaSuave } from './ListaSuave';
+import { CampoBusca, Chip } from './PecasOpcaoC';
 
 interface Props {
   selecionado: Fornecedor | null;
   onSelect: (fornecedor: Fornecedor) => void;
-  /** Erro do campo (ex.: vindo do servidor); aparece abaixo, com ícone. */
+  /** Erro vindo do servidor: contorna o chip (o texto fica a cargo da tela). */
   erro?: string | null;
+  /** Permite à tela abrir a lista (ao tocar no texto "Escolha o fornecedor"). */
+  controle?: Ref<{ abrir: () => void }>;
 }
 
-/**
- * Campo "Fornecedor" da saída (canvas, tela 9): abre a lista dos fornecedores cadastrados em Pagamentos,
- * com busca. Mesmo formato do campo "Cliente" da entrada.
- */
-export function FornecedorPicker({ selecionado, onSelect, erro }: Props) {
+/** Chip "Fornecedor" da saída: abre uma folha com a lista dos fornecedores cadastrados em Pagamentos, com busca. */
+export function FornecedorPicker({ selecionado, onSelect, erro, controle }: Props) {
   const [aberto, setAberto] = useState(false);
-  const [busca, setBusca] = useState('');
-  const termo = useDebounce(busca);
-  const { data, loading, error, reload } = useScreenData(
-    async () => (aberto ? await fornecedoresApi.listar(termo) : null),
-    [aberto, termo],
-  );
-
-  function escolher(f: Fornecedor) {
-    onSelect(f);
-    setAberto(false);
-    setBusca('');
-  }
+  useImperativeHandle(controle, () => ({ abrir: () => setAberto(true) }), []);
+  const fechar = () => setAberto(false);
 
   return (
-    <View style={styles.bloco}>
-      <Text style={styles.rotulo}>Fornecedor</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={selecionado ? `Fornecedor: ${selecionado.nome}. Toque para trocar` : 'Selecionar fornecedor'}
-        accessibilityHint={erro ?? undefined}
+    <View>
+      <Chip
+        rotulo={selecionado ? selecionado.nome : 'Escolher fornecedor'}
+        rotuloAcessivel={selecionado ? `Fornecedor: ${selecionado.nome}. Toque para trocar` : 'Escolher fornecedor'}
+        dica={erro ?? undefined}
+        icone={(c) => <IconPackage size={16} color={c} strokeWidth={2.2} />}
+        erro={!!erro}
+        destaque={!selecionado}
         onPress={() => setAberto(true)}
-        style={({ pressed }) => [styles.campo, !!erro && styles.campoErro, pressed && styles.campoPressionado]}
-      >
-        <Text style={[styles.valor, !selecionado && styles.valorVazio]} numberOfLines={1}>
-          {selecionado ? selecionado.nome : 'Toque para escolher o fornecedor'}
-        </Text>
-        <IconChevronDown size={26} color={colors.red} strokeWidth={2.6} />
-      </Pressable>
-      {!!erro && (
-        <View style={styles.erro} accessibilityRole="alert">
-          <IconWarning size={20} color={colors.error} strokeWidth={2.2} />
-          <Text style={styles.textoErro}>{erro}</Text>
-        </View>
-      )}
-
-      <Modal visible={aberto} animationType="slide" onRequestClose={() => setAberto(false)}>
-        <SafeAreaView style={styles.modal}>
-          <View style={styles.conteudoModal}>
-            <Text style={styles.tituloModal} accessibilityRole="header">Escolher fornecedor</Text>
-            <View style={styles.busca}>
-              <IconSearch size={24} color={colors.muted} />
-              <TextInput
-                value={busca}
-                onChangeText={setBusca}
-                placeholder="Buscar fornecedor pelo nome"
-                placeholderTextColor={colors.muted}
-                accessibilityLabel="Buscar fornecedor pelo nome"
-                autoCorrect={false}
-                style={styles.campoBusca}
-              />
-            </View>
-            <View style={styles.lista}>
-              {loading && !data ? (
-                <Esqueleto linhas={4} />
-              ) : error ? (
-                <EstadoErro mensagem={error} onRetry={reload} />
-              ) : data && data.length === 0 ? (
-                <EstadoVazio
-                  titulo={busca.trim() ? 'Nenhum fornecedor encontrado' : 'Nenhum fornecedor ainda'}
-                  texto={busca.trim() ? 'Confira o nome digitado na busca.' : 'Cadastre o fornecedor em Pagamentos antes de registrar a saída.'}
-                />
-              ) : (
-                <FlatList
-                  data={data ?? []}
-                  keyExtractor={(f) => String(f.id)}
-                  contentContainerStyle={styles.itens}
-                  keyboardShouldPersistTaps="handled"
-                  renderItem={({ item }) => (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`${item.nome}. ${item.totalPago > 0 ? `Já pago: ${formatCurrency(item.totalPago)}` : 'Nenhuma saída ainda'}`}
-                      onPress={() => escolher(item)}
-                      style={({ pressed }) => [styles.linha, pressed && styles.linhaPressionada]}
-                    >
-                      <Text style={styles.nome} numberOfLines={2}>{item.nome}</Text>
-                      {item.totalPago > 0
-                        ? <Badge tipo="pago" valor={item.totalPago} />
-                        : <Badge tipo="neutro" texto="Nenhuma saída ainda" />}
-                    </Pressable>
-                  )}
-                />
-              )}
-            </View>
-            <Button label="Cancelar" variant="ghost" onPress={() => setAberto(false)} />
-          </View>
-        </SafeAreaView>
+      />
+      {/* No iPhone, folha do sistema: dá para fechar arrastando para baixo. */}
+      <Modal visible={aberto} animationType="slide" presentationStyle="pageSheet" onRequestClose={fechar}>
+        <ListaDeFornecedores onFechar={fechar} onEscolher={(f) => { onSelect(f); fechar(); }} />
       </Modal>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  bloco: { gap: 8 },
-  rotulo: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },
-  campo: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    minHeight: touch, paddingLeft: 22, paddingRight: 18,
-    borderRadius: radius.field, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface,
-  },
-  campoPressionado: { borderColor: colors.red, backgroundColor: colors.redTintSoft },
-  campoErro: { borderWidth: 3, borderColor: colors.error, paddingLeft: 21 },
-  erro: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  textoErro: { flex: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.error },
-  valor: { flex: 1, fontFamily: fonts.semibold, fontSize: 20, color: colors.ink },
-  valorVazio: { color: colors.muted },
+/** Conteúdo da folha: montado a cada abertura, então a busca começa sempre vazia e a lista vem atualizada. */
+function ListaDeFornecedores({ onFechar, onEscolher }: { onFechar: () => void; onEscolher: (f: Fornecedor) => void }) {
+  const insets = useSafeAreaInsets();
+  const recuo = Platform.OS === 'ios' ? 12 : insets.top + 12; // a folha do iPhone já começa abaixo do relógio
+  const [busca, setBusca] = useState('');
+  const termo = useDebounce(busca, 160);
+  const { data, atualizando, error, reload } = useScreenData(() => fornecedoresApi.listar(), []);
+  const lista = filtrarPorNome(data ?? [], termo);
 
-  modal: { flex: 1, backgroundColor: colors.bg },
-  conteudoModal: { flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center', padding: 24, gap: 16 },
-  tituloModal: { fontFamily: fonts.heavy, fontSize: 28, color: colors.ink },
-  busca: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    minHeight: touch, borderRadius: radius.field, paddingHorizontal: 20,
-    backgroundColor: colors.surface, ...shadow.card,
-  },
-  campoBusca: { flex: 1, minHeight: touch, fontFamily: fonts.semibold, fontSize: 18, color: colors.ink },
-  lista: { flex: 1 },
-  itens: { gap: 12, paddingVertical: 4 },
+  let vazio = null;
+  if (error && !data) vazio = <EstadoErro mensagem={error} onRetry={reload} />;
+  else if (!data) vazio = <Esqueleto linhas={4} />;
+  else if (lista.length === 0) {
+    vazio = termo.trim()
+      ? <EstadoVazio Icone={IconPackage} titulo="Nenhum fornecedor encontrado" texto="Confira o nome digitado na busca." acao={{ rotulo: 'Limpar busca', onPress: () => setBusca('') }} />
+      : <EstadoVazio Icone={IconPackage} titulo="Nenhum fornecedor ainda" texto="Cadastre o fornecedor em Pagamentos antes de registrar a saída." />;
+  }
+
+  return (
+    <View style={styles.folha}>
+      <ListaSuave
+        itens={lista}
+        vazio={vazio}
+        atualizando={atualizando}
+        onAtualizar={reload}
+        recuoIndicador={0}
+        estiloConteudo={[styles.conteudo, { paddingTop: recuo, paddingBottom: insets.bottom + 24 }]}
+        cabecalho={(
+          <View style={styles.cabecalho}>
+            <Pressable onPress={onFechar} accessibilityRole="button" accessibilityHint="Fecha sem escolher" hitSlop={8} style={styles.cancelar}>
+              <Text style={styles.textoCancelar}>Cancelar</Text>
+            </Pressable>
+            <Text style={styles.titulo} accessibilityRole="header">Quem vai receber?</Text>
+            <CampoBusca valor={busca} onMudar={setBusca} placeholder="Buscar fornecedor" rotuloAcessivel="Buscar fornecedor pelo nome" />
+          </View>
+        )}
+        renderizar={(f) => (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${f.nome}. ${f.totalPago > 0 ? `Já pago: ${formatCurrency(f.totalPago)}` : 'Nenhuma saída ainda'}`}
+            onPress={() => onEscolher(f)}
+            style={({ pressed }) => [styles.linha, pressed && styles.linhaPressionada]}
+          >
+            <View style={styles.textos}>
+              <Text style={styles.nome} numberOfLines={1}>{f.nome}</Text>
+              <Text style={styles.legenda}>{f.totalPago > 0 ? `${formatCurrencyCurto(f.totalPago)} pago no total` : 'nenhuma saída ainda'}</Text>
+            </View>
+            <IconChevronRight size={18} color={cor.musgo} strokeWidth={2.6} />
+          </Pressable>
+        )}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  folha: { flex: 1, backgroundColor: cor.fundo },
+  conteudo: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 20, gap: 10 },
+  cabecalho: { gap: 12, paddingBottom: 6 },
+  cancelar: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  textoCancelar: { fontFamily: fonte.textoSemi, fontSize: 17, color: cor.destaque },
+  titulo: { fontFamily: fonte.tituloForte, fontSize: 36, lineHeight: 42, letterSpacing: espacamentoTitulo(36), color: cor.musgo },
   linha: {
-    flexDirection: 'row', alignItems: 'center', gap: 16,
-    minHeight: 76, borderRadius: radius.row, paddingHorizontal: 22, paddingVertical: 12,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderSoft,
+    flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72, paddingVertical: 12, paddingHorizontal: 18,
+    borderRadius: canto.cartao, backgroundColor: cor.superficie,
   },
-  linhaPressionada: { backgroundColor: colors.pressedRow },
-  nome: { flex: 1, fontFamily: fonts.bold, fontSize: 20, color: colors.ink },
+  linhaPressionada: { opacity: 0.7 },
+  textos: { flex: 1, gap: 2 },
+  nome: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo },
+  legenda: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario },
 });

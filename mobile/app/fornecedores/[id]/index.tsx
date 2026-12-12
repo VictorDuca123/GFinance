@@ -1,70 +1,162 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
-import { Button } from '../../../src/components/Button';
-import { EstadoErro, Esqueleto } from '../../../src/components/EstadosLista';
-import { TelaMusgo } from '../../../src/components/TelaMusgo';
-import { colors, fonts, radius, shadow } from '../../../src/constants/theme';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AvisoDesatualizado, EstadoErro, Esqueleto } from '../../../src/components/EstadosLista';
+import { IconArrowOut } from '../../../src/components/icons';
+import { BotaoPrincipal, BotaoVoltar } from '../../../src/components/PecasOpcaoC';
+import { useBarraDeStatusEscura } from '../../../src/hooks/useBarraDeStatusEscura';
 import { useScreenData } from '../../../src/hooks/useScreenData';
-import { fornecedoresApi } from '../../../src/services/api';
-import { formatCurrency } from '../../../src/utils/format';
+import { fornecedoresApi, saidasApi } from '../../../src/services/api';
+import { canto, cor, espacamentoTitulo, fonte } from '../../../src/theme/opcaoC';
+import { Saida } from '../../../src/types';
+import { formatCurrency, formatCurrencyCurto, formatDate } from '../../../src/utils/format';
 
-/** Detalhe de um cadastro de Pagamentos (fornecedor): total pago, observação, "Registrar saída" e "Editar". */
+const LARGURA_MAXIMA = 720;
+
+/**
+ * Detalhe do fornecedor, no mesmo desenho do detalhe do cliente: total pago, botão direto para registrar a saída
+ * e a lista do que já foi pago a ele. Editar e Excluir ficam no topo.
+ */
 export default function FornecedorDetalheScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  useBarraDeStatusEscura();
   const { id } = useLocalSearchParams<{ id: string }>();
   const fornecedorId = Number(id);
-  const { data, loading, error, reload } = useScreenData(() => fornecedoresApi.obter(fornecedorId), [fornecedorId]);
-  // As duas ações perguntam "Quem vai fazer essa alteração?" só ao salvar.
-  const editar = () => router.push({ pathname: '/fornecedores/[id]/editar', params: { id: String(fornecedorId) } });
-  const excluir = () => router.push({ pathname: '/fornecedores/[id]/excluir', params: { id: String(fornecedorId) } });
-  const registrarSaida = () => router.push({ pathname: '/saidas/novo', params: { fornecedorId: String(fornecedorId) } });
+  const { data, atualizando, error, reload } = useScreenData(async () => {
+    const [fornecedor, saidas] = await Promise.all([
+      fornecedoresApi.obter(fornecedorId),
+      saidasApi.listar().then((l) => l.filter((s) => s.fornecedorId === fornecedorId)).catch(() => null),
+    ]);
+    return { fornecedor, saidas };
+  }, [fornecedorId]);
 
-  if (!data) {
-    return (
-      <TelaMusgo titulo="Pagamento">
-        {error ? <EstadoErro mensagem={error} onRetry={reload} /> : loading ? <Esqueleto linhas={2} /> : null}
-      </TelaMusgo>
-    );
-  }
+  // As ações perguntam "Quem vai fazer essa alteração?" só ao salvar.
+  const params = { id: String(fornecedorId) };
+  const editar = () => router.push({ pathname: '/fornecedores/[id]/editar', params });
+  const excluir = () => router.push({ pathname: '/fornecedores/[id]/excluir', params });
+  const registrar = () => router.push({ pathname: '/saidas/novo', params: { fornecedorId: String(fornecedorId) } });
 
   return (
-    <TelaMusgo
-      titulo={data.nome}
-      acao={(
-        <View style={styles.acoes}>
-          <Button label="Excluir fornecedor" variant="outline" tom="vermelho" onPress={excluir} />
-          <Button label="Editar pagamento" variant="outline" onPress={editar} />
-          <Button label="Registrar saída" tom="vermelho" onPress={registrarSaida} />
-        </View>
-      )}
-    >
-      <View
-        style={[styles.cartao, styles.total]}
-        accessible
-        accessibilityLabel={`Total pago a ${data.nome}: ${formatCurrency(data.totalPago)}`}
+    <View style={styles.tela}>
+      <Stack.Screen options={{ headerShown: false, title: data?.fornecedor.nome ?? 'Fornecedor' }} />
+      <ScrollView
+        contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={atualizando} onRefresh={reload} progressViewOffset={insets.top} tintColor={cor.musgo} colors={[cor.musgo]} />}
       >
-        <Text style={styles.rotulo}>Total pago</Text>
-        <Text style={styles.valor} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(data.totalPago)}</Text>
+        <View style={styles.topo}>
+          <BotaoVoltar />
+          {!!data && (
+            <View style={styles.acoesTopo}>
+              <LinkTopo rotulo="Excluir" onPress={excluir} perigo dica="Excluir fornecedor" />
+              <LinkTopo rotulo="Editar" onPress={editar} dica="Editar fornecedor" />
+            </View>
+          )}
+        </View>
+
+        {!data ? (
+          error ? <EstadoErro mensagem={error} onRetry={reload} /> : <Esqueleto linhas={3} altura={120} />
+        ) : (
+          <>
+            <View style={styles.cabecalho}>
+              <Text style={styles.nome} accessibilityRole="header">{data.fornecedor.nome}</Text>
+              {!!data.fornecedor.outrasInformacoes && <Text style={styles.subtitulo}>{data.fornecedor.outrasInformacoes}</Text>}
+            </View>
+
+            {!!error && <AvisoDesatualizado />}
+            <View style={styles.total} accessible accessibilityLabel={`Total pago: ${formatCurrency(data.fornecedor.totalPago)}`}>
+              <Text style={styles.rotuloTotal}>Total pago</Text>
+              <Text style={styles.valorTotal} numberOfLines={1} adjustsFontSizeToFit>{formatCurrencyCurto(data.fornecedor.totalPago)}</Text>
+              {!!data.saidas?.length && (
+                <Text style={styles.rotuloTotal}>{data.saidas.length === 1 ? 'em 1 pagamento' : `em ${data.saidas.length} pagamentos`}</Text>
+              )}
+            </View>
+
+            <BotaoPrincipal
+              rotulo="Registrar saída"
+              fundo={cor.saiuTexto}
+              icone={(c) => <IconArrowOut size={20} color={c} strokeWidth={2.3} />}
+              onPress={registrar}
+            />
+
+            <Text style={styles.tituloLista} accessibilityRole="header">Saídas</Text>
+            {data.saidas === null ? (
+              <Text style={styles.vazio}>Não foi possível carregar as saídas. Puxe a tela para tentar de novo.</Text>
+            ) : data.saidas.length === 0 ? (
+              <Text style={styles.vazio}>Nenhuma saída registrada para este fornecedor.</Text>
+            ) : (
+              <View style={styles.cartao}>
+                {data.saidas.map((s, i) => <LinhaSaida key={s.id} saida={s} primeira={i === 0} />)}
+              </View>
+            )}
+          </>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function LinkTopo({ rotulo, onPress, perigo, dica }: { rotulo: string; onPress: () => void; perigo?: boolean; dica: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityHint={dica}
+      hitSlop={6}
+      style={({ pressed }) => [styles.link, pressed && styles.linkPressionado]}
+    >
+      <Text style={[styles.textoLink, perigo && { color: cor.negativo }]}>{rotulo}</Text>
+    </Pressable>
+  );
+}
+
+function LinhaSaida({ saida, primeira }: { saida: Saida; primeira: boolean }) {
+  return (
+    <View
+      style={[styles.linha, !primeira && styles.divisoria]}
+      accessible
+      accessibilityLabel={`Pagamento de ${formatCurrency(saida.valor)} em ${formatDate(saida.data)}${saida.descricao ? `. ${saida.descricao}` : ''}`}
+    >
+      <View style={styles.icone}><IconArrowOut size={18} color={cor.saiuTexto} strokeWidth={2.3} /></View>
+      <View style={styles.textosLinha}>
+        <Text style={styles.tituloLinha}>Pagamento</Text>
+        <Text style={styles.detalheLinha} numberOfLines={1}>{formatDate(saida.data)}{saida.descricao ? ` · ${saida.descricao}` : ''}</Text>
       </View>
-      <View style={styles.cartao}>
-        <Text style={styles.rotulo}>Observação</Text>
-        <Text style={[styles.texto, !data.outrasInformacoes && styles.textoVazio]}>
-          {data.outrasInformacoes || 'Nenhuma observação.'}
-        </Text>
-      </View>
-    </TelaMusgo>
+      <Text style={styles.valorLinha}>− {formatCurrencyCurto(saida.valor)}</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  cartao: {
-    backgroundColor: colors.surface, borderRadius: radius.sheet, borderWidth: 1, borderColor: colors.borderSoft,
-    paddingVertical: 24, paddingHorizontal: 28, gap: 6, ...shadow.card,
+  tela: { flex: 1, backgroundColor: cor.fundo },
+  conteudo: { width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center', paddingHorizontal: 20, gap: 14 },
+
+  topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  acoesTopo: { flexDirection: 'row', gap: 4 },
+  link: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 12 },
+  linkPressionado: { opacity: 0.6 },
+  textoLink: { fontFamily: fonte.textoSemi, fontSize: 17, color: cor.destaque },
+
+  cabecalho: { gap: 4, marginTop: 4 },
+  nome: { fontFamily: fonte.tituloForte, fontSize: 40, lineHeight: 46, letterSpacing: espacamentoTitulo(40), color: cor.musgo },
+  subtitulo: { fontFamily: fonte.texto, fontSize: 15, color: cor.textoSecundario },
+
+  total: { borderRadius: canto.bloco, paddingVertical: 20, paddingHorizontal: 22, gap: 6, backgroundColor: cor.saiuFundo },
+  rotuloTotal: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.saiuTexto },
+  valorTotal: {
+    fontFamily: fonte.tituloForte, fontSize: 56, lineHeight: 62, letterSpacing: espacamentoTitulo(56), color: cor.saiuTexto,
+    fontVariant: ['tabular-nums'],
   },
-  total: { backgroundColor: colors.redTint, borderColor: colors.redBorder, alignSelf: 'flex-start', minWidth: 280 },
-  rotulo: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },
-  valor: { fontFamily: fonts.heavy, fontSize: 30, color: colors.error, fontVariant: ['tabular-nums'] },
-  texto: { fontFamily: fonts.semibold, fontSize: 20, color: colors.ink },
-  textoVazio: { color: colors.muted },
+
+  tituloLista: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo, marginTop: 8 },
+  vazio: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario },
+  cartao: { backgroundColor: cor.superficie, borderRadius: canto.cartao, paddingHorizontal: 16 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 10 },
+  divisoria: { borderTopWidth: 1, borderTopColor: cor.divisoria },
+  icone: { width: 40, height: 40, borderRadius: 20, backgroundColor: cor.saiuFundo, alignItems: 'center', justifyContent: 'center' },
+  textosLinha: { flex: 1, gap: 2 },
+  tituloLinha: { fontFamily: fonte.textoSemi, fontSize: 17, color: cor.musgo },
+  detalheLinha: { fontFamily: fonte.texto, fontSize: 14, color: cor.textoSecundario },
+  valorLinha: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.negativo, fontVariant: ['tabular-nums'] },
 });

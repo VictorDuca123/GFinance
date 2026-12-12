@@ -23,6 +23,8 @@ export interface Recebimento {
   valor: number;
   data: string; // ISO: aaaa-mm-dd
   informacoesAdicionais?: string;
+  /** Pix ou dinheiro; ausente nas entradas antigas. */
+  formaPagamento?: FormaPagamento;
 }
 /** Saída = valor pago a um fornecedor cadastrado. A descrição virou observação opcional. */
 export interface Saida {
@@ -97,6 +99,16 @@ export interface OpcoesExclusao {
   /** Apaga as entradas/saídas dele: os valores saem dos Relatórios. */
   apagarDosRelatorios: boolean;
 }
+/** Como o cliente pagou (só para registro). */
+export type FormaPagamento = 'pix' | 'dinheiro';
+/** O que um cliente pediu, anotado em texto livre. */
+export interface Pedido {
+  id: ID;
+  clienteId: ID;
+  descricao: string;
+  nomeResponsavel: string;
+  dataHora: string;
+}
 export interface RecebimentoForm {
   clienteId: ID;
   /** Quanto o cliente pagou agora (pode ser 0 se só lançou pendente). */
@@ -105,6 +117,8 @@ export interface RecebimentoForm {
   pendente: number;
   data: string;
   informacoesAdicionais: string;
+  /** Opcional: null quando ninguém escolheu. */
+  formaPagamento: FormaPagamento | null;
 }
 export interface SaidaForm { fornecedorId: ID; descricao: string; valor: number; data: string }
 export interface Responsavel { id: ID; nome: string }

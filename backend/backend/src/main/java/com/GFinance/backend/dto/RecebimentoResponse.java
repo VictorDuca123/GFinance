@@ -1,5 +1,7 @@
 package com.GFinance.backend.dto;
 
+import com.GFinance.backend.model.FormaDePagamento;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -14,6 +16,8 @@ public record RecebimentoResponse(
         BigDecimal amount,
         BigDecimal pendingAdded,
         LocalDate date,
-        String additionalInfo
+        String additionalInfo,
+        /** "PIX", "CASH" ou null (entradas antigas). */
+        FormaDePagamento paymentMethod
 ) {
 }

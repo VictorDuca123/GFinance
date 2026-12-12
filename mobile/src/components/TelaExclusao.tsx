@@ -1,5 +1,6 @@
 import { Stack, useRouter } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
+import { useBarraDeStatusEscura } from '../hooks/useBarraDeStatusEscura';
 import { useState } from 'react';
 import {
   AccessibilityInfo, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
@@ -11,11 +12,11 @@ import { CAMPOS_EXCLUSAO, errosDoFormulario } from '../services/contrato';
 import { errosDeCampo } from '../services/http';
 import { OpcoesExclusao, Responsavel } from '../types';
 import { formatCurrency } from '../utils/format';
-import { BackButton, useVoltar } from './BackButton';
+import { BotaoVoltar } from '../components/PecasOpcaoC';
+import { useVoltar } from './BackButton';
 import { Button } from './Button';
 import { EstadoErro } from './EstadosLista';
 import { FormField } from './FormField';
-import { FundoMusgo } from './FundoMusgo';
 import { IconCheck, IconWarning } from './icons';
 import { FaseEnvio, SaveConfirmation } from './SaveConfirmation';
 
@@ -63,6 +64,7 @@ export function TelaExclusao(p: Props) {
   const router = useRouter();
   const voltar = useVoltar();
   const insets = useSafeAreaInsets();
+  useBarraDeStatusEscura();
   const { width, height } = useWindowDimensions();
   const largo = width >= 900;
   const margem = largo ? 140 : width >= 600 ? gutter.medium : gutter.narrow;
@@ -118,7 +120,9 @@ export function TelaExclusao(p: Props) {
 
   // O que acontece com as escolhas de agora, escrito por extenso.
   const consequencias = [
-    `O cadastro de ${nome || 'este registro'} sai do sistema.`,
+    p.tipo === 'cliente'
+      ? `O cadastro de ${nome || 'este registro'} e os pedidos dele saem do sistema.`
+      : `O cadastro de ${nome || 'este registro'} sai do sistema.`,
     apagarDosRelatorios
       ? `As ${t.movimentos} dele${valor > 0 ? ` (${formatCurrency(valor)})` : ''} são apagadas e saem dos relatórios.`
       : `As ${t.movimentos} dele continuam nos relatórios, com o nome "${t.semDono}".`,
@@ -130,7 +134,6 @@ export function TelaExclusao(p: Props) {
   return (
     <KeyboardAvoidingView style={styles.tela} behavior="padding">
       <Stack.Screen options={{ headerShown: false, title: t.titulo }} />
-      <FundoMusgo />
       <ScrollView
         contentContainerStyle={[
           styles.conteudo,
@@ -144,7 +147,7 @@ export function TelaExclusao(p: Props) {
         importantForAccessibility={envio ? 'no-hide-descendants' : 'auto'}
       >
         <View style={styles.linhaTitulo}>
-          <BackButton />
+          <BotaoVoltar />
           <Text style={styles.titulo} accessibilityRole="header">{t.titulo}</Text>
         </View>
 
@@ -153,7 +156,7 @@ export function TelaExclusao(p: Props) {
         ) : p.carregando || !p.nome ? (
           <View style={[styles.folha, styles.folhaVazia]} accessible accessibilityLabel="Carregando os dados" />
         ) : (
-          <View style={styles.folha}>
+          <View style={[styles.folha, width < 600 && styles.folhaEstreita]}>
             <View style={styles.aviso} accessible accessibilityRole="alert">
               <IconWarning size={26} color={colors.error} strokeWidth={2.2} />
               <View style={styles.textosAviso}>
@@ -229,7 +232,7 @@ export function TelaExclusao(p: Props) {
       {envio && (
         <SaveConfirmation
           fase={envio.fase}
-          tituloOk={`${p.tipo === 'cliente' ? 'Cliente' : 'Fornecedor'} excluído com sucesso`}
+          tituloOk={`${p.tipo === 'cliente' ? 'Cliente' : 'Fornecedor'} excluído`}
           tituloEnviando="Excluindo…"
           tituloErro="Não foi possível excluir"
           textoVoltar="Voltar"
@@ -271,10 +274,10 @@ function CaixaMarcar({ rotulo, detalhe, marcada, onTrocar }: {
 }
 
 const styles = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: colors.forest },
+  tela: { flex: 1, backgroundColor: colors.bg },
   conteudo: { flexGrow: 1, width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 22 },
   linhaTitulo: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  titulo: { flex: 1, fontFamily: fonts.heavy, fontSize: 32, color: colors.onDark },
+  titulo: { flex: 1, fontFamily: fonts.heavy, fontSize: 36, lineHeight: 42, letterSpacing: -0.7, color: colors.ink },
   folha: {
     backgroundColor: colors.surface,
     borderRadius: radius.sheet,
@@ -283,6 +286,7 @@ const styles = StyleSheet.create({
     gap: 22,
     ...shadow.sheet,
   },
+  folhaEstreita: { paddingVertical: 20, paddingHorizontal: 18, gap: 18 },
   folhaVazia: { height: 420, backgroundColor: colors.skeleton },
 
   aviso: {

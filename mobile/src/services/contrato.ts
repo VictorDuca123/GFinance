@@ -1,5 +1,5 @@
 import {
-  AcaoHistorico, Atividade, Cliente, EntradaRegistrada, Fornecedor, ID, OpcoesExclusao, PaginaHistorico, PessoaDados, Recebimento,
+  AcaoHistorico, Atividade, Cliente, EntradaRegistrada, FormaPagamento, Fornecedor, ID, Pedido, OpcoesExclusao, PaginaHistorico, PessoaDados, Recebimento,
   RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro,
 } from '../types';
 
@@ -21,9 +21,13 @@ export interface ClienteDTO {
 export interface ListaClientesDTO { items: ClienteDTO[]; totalPending: Dinheiro }
 /** totalPaid: NOVO (pedido à Pessoa A) — soma das saídas do fornecedor. */
 export interface FornecedorDTO { id: ID; name: string; otherInfo?: string | null; totalPaid?: Dinheiro | null }
+export type FormaPagamentoDTO = 'PIX' | 'CASH';
 export interface RecebimentoDTO {
   id: ID; clientId: ID | null; clientName: string; amount: Dinheiro; date: string; additionalInfo?: string | null;
+  paymentMethod?: FormaPagamentoDTO | null;
 }
+/** GET/POST /api/clients/{id}/orders */
+export interface PedidoDTO { id: ID; clientId: ID; description: string; responsibleName: string; dateTime: string }
 /** POST /api/receipts: id nulo quando só foi lançado pendente; pendingAdded = quanto somou na dívida. */
 export interface EntradaRegistradaDTO extends Omit<RecebimentoDTO, 'id'> { id: ID | null; pendingAdded?: Dinheiro | null }
 /** supplierId e supplierName: NOVOS (pedido à Pessoa A). description passou a ser opcional. */
@@ -72,7 +76,18 @@ export const paraRecebimento = (d: RecebimentoDTO): Recebimento => ({
   valor: num(d.amount),
   data: d.date.slice(0, 10),
   informacoesAdicionais: opt(d.additionalInfo),
+  formaPagamento: d.paymentMethod === 'PIX' ? 'pix' : d.paymentMethod === 'CASH' ? 'dinheiro' : undefined,
 });
+
+export const paraPedido = (d: PedidoDTO): Pedido => ({
+  id: d.id,
+  clienteId: d.clientId,
+  descricao: d.description,
+  nomeResponsavel: d.responsibleName,
+  dataHora: d.dateTime,
+});
+
+const FORMA_PARA_API: Record<FormaPagamento, FormaPagamentoDTO> = { pix: 'PIX', dinheiro: 'CASH' };
 
 export const paraEntradaRegistrada = (d: EntradaRegistradaDTO): EntradaRegistrada => ({
   recebimentoId: d.id,
@@ -143,6 +158,7 @@ export const corpoRecebimento = (f: RecebimentoForm, responsavelId: ID) => ({
   date: f.data,
   additionalInfo: f.informacoesAdicionais || null,
   responsibleId: responsavelId,
+  paymentMethod: f.formaPagamento ? FORMA_PARA_API[f.formaPagamento] : null,
 });
 
 export const corpoExclusao = (o: OpcoesExclusao, responsavelId: ID) => ({

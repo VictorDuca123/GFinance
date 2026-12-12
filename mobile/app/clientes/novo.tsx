@@ -9,9 +9,9 @@ export default function NovoClienteScreen() {
       acao="Adicionar cliente"
       rotuloNome="Nome do cliente"
       placeholderObservacao="Ex.: prefere pagar às sextas"
-      campoValor={{ rotulo: 'Valor que deve (opcional)', placeholder: '0,00 (sem dívida)' }}
+      campoValor={{ rotulo: 'Valor que deve (opcional)', }}
       textoBotao="Salvar cliente"
-      tituloOk="Cadastro de cliente concluído com sucesso"
+      tituloOk="Cliente cadastrado"
       resumoOk={(nome) => `${nome} foi adicionado aos clientes`}
       enviar={(dados, responsavelId) => clientesApi.criar(dados, responsavelId)}
     />

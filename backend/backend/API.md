@@ -166,6 +166,25 @@ Responsáveis **ativos**, em ordem de nome.
 
 ---
 
+### Pedidos do cliente
+
+O que o cliente pediu, em texto livre. Ao excluir o cliente, os pedidos dele saem junto.
+
+#### `GET /api/clients/{id}/orders`
+
+Lista do mais novo para o mais antigo. Responde 404 se o cliente não existe.
+
+```json
+[{ "id": 3, "clientId": 1, "description": "2 bolos de chocolate", "responsibleName": "Leo", "dateTime": "2026-12-10T14:30:00-03:00" }]
+```
+
+#### `POST /api/clients/{id}/orders` → 201
+
+| Campo | Obrigatório | Regra |
+|---|---|---|
+| `description` | sim | 1 a 1000 caracteres (espaços nas pontas são tirados) |
+| `responsibleId` | sim | responsável ativo |
+
 ## Fornecedores
 
 | Método | Endereço | O que faz |
@@ -225,17 +244,18 @@ Responsáveis **ativos**, em ordem de nome.
 | `pendingAmount` | não | quanto o cliente **passou a dever** nesta entrada: zero ou maior, até 2 casas. Depois da entrada, o cliente fica devendo `max(pendente atual - amount, 0) + pendingAmount`: o `amount` abate só a dívida que já existia, e o pendente lançado só cai nas próximas entradas |
 | `date` | sim | `AAAA-MM-DD` |
 | `additionalInfo` | não | até 255 caracteres |
+| `paymentMethod` | não | `"PIX"` ou `"CASH"` (dinheiro). Só para registro, não muda nenhum cálculo. Entradas antigas vêm com `null` |
 | `responsibleId` | sim | responsável ativo |
 
 ```json
-{ "clientId": 1, "amount": 60.00, "pendingAmount": 40.00, "date": "2026-11-30", "additionalInfo": "Pix", "responsibleId": 1 }
+{ "clientId": 1, "amount": 60.00, "pendingAmount": 40.00, "date": "2026-11-30", "additionalInfo": "", "responsibleId": 1, "paymentMethod": "PIX" }
 ```
 
 Pelo menos um de `amount` e `pendingAmount` precisa ser maior que zero (senão `422`: "Informe o valor recebido ou o valor pendente."). Só com `pendingAmount`, nenhum recebimento é gravado e a resposta vem com `id: null`.
 
 **Resposta:**
 ```json
-{ "id": 1, "clientId": 1, "clientName": "Maria Souza", "amount": 60.00, "pendingAdded": 40.00, "date": "2026-11-30", "additionalInfo": "Pix" }
+{ "id": 1, "clientId": 1, "clientName": "Maria Souza", "amount": 60.00, "pendingAdded": 40.00, "date": "2026-11-30", "additionalInfo": "", "paymentMethod": "PIX" }
 ```
 
 ---

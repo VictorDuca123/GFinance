@@ -32,3 +32,13 @@ Política de Privacidade.
 
 ## Criptografia
 `usesNonExemptEncryption = false` (só HTTPS padrão do sistema), já configurado no `app.json`.
+
+## Passo a passo do primeiro envio
+1. Criar a conta no Apple Developer Program e uma conta gratuita em expo.dev.
+2. Em `mobile/`: `npx eas-cli@latest login` e `npx eas-cli@latest init` (grava o id do projeto no `app.json`).
+3. No painel do expo.dev, em *Environment variables* → *production*, criar `EXPO_PUBLIC_API_URL`,
+   `EXPO_PUBLIC_DEMO_USUARIO` e `EXPO_PUBLIC_DEMO_SENHA`. O `.env` não vai para o GitHub nem para o build na nuvem:
+   sem essas variáveis, o app instalado não acha o servidor e o modo demonstração fica desligado.
+4. `npx eas-cli@latest build -p ios --profile production` (os perfis estão em `eas.json`).
+5. `npx eas-cli@latest submit -p ios` envia ao TestFlight; testar lá no iPhone antes de mandar para revisão.
+6. Capturas de tela: iPhone e iPad (o app aceita os dois). Usar o modo demonstração, nunca dados reais.

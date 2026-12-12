@@ -103,3 +103,26 @@ export const IconLock = (p: IconProps) => (
 export const IconShield = (p: IconProps) => (
   <Base {...p}><Path d="M12 3.5l7 2.6v5.4c0 4.4-3 7.8-7 9-4-1.2-7-4.6-7-9V6.1l7-2.6z" /><Path d="M9 12l2.2 2.2L15.2 10" /></Base>
 );
+/** Pix: losango (no estilo de traço dos outros ícones, sem copiar a marca oficial). */
+export const IconPix = (p: IconProps) => (
+  <Base {...p}><Path d="M12 2.8l9.2 9.2-9.2 9.2L2.8 12z" /><Path d="M8.2 12l3.8-3.8 3.8 3.8-3.8 3.8z" /></Base>
+);
+/** Dinheiro: cédula. */
+export const IconCash = (p: IconProps) => (
+  <Base {...p}><Rect x={2.5} y={6} width={19} height={12} rx={2} /><Circle cx={12} cy={12} r={2.6} /><Path d="M6 9.5v5M18 9.5v5" /></Base>
+);
+/** Início: casa. */
+export const IconHome = (p: IconProps) => (
+  <Base {...p}><Path d="M3.5 10.5L12 3.5l8.5 7" /><Path d="M5.5 9v10.5h13V9" /><Path d="M10 19.5v-5h4v5" /></Base>
+);
+/** Três tracinhos: abre o menu do topo (Histórico e Sair). */
+export const IconMenu = (p: IconProps) => <Base {...p}><Path d="M4.5 7h15M4.5 12h15M4.5 17h15" /></Base>;
+export const IconFaceId = (p: IconProps) => (
+  <Base {...p}>
+    <Path d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2" />
+    <Path d="M9 9v1.5M15 9v1.5M12 9v4h-1M9 16a4.5 4.5 0 006 0" />
+  </Base>
+);
+export const IconCard = (p: IconProps) => (
+  <Base {...p}><Rect x={3.5} y={6} width={17} height={12.5} rx={2.5} /><Path d="M3.5 10.5h17M7 15h3" /></Base>
+);

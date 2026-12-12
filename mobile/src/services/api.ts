@@ -20,6 +20,7 @@ function escolher<T extends object>(modulo: Modulo, apiReal: T, apiFicticia: T):
 
 export const responsaveisApi = escolher('responsaveis', real.responsaveisApi, mock.responsaveisApi);
 export const clientesApi = escolher('clientes', real.clientesApi, mock.clientesApi);
+export const pedidosApi = escolher('clientes', real.pedidosApi, mock.pedidosApi);
 export const fornecedoresApi = escolher('fornecedores', real.fornecedoresApi, mock.fornecedoresApi);
 export const recebimentosApi = escolher('recebimentos', real.recebimentosApi, mock.recebimentosApi);
 export const saidasApi = escolher('saidas', real.saidasApi, mock.saidasApi);
