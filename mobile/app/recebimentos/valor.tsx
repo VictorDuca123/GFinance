@@ -1,4 +1,4 @@
-import { Href, useLocalSearchParams, useRouter } from 'expo-router';
+import { Href, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
@@ -69,6 +69,7 @@ interface RascunhoRecebimento {
 function ValorDaEntradaScreen() {
   const voltar = useVoltar();
   const router = useRouter();
+  const navegacao = useNavigation();
   const { consumirResponsavel } = useResponsavelDaOperacao('Registrar entrada');
   const idempotencia = useChaveIdempotencia();
   // Trocar de cliente é voltar para a lista (passo 1).
@@ -157,6 +158,15 @@ function ValorDaEntradaScreen() {
   // dela levar à tela de onde a pessoa veio. Sem lista aberta (veio do cliente), a lista entra no lugar desta tela.
   function registrarOutra() {
     router.dismissTo({ pathname: '/recebimentos/novo', params: { nova: String(Date.now()) } } as Href);
+  }
+
+  // Concluir: quem veio da lista "Quem está pagando?" pula a lista e volta para onde estava antes dela
+  // (em geral o Início). Quem veio do cliente volta para o cliente.
+  function concluir() {
+    const pilha = navegacao.getState();
+    if (pilha?.routes[pilha.index - 1]?.name !== 'recebimentos/novo') voltar();
+    else if (pilha.index >= 2) router.dismiss(2);
+    else router.dismissTo('/' as Href); // lista aberta direto pelo endereço: não há tela antes dela
   }
 
   async function salvar() {
@@ -307,7 +317,7 @@ function ValorDaEntradaScreen() {
           destaque={destaqueDoEnvio(envio)}
           onOutra={registrarOutra}
           erro={envio.erro}
-          onConcluir={voltar}
+          onConcluir={concluir}
           onVoltar={() => setEnvio(null)}
         />
       )}
