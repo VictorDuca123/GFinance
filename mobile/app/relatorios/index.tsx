@@ -7,7 +7,7 @@ import { ErrorBanner } from '../../src/components/ErrorBanner';
 import { EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
 import { FolhaInferior } from '../../src/components/FolhaInferior';
 import { IconChart } from '../../src/components/icons';
-import { BotaoPrincipal, Chip } from '../../src/components/PecasOpcaoC';
+import { BotaoPrincipal, BotaoVoltar, Chip } from '../../src/components/PecasOpcaoC';
 import { PeriodFilter } from '../../src/components/PeriodFilter';
 import { GraficoSeisMeses, ModoGrafico } from '../../src/components/relatorio/GraficoSeisMeses';
 import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
@@ -204,7 +204,8 @@ export default function RelatoriosScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.linhaPdf}>
+        <View style={styles.linhaTopo}>
+          <BotaoVoltar />
           <BotaoPdf onPress={exportar} ocupado={exportando} desabilitado={!totais || carregando} />
         </View>
         <Text style={styles.titulo} accessibilityRole="header">Relatórios</Text>
@@ -478,7 +479,7 @@ const styles = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cor.fundo },
   conteudo: { width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
 
-  linhaPdf: { flexDirection: 'row', justifyContent: 'flex-end' },
+  linhaTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   pdf: {
     flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 18,
     borderRadius: canto.pilula, backgroundColor: cor.superficie,

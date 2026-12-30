@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { Stack } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useBarraDeStatusEscura } from '../hooks/useBarraDeStatusEscura';
@@ -8,8 +9,8 @@ import { cor, fonte } from '../theme/opcaoC';
 import { useResponsavelDaOperacao } from '../hooks/useResponsavelDaOperacao';
 import { CAMPOS_PESSOA, errosDoFormulario } from '../services/contrato';
 import { errosDeCampo } from '../services/http';
-import { PessoaDados, Responsavel } from '../types';
-import { parseMoney } from '../utils/format';
+import { ID, PessoaDados, Responsavel } from '../types';
+import { formatCurrencyCurto, parseMoney, quandoFoi, todayISO } from '../utils/format';
 import { BotaoPrincipal } from './PecasOpcaoC';
 import { CampoFlutuante } from './CampoFlutuante';
 import { useVoltar } from './BackButton';
@@ -28,8 +29,10 @@ interface Props {
   tituloOk: string;
   /** Linha de sucesso a partir do nome salvo, ex.: (n) => `${n} foi adicionado aos clientes`. */
   resumoOk: (nome: string) => string;
-  /** Grava no servidor e devolve o nome salvo. */
-  enviar: (dados: PessoaDados, responsavelId: number) => Promise<{ nome: string }>;
+  /** Grava no servidor e devolve o cadastro salvo. */
+  enviar: (dados: PessoaDados, responsavelId: number) => Promise<{ id: ID; nome: string }>;
+  /** Cadastro novo aberto pela busca: o nome digitado nela. */
+  nomeSugerido?: string;
   /** Edição: dados atuais. Enquanto carregam, use `carregando`; se falhar, `erro` + `onTentarDeNovo`. */
   inicial?: PessoaDados;
   carregando?: boolean;
@@ -37,6 +40,20 @@ interface Props {
   onTentarDeNovo?: () => void;
   /** Só no cliente: campo "Valor que deve" (R$, opcional; vazio = 0 = sem dívida). */
   campoValor?: { rotulo: string; placeholder?: string };
+  /** Só no cadastro novo: primeira entrada (cliente) ou saída (fornecedor), opcional, gravada logo depois do cadastro. */
+  movimento?: {
+    nome: 'entrada' | 'saída';
+    ajuda: string;
+    registrar: (m: PrimeiroMovimento, responsavelId: ID, chave: string) => Promise<unknown>;
+  };
+}
+
+export interface PrimeiroMovimento {
+  pessoaId: ID;
+  valor: number;
+  /** "Valor que deve" já gravado no cadastro (0 no fornecedor). */
+  deve: number;
+  data: string; // ISO
 }
 
 type CampoForm = 'nome' | 'observacao' | 'valor';
@@ -46,7 +63,11 @@ const valorParaTexto = (n?: number) => (n ? n.toFixed(2).replace('.', ',') : '')
 
 const LARGURA_MAXIMA = 640;
 
-interface Envio { fase: FaseEnvio; nome: string; responsavel: Responsavel; erro?: string }
+interface Envio {
+  fase: FaseEnvio; nome: string; responsavel: Responsavel; erro?: string;
+  /** Existe quando o cadastro já foi gravado: só falta (ou já foi) a entrada/saída. Tentar de novo usa a mesma chave. */
+  movimento?: PrimeiroMovimento & { chave: string };
+}
 
 /**
  * Formulário de cadastro: Cancelar e título no topo, campos com rótulo por cima e o botão Salvar embaixo.
@@ -58,9 +79,10 @@ export function CadastroPessoa(p: Props) {
   useBarraDeStatusEscura();
   const { consumirResponsavel } = useResponsavelDaOperacao(p.acao);
 
-  const [nome, setNome] = useState(p.inicial?.nome ?? '');
+  const [nome, setNome] = useState(p.inicial?.nome ?? p.nomeSugerido ?? '');
   const [obs, setObs] = useState(p.inicial?.outrasInformacoes ?? '');
   const [valorTxt, setValorTxt] = useState(valorParaTexto(p.inicial?.totalAReceber));
+  const [movimentoTxt, setMovimentoTxt] = useState('');
   // Erros que o servidor apontou em cada campo; somem quando a pessoa mexe no campo.
   const [errosServidor, setErrosServidor] = useState<Partial<Record<CampoForm, string>>>({});
   const [tocouNome, setTocouNome] = useState(false);
@@ -83,7 +105,26 @@ export function CadastroPessoa(p: Props) {
 
   const nomeLimpo = nome.trim();
   const erroNome = (tocouNome && !nomeLimpo ? 'Informe o nome.' : null) ?? errosServidor.nome ?? null; // RF01
+  const valorMovimento = parseMoney(movimentoTxt) ?? 0;
+  const valorQueDeve = parseMoney(valorTxt) ?? 0;
   const limparErro = (c: CampoForm) => errosServidor[c] && setErrosServidor((e) => ({ ...e, [c]: undefined }));
+
+  /**
+   * Segunda gravação: a entrada ou a saída de quem acabou de ser cadastrado.
+   * Se falhar, o cadastro não é repetido: a nova tentativa envia só o movimento, com os mesmos dados e a mesma chave.
+   */
+  async function salvarMovimento(pedido: Envio) {
+    if (!p.movimento || !pedido.movimento) return;
+    setEnvio({ ...pedido, fase: 'enviando', erro: undefined });
+    const { chave, ...dados } = pedido.movimento;
+    try {
+      await p.movimento.registrar(dados, pedido.responsavel.id, chave);
+      setEnvio({ ...pedido, fase: 'ok', erro: undefined });
+      AccessibilityInfo.announceForAccessibility(p.tituloOk);
+    } catch (e) {
+      setEnvio({ ...pedido, fase: 'erro', erro: e instanceof Error ? e.message : 'Não foi possível salvar. Tente de novo.' });
+    }
+  }
 
   async function salvar() {
     setTocouNome(true);
@@ -98,9 +139,19 @@ export function CadastroPessoa(p: Props) {
     setEnvio(pedido);
     try {
       const dados: PessoaDados = { nome: nomeLimpo, outrasInformacoes: obs.trim() };
-      if (p.campoValor) dados.totalAReceber = parseMoney(valorTxt) ?? 0; // vazio = 0 = sem dívida
+      if (p.campoValor) dados.totalAReceber = valorQueDeve; // vazio = 0 = sem dívida
       const salvo = await p.enviar(dados, responsavel.id);
-      setEnvio({ ...pedido, nome: salvo.nome || nomeLimpo, fase: 'ok' });
+      const cadastrado: Envio = { ...pedido, nome: salvo.nome || nomeLimpo };
+      if (p.movimento && valorMovimento > 0) {
+        await salvarMovimento({
+          ...cadastrado,
+          movimento: {
+            pessoaId: salvo.id, valor: valorMovimento, deve: dados.totalAReceber ?? 0, data: todayISO(), chave: randomUUID(),
+          },
+        });
+        return;
+      }
+      setEnvio({ ...cadastrado, fase: 'ok' });
       AccessibilityInfo.announceForAccessibility(p.tituloOk);
     } catch (e) {
       // Erro de um campo específico: volta ao formulário e mostra a mensagem junto do campo.
@@ -159,11 +210,25 @@ export function CadastroPessoa(p: Props) {
                   erro={!!erroNome}
                 />
               </Campo>
+              {p.movimento && (
+                <Campo rotulo={`Valor da ${p.movimento.nome} (opcional)`} ajuda={p.movimento.ajuda}>
+                  <CampoFlutuante
+                    rotulo={`Valor da ${p.movimento.nome} (opcional)`}
+                    dica="0,00"
+                    Icone={() => <Text style={styles.prefixo}>R$</Text>}
+                    value={movimentoTxt ? mostrarDigitado(movimentoTxt) : ''}
+                    onChangeText={(t) => setMovimentoTxt(mascararMoeda(t))}
+                    keyboardType="decimal-pad"
+                  />
+                </Campo>
+              )}
               {p.campoValor && (
                 <Campo
                   rotulo={p.campoValor.rotulo}
                   erro={errosServidor.valor}
-                  ajuda="Deixe vazio se ele não deve nada agora."
+                  ajuda={valorMovimento > 0 && valorQueDeve > 0
+                    ? `Além da entrada, ainda fica devendo ${formatCurrencyCurto(valorQueDeve)}.`
+                    : 'Deixe vazio se ele não deve nada agora.'}
                 >
                   <CampoFlutuante
                     rotulo={p.campoValor.rotulo}
@@ -207,10 +272,19 @@ export function CadastroPessoa(p: Props) {
           fase={envio.fase}
           tituloOk={p.tituloOk}
           resumo={p.resumoOk(envio.nome)}
-          detalhe={`por ${envio.responsavel.nome}`}
+          detalhe={envio.movimento && envio.fase === 'ok'
+            ? `${p.movimento?.nome === 'entrada' ? 'Entrada' : 'Saída'} de ${formatCurrencyCurto(envio.movimento.valor)}, por ${envio.responsavel.nome}, ${quandoFoi(envio.movimento.data)}`
+            : `por ${envio.responsavel.nome}`}
           erro={envio.erro}
           onConcluir={voltar}
-          onVoltar={() => setEnvio(null)}
+          {...(envio.movimento ? {
+            // O cadastro já está salvo: voltar ao formulário faria cadastrar de novo.
+            tituloErro: `Falta salvar a ${p.movimento?.nome}`,
+            textoVoltar: `Tentar salvar a ${p.movimento?.nome} de novo`,
+            dicaVoltar: 'O cadastro já foi salvo e não será repetido.',
+            onVoltar: () => salvarMovimento(envio),
+            outraSaidaNoErro: { rotulo: `Concluir sem a ${p.movimento?.nome}`, onPress: voltar },
+          } : { onVoltar: () => setEnvio(null) })}
         />
       )}
     </KeyboardAvoidingView>

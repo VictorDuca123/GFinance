@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AvisoDesatualizado, EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
 import { IconPackage, IconPlus } from '../../src/components/icons';
 import { ListaSuave } from '../../src/components/ListaSuave';
-import { BotaoNovo, CampoBusca, Chip } from '../../src/components/PecasOpcaoC';
+import { BotaoNovo, BotaoVoltar, CampoBusca, Chip } from '../../src/components/PecasOpcaoC';
 import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
 import { useDebounce } from '../../src/hooks/useDebounce';
 import { useEstiloEscala, usePressMotion } from '../../src/hooks/usePressMotion';
@@ -48,6 +48,8 @@ export default function PagamentosScreen() {
   const lista = filtro === 'com' ? comPagamento : filtro === 'sem' ? semPagamento : todos;
 
   const novo = () => router.push('/fornecedores/novo' as Href);
+  // Quem foi buscado e não existe: abre o cadastro já com o nome digitado.
+  const cadastrarBuscado = () => router.push({ pathname: '/fornecedores/novo', params: { nome: termo.trim() } } as Href);
   const limparTudo = () => { setBusca(''); setFiltro('todos'); };
   const abrir = (f: Fornecedor) => router.push({ pathname: '/fornecedores/[id]', params: { id: String(f.id) } });
 
@@ -56,7 +58,8 @@ export default function PagamentosScreen() {
 
   const cabecalho = (
     <View style={styles.cabecalho}>
-      <View style={styles.linhaNovo}>
+      <View style={styles.linhaTopo}>
+        <BotaoVoltar />
         <BotaoNovo onPress={novo} rotuloAcessivel="Novo fornecedor" />
       </View>
       <View style={styles.linhaTitulo}>
@@ -91,12 +94,22 @@ export default function PagamentosScreen() {
         texto="Cadastre o primeiro fornecedor para registrar o que você paga."
         acao={{ rotulo: 'Cadastrar fornecedor', onPress: novo, icone: (c) => <IconPlus size={22} color={c} strokeWidth={3} /> }}
       />
-    ) : termo.trim() ? (
+    ) : termo.trim() && todos.length === 0 ? (
       <EstadoVazio
         Icone={IconPackage}
         titulo="Nenhum fornecedor encontrado"
-        texto="Confira o nome digitado na busca."
-        acao={{ rotulo: 'Limpar busca', onPress: limparTudo }}
+        texto={`“${termo.trim()}” não está na lista. Confira o nome ou cadastre agora.`}
+        acao={{ rotulo: 'Cadastrar fornecedor', onPress: cadastrarBuscado, icone: (c) => <IconPlus size={22} color={c} strokeWidth={3} /> }}
+        acaoSecundaria={{ rotulo: 'Limpar busca', onPress: limparTudo }}
+      />
+    ) : termo.trim() ? (
+      // Existe, mas está em outro filtro: não sugere cadastrar de novo.
+      <EstadoVazio
+        Icone={IconPackage}
+        titulo="Nenhum fornecedor neste filtro"
+        texto="Há fornecedor com esse nome em outro filtro."
+        acao={{ rotulo: 'Mostrar em todos', onPress: () => setFiltro('todos') }}
+        acaoSecundaria={{ rotulo: 'Limpar busca', onPress: limparTudo }}
       />
     ) : (
       <EstadoVazio
@@ -155,7 +168,7 @@ const styles = StyleSheet.create({
   conteudo: { width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32, gap: 10 },
 
   cabecalho: { gap: 14, paddingBottom: 4 },
-  linhaNovo: { flexDirection: 'row', justifyContent: 'flex-end' },
+  linhaTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   linhaTitulo: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   titulo: { flex: 1, fontFamily: fonte.tituloForte, fontSize: 40, lineHeight: 46, letterSpacing: espacamentoTitulo(40), color: cor.musgo },
   resumo: { alignItems: 'flex-end', paddingBottom: 4 },

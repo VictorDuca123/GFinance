@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AvisoDesatualizado, EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
 import { IconPlus } from '../../src/components/icons';
 import { ListaSuave } from '../../src/components/ListaSuave';
-import { BotaoNovo, CampoBusca, Chip } from '../../src/components/PecasOpcaoC';
+import { BotaoNovo, BotaoVoltar, CampoBusca, Chip } from '../../src/components/PecasOpcaoC';
 import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
 import { useDebounce } from '../../src/hooks/useDebounce';
 import { useEstiloEscala, usePressMotion } from '../../src/hooks/usePressMotion';
@@ -44,6 +44,8 @@ export default function ClientesScreen() {
   const lista = filtro === 'devendo' ? devendo : filtro === 'emDia' ? emDia : todos;
 
   const novoCliente = () => router.push('/clientes/novo' as Href);
+  // Quem foi buscado e não existe: abre o cadastro já com o nome digitado.
+  const cadastrarBuscado = () => router.push({ pathname: '/clientes/novo', params: { nome: termo.trim() } } as Href);
   const limparTudo = () => { setBusca(''); setFiltro('todos'); };
   const abrir = (c: Cliente) => router.push({ pathname: '/clientes/[id]', params: { id: String(c.id) } });
 
@@ -51,7 +53,8 @@ export default function ClientesScreen() {
 
   const cabecalho = (
     <View style={styles.cabecalho}>
-      <View style={styles.linhaNovo}>
+      <View style={styles.linhaTopo}>
+        <BotaoVoltar />
         <BotaoNovo onPress={novoCliente} rotuloAcessivel="Novo cliente" />
       </View>
       <View style={styles.linhaTitulo}>
@@ -85,11 +88,20 @@ export default function ClientesScreen() {
         texto="Cadastre o primeiro cliente para começar a registrar entradas."
         acao={{ rotulo: 'Cadastrar cliente', onPress: novoCliente, icone: (c) => <IconPlus size={22} color={c} strokeWidth={3} /> }}
       />
-    ) : termo.trim() ? (
+    ) : termo.trim() && todos.length === 0 ? (
       <EstadoVazio
         titulo="Nenhum cliente encontrado"
-        texto={filtro === 'todos' ? 'Confira o nome digitado na busca.' : 'Ninguém com esse nome neste filtro. Confira o nome ou mostre todos.'}
-        acao={{ rotulo: 'Limpar busca', onPress: limparTudo }}
+        texto={`“${termo.trim()}” não está na lista. Confira o nome ou cadastre agora.`}
+        acao={{ rotulo: 'Cadastrar cliente', onPress: cadastrarBuscado, icone: (c) => <IconPlus size={22} color={c} strokeWidth={3} /> }}
+        acaoSecundaria={{ rotulo: 'Limpar busca', onPress: limparTudo }}
+      />
+    ) : termo.trim() ? (
+      // Existe, mas está em outro filtro: não sugere cadastrar de novo.
+      <EstadoVazio
+        titulo="Nenhum cliente neste filtro"
+        texto="Há cliente com esse nome em outro filtro."
+        acao={{ rotulo: 'Mostrar em todos', onPress: () => setFiltro('todos') }}
+        acaoSecundaria={{ rotulo: 'Limpar busca', onPress: limparTudo }}
       />
     ) : filtro === 'devendo' ? (
       <EstadoVazio titulo="Ninguém devendo" texto="Todos os clientes estão em dia." acao={{ rotulo: 'Mostrar todos', onPress: limparTudo }} />
@@ -153,7 +165,7 @@ const styles = StyleSheet.create({
   conteudo: { width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32, gap: 10 },
 
   cabecalho: { gap: 14, paddingBottom: 4 },
-  linhaNovo: { flexDirection: 'row', justifyContent: 'flex-end' },
+  linhaTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   linhaTitulo: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   titulo: { flex: 1, fontFamily: fonte.tituloForte, fontSize: 40, lineHeight: 46, letterSpacing: espacamentoTitulo(40), color: cor.musgo },
   resumo: { alignItems: 'flex-end', paddingBottom: 4 },

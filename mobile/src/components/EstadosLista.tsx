@@ -41,9 +41,11 @@ interface EstadoProps {
   titulo: string;
   texto: string;
   acao?: { rotulo: string; onPress: () => void; icone?: (cor: string) => ReactNode };
+  /** Botão branco abaixo do principal (ex.: "Limpar busca"). */
+  acaoSecundaria?: { rotulo: string; onPress: () => void };
 }
 
-function Estado({ Icone, tom, titulo, texto, acao }: EstadoProps) {
+function Estado({ Icone, tom, titulo, texto, acao, acaoSecundaria }: EstadoProps) {
   const vermelho = tom === 'vermelho';
   const reduzir = useReduceMotion();
   return (
@@ -56,7 +58,8 @@ function Estado({ Icone, tom, titulo, texto, acao }: EstadoProps) {
       <Text style={styles.texto}>{texto}</Text>
       {acao && (
         <View style={styles.acao}>
-          <BotaoPrincipal rotulo={acao.rotulo} onPress={acao.onPress} />
+          <BotaoPrincipal rotulo={acao.rotulo} onPress={acao.onPress} icone={acao.icone} />
+          {acaoSecundaria && <BotaoPrincipal rotulo={acaoSecundaria.rotulo} onPress={acaoSecundaria.onPress} secundario />}
         </View>
       )}
     </Animated.View>
@@ -108,5 +111,5 @@ const styles = StyleSheet.create({
     fontFamily: fonte.tituloForte, fontSize: 28, letterSpacing: espacamentoTitulo(28), color: cor.musgo, textAlign: 'center',
   },
   texto: { fontFamily: fonte.texto, fontSize: 17, lineHeight: 24, color: cor.textoSecundario, textAlign: 'center', maxWidth: 340 },
-  acao: { marginTop: 22, alignSelf: 'stretch', maxWidth: 480, width: '100%', marginHorizontal: 'auto' },
+  acao: { gap: 12, marginTop: 22, alignSelf: 'stretch', maxWidth: 480, width: '100%', marginHorizontal: 'auto' },
 });

@@ -1,4 +1,4 @@
-import { Href, Stack, useRouter } from 'expo-router';
+import { Href, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -40,6 +40,13 @@ export default function EscolherClienteDaEntrada() {
   // Depois da primeira letra digitada, a cascata não volta mais: ela fazia os cartões saltarem a cada busca.
   const [jaBuscou, setJaBuscou] = useState(false);
   const mudarBusca = (t: string) => { setBusca(t); setJaBuscou(true); };
+  // "Registrar outra" volta para esta mesma tela (sem empilhar outra) com um `nova` diferente: a busca recomeça vazia.
+  const { nova } = useLocalSearchParams<{ nova?: string }>();
+  const [novaAnterior, setNovaAnterior] = useState(nova);
+  if (nova !== novaAnterior) {
+    setNovaAnterior(nova);
+    setBusca('');
+  }
   const { data, loading, atualizando, error, reload } = useScreenData(() => clientesApi.listar(), []);
   const lista = filtrarPorNome(data?.itens ?? [], termo);
 
@@ -48,6 +55,8 @@ export default function EscolherClienteDaEntrada() {
     router.push({ pathname: '/recebimentos/valor', params: { clienteId: String(c.id) } } as Href);
   }
   const novoCliente = () => router.push('/clientes/novo' as Href);
+  // Quem foi buscado e não existe: abre o cadastro já com o nome digitado.
+  const cadastrarBuscado = () => router.push({ pathname: '/clientes/novo', params: { nome: termo.trim() } } as Href);
 
   const cabecalho = (
     <View style={styles.cabecalho}>
@@ -72,7 +81,12 @@ export default function EscolherClienteDaEntrada() {
   else if (error && !data) vazio = <EstadoErro mensagem={error} onRetry={reload} />;
   else if (data && lista.length === 0) {
     vazio = termo.trim() ? (
-      <EstadoVazio titulo="Nenhum cliente encontrado" texto="Confira o nome digitado na busca." acao={{ rotulo: 'Limpar busca', onPress: () => setBusca('') }} />
+      <EstadoVazio
+        titulo="Nenhum cliente encontrado"
+        texto={`“${termo.trim()}” não está na lista. Confira o nome ou cadastre agora.`}
+        acao={{ rotulo: 'Cadastrar cliente', onPress: cadastrarBuscado, icone: (c) => <IconPlus size={22} color={c} strokeWidth={3} /> }}
+        acaoSecundaria={{ rotulo: 'Limpar busca', onPress: () => setBusca('') }}
+      />
     ) : (
       <EstadoVazio
         titulo="Nenhum cliente ainda"

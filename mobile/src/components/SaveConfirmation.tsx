@@ -35,6 +35,10 @@ interface Props {
   tituloEnviando?: string;
   tituloErro?: string;
   textoVoltar?: string;
+  /** Dica falada do botão de voltar no erro. */
+  dicaVoltar?: string;
+  /** Segundo botão no erro (ex.: "Concluir sem a entrada"). */
+  outraSaidaNoErro?: { rotulo: string; onPress: () => void };
   /** Linha principal, ex.: "R$ 250 de João". */
   resumo: string;
   /** Linha menor, ex.: "por Responsável 1, hoje às 14:20". */
@@ -126,7 +130,7 @@ export function SaveConfirmation(p: Props) {
           <Animated.Text entering={entrar(0)} style={styles.resumo}>{p.resumo}</Animated.Text>
           {!!p.detalhe && <Animated.Text entering={entrar(1)} style={styles.detalhe}>{p.detalhe}</Animated.Text>}
           {ok && !!p.destaque && (
-            <Animated.View entering={entrar(2)} style={styles.selo}>
+            <Animated.View entering={entrar(2)} style={[styles.selo, fundo === cor.receberFundo && styles.seloSobreAmarelo]}>
               <Text style={styles.textoSelo}>{p.destaque}</Text>
             </Animated.View>
           )}
@@ -143,7 +147,8 @@ export function SaveConfirmation(p: Props) {
         {p.fase === 'erro' && (
           <View style={styles.acoes}>
             {!!p.erro && <ErrorBanner message={p.erro} />}
-            <BotaoPrincipal rotulo={p.textoVoltar ?? 'Voltar ao formulário'} onPress={p.onVoltar} dica="O que você preencheu continua lá." />
+            <BotaoPrincipal rotulo={p.textoVoltar ?? 'Voltar ao formulário'} onPress={p.onVoltar} dica={p.dicaVoltar ?? 'O que você preencheu continua lá.'} />
+            {p.outraSaidaNoErro && <BotaoPrincipal rotulo={p.outraSaidaNoErro.rotulo} onPress={p.outraSaidaNoErro.onPress} secundario />}
           </View>
         )}
       </ScrollView>
@@ -168,6 +173,7 @@ const styles = StyleSheet.create({
   resumo: { fontFamily: fonte.textoForte, fontSize: 19, color: cor.musgo, textAlign: 'center', fontVariant: ['tabular-nums'] },
   detalhe: { fontFamily: fonte.texto, fontSize: 15, color: cor.textoSecundario, textAlign: 'center' },
   selo: { marginTop: 14, backgroundColor: cor.receberFundo, borderRadius: canto.pilula, paddingHorizontal: 18, paddingVertical: 10 },
+  seloSobreAmarelo: { backgroundColor: cor.superficie },
   textoSelo: { fontFamily: fonte.textoForte, fontSize: 16, color: cor.receberTexto, textAlign: 'center' },
   acoes: { gap: 12 },
 });
