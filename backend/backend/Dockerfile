@@ -4,7 +4,8 @@ WORKDIR /mobile
 COPY mobile/package.json mobile/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY mobile/ ./
-RUN npx expo export -p web --output-dir dist
+# Poucos processos: o servidor de build do Render falhava nesta etapa (suspeita: falta de memória).
+RUN npx expo export -p web --max-workers 2 --output-dir dist
 
 FROM maven:3.9-eclipse-temurin-21 AS backend
 WORKDIR /backend
