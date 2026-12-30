@@ -63,6 +63,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "6fb5a484-8022-47db-bdc4-8dbe670d0339"
+      }
+    },
+    "owner": "rv1914s-team"
   }
 }
