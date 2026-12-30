@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AvisoDesatualizado, EstadoErro, EstadoVazio, Esqueleto } from '../../src/components/EstadosLista';
 import { IconPackage, IconPlus } from '../../src/components/icons';
 import { ListaSuave } from '../../src/components/ListaSuave';
-import { BotaoNovo, CampoBusca, Chip } from '../../src/components/PecasOpcaoC';
+import { BotaoNovo, BotaoVoltar, CampoBusca, Chip } from '../../src/components/PecasOpcaoC';
 import { useBarraDeStatusEscura } from '../../src/hooks/useBarraDeStatusEscura';
 import { useDebounce } from '../../src/hooks/useDebounce';
 import { useEstiloEscala, usePressMotion } from '../../src/hooks/usePressMotion';
@@ -58,7 +58,8 @@ export default function PagamentosScreen() {
 
   const cabecalho = (
     <View style={styles.cabecalho}>
-      <View style={styles.linhaNovo}>
+      <View style={styles.linhaTopo}>
+        <BotaoVoltar />
         <BotaoNovo onPress={novo} rotuloAcessivel="Novo fornecedor" />
       </View>
       <View style={styles.linhaTitulo}>
@@ -167,7 +168,7 @@ const styles = StyleSheet.create({
   conteudo: { width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 32, gap: 10 },
 
   cabecalho: { gap: 14, paddingBottom: 4 },
-  linhaNovo: { flexDirection: 'row', justifyContent: 'flex-end' },
+  linhaTopo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   linhaTitulo: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   titulo: { flex: 1, fontFamily: fonte.tituloForte, fontSize: 40, lineHeight: 46, letterSpacing: espacamentoTitulo(40), color: cor.musgo },
   resumo: { alignItems: 'flex-end', paddingBottom: 4 },
