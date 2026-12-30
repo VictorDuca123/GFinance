@@ -10,8 +10,9 @@ export default function RecebimentosScreen() {
     <TelaMovimentos
       tipo="entrada"
       onRegistrar={() => router.push('/recebimentos/novo' as Href)}
+      onAbrirPessoa={(id) => router.push({ pathname: '/clientes/[id]', params: { id: String(id) } })}
       listar={async (periodo) => (await recebimentosApi.listar(periodo)).map((r) => ({
-        id: r.id, nome: r.clienteNome, valor: r.valor, data: r.data,
+        id: r.id, pessoaId: r.clienteId, nome: r.clienteNome, valor: r.valor, data: r.data,
         detalhe: detalheDaEntrada(r.formaPagamento, r.informacoesAdicionais),
       }))}
     />
