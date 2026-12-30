@@ -8,7 +8,7 @@
     "scheme": "gfinance",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.gfinance.app",
+      "bundleIdentifier": "com.rv.gfinance",
       "supportsTablet": true,
       "icon": "./assets/images/icon.png",
       "config": {
@@ -20,7 +20,7 @@
       }
     },
     "android": {
-      "package": "com.gfinance.app",
+      "package": "com.rv.gfinance",
       "adaptiveIcon": {
         "backgroundColor": "#13261A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
