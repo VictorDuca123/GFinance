@@ -48,6 +48,8 @@ export default function PagamentosScreen() {
   const lista = filtro === 'com' ? comPagamento : filtro === 'sem' ? semPagamento : todos;
 
   const novo = () => router.push('/fornecedores/novo' as Href);
+  // Quem foi buscado e não existe: abre o cadastro já com o nome digitado.
+  const cadastrarBuscado = () => router.push({ pathname: '/fornecedores/novo', params: { nome: termo.trim() } } as Href);
   const limparTudo = () => { setBusca(''); setFiltro('todos'); };
   const abrir = (f: Fornecedor) => router.push({ pathname: '/fornecedores/[id]', params: { id: String(f.id) } });
 
@@ -91,12 +93,22 @@ export default function PagamentosScreen() {
         texto="Cadastre o primeiro fornecedor para registrar o que você paga."
         acao={{ rotulo: 'Cadastrar fornecedor', onPress: novo, icone: (c) => <IconPlus size={22} color={c} strokeWidth={3} /> }}
       />
-    ) : termo.trim() ? (
+    ) : termo.trim() && todos.length === 0 ? (
       <EstadoVazio
         Icone={IconPackage}
         titulo="Nenhum fornecedor encontrado"
-        texto="Confira o nome digitado na busca."
-        acao={{ rotulo: 'Limpar busca', onPress: limparTudo }}
+        texto={`“${termo.trim()}” não está na lista. Confira o nome ou cadastre agora.`}
+        acao={{ rotulo: 'Cadastrar fornecedor', onPress: cadastrarBuscado, icone: (c) => <IconPlus size={22} color={c} strokeWidth={3} /> }}
+        acaoSecundaria={{ rotulo: 'Limpar busca', onPress: limparTudo }}
+      />
+    ) : termo.trim() ? (
+      // Existe, mas está em outro filtro: não sugere cadastrar de novo.
+      <EstadoVazio
+        Icone={IconPackage}
+        titulo="Nenhum fornecedor neste filtro"
+        texto="Há fornecedor com esse nome em outro filtro."
+        acao={{ rotulo: 'Mostrar em todos', onPress: () => setFiltro('todos') }}
+        acaoSecundaria={{ rotulo: 'Limpar busca', onPress: limparTudo }}
       />
     ) : (
       <EstadoVazio

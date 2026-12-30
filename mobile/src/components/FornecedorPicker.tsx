@@ -1,3 +1,4 @@
+import { Href, useRouter } from 'expo-router';
 import { Ref, useImperativeHandle, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +10,7 @@ import { Fornecedor } from '../types';
 import { filtrarPorNome } from '../utils/busca';
 import { formatCurrency, formatCurrencyCurto } from '../utils/format';
 import { EstadoErro, EstadoVazio, Esqueleto } from './EstadosLista';
-import { IconChevronRight, IconPackage } from './icons';
+import { IconChevronRight, IconPackage, IconPlus } from './icons';
 import { ListaSuave } from './ListaSuave';
 import { CampoBusca, Chip } from './PecasOpcaoC';
 
@@ -26,7 +27,13 @@ interface Props {
 export function FornecedorPicker({ selecionado, onSelect, erro, controle }: Props) {
   const [aberto, setAberto] = useState(false);
   useImperativeHandle(controle, () => ({ abrir: () => setAberto(true) }), []);
+  const router = useRouter();
   const fechar = () => setAberto(false);
+  // Fecha a folha antes: o cadastro abre por cima da saída, que continua preenchida.
+  const cadastrar = (nome: string) => {
+    fechar();
+    router.push({ pathname: '/fornecedores/novo', params: nome ? { nome } : {} } as Href);
+  };
 
   return (
     <View>
@@ -41,14 +48,16 @@ export function FornecedorPicker({ selecionado, onSelect, erro, controle }: Prop
       />
       {/* No iPhone, folha do sistema: dá para fechar arrastando para baixo. */}
       <Modal visible={aberto} animationType="slide" presentationStyle="pageSheet" onRequestClose={fechar}>
-        <ListaDeFornecedores onFechar={fechar} onEscolher={(f) => { onSelect(f); fechar(); }} />
+        <ListaDeFornecedores onFechar={fechar} onCadastrar={cadastrar} onEscolher={(f) => { onSelect(f); fechar(); }} />
       </Modal>
     </View>
   );
 }
 
 /** Conteúdo da folha: montado a cada abertura, então a busca começa sempre vazia e a lista vem atualizada. */
-function ListaDeFornecedores({ onFechar, onEscolher }: { onFechar: () => void; onEscolher: (f: Fornecedor) => void }) {
+function ListaDeFornecedores({ onFechar, onEscolher, onCadastrar }: {
+  onFechar: () => void; onEscolher: (f: Fornecedor) => void; onCadastrar: (nome: string) => void;
+}) {
   const insets = useSafeAreaInsets();
   const recuo = Platform.OS === 'ios' ? 12 : insets.top + 12; // a folha do iPhone já começa abaixo do relógio
   const [busca, setBusca] = useState('');
@@ -60,9 +69,16 @@ function ListaDeFornecedores({ onFechar, onEscolher }: { onFechar: () => void; o
   if (error && !data) vazio = <EstadoErro mensagem={error} onRetry={reload} />;
   else if (!data) vazio = <Esqueleto linhas={4} />;
   else if (lista.length === 0) {
-    vazio = termo.trim()
-      ? <EstadoVazio Icone={IconPackage} titulo="Nenhum fornecedor encontrado" texto="Confira o nome digitado na busca." acao={{ rotulo: 'Limpar busca', onPress: () => setBusca('') }} />
-      : <EstadoVazio Icone={IconPackage} titulo="Nenhum fornecedor ainda" texto="Cadastre o fornecedor em Pagamentos antes de registrar a saída." />;
+    const buscado = termo.trim();
+    vazio = (
+      <EstadoVazio
+        Icone={IconPackage}
+        titulo={buscado ? 'Nenhum fornecedor encontrado' : 'Nenhum fornecedor ainda'}
+        texto={buscado ? `“${buscado}” não está na lista. Confira o nome ou cadastre agora.` : 'Cadastre o fornecedor antes de registrar a saída.'}
+        acao={{ rotulo: 'Cadastrar fornecedor', onPress: () => onCadastrar(buscado), icone: (c) => <IconPlus size={22} color={c} strokeWidth={3} /> }}
+        acaoSecundaria={buscado ? { rotulo: 'Limpar busca', onPress: () => setBusca('') } : undefined}
+      />
+    );
   }
 
   return (

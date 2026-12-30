@@ -44,6 +44,8 @@ export default function ClientesScreen() {
   const lista = filtro === 'devendo' ? devendo : filtro === 'emDia' ? emDia : todos;
 
   const novoCliente = () => router.push('/clientes/novo' as Href);
+  // Quem foi buscado e não existe: abre o cadastro já com o nome digitado.
+  const cadastrarBuscado = () => router.push({ pathname: '/clientes/novo', params: { nome: termo.trim() } } as Href);
   const limparTudo = () => { setBusca(''); setFiltro('todos'); };
   const abrir = (c: Cliente) => router.push({ pathname: '/clientes/[id]', params: { id: String(c.id) } });
 
@@ -85,11 +87,20 @@ export default function ClientesScreen() {
         texto="Cadastre o primeiro cliente para começar a registrar entradas."
         acao={{ rotulo: 'Cadastrar cliente', onPress: novoCliente, icone: (c) => <IconPlus size={22} color={c} strokeWidth={3} /> }}
       />
-    ) : termo.trim() ? (
+    ) : termo.trim() && todos.length === 0 ? (
       <EstadoVazio
         titulo="Nenhum cliente encontrado"
-        texto={filtro === 'todos' ? 'Confira o nome digitado na busca.' : 'Ninguém com esse nome neste filtro. Confira o nome ou mostre todos.'}
-        acao={{ rotulo: 'Limpar busca', onPress: limparTudo }}
+        texto={`“${termo.trim()}” não está na lista. Confira o nome ou cadastre agora.`}
+        acao={{ rotulo: 'Cadastrar cliente', onPress: cadastrarBuscado, icone: (c) => <IconPlus size={22} color={c} strokeWidth={3} /> }}
+        acaoSecundaria={{ rotulo: 'Limpar busca', onPress: limparTudo }}
+      />
+    ) : termo.trim() ? (
+      // Existe, mas está em outro filtro: não sugere cadastrar de novo.
+      <EstadoVazio
+        titulo="Nenhum cliente neste filtro"
+        texto="Há cliente com esse nome em outro filtro."
+        acao={{ rotulo: 'Mostrar em todos', onPress: () => setFiltro('todos') }}
+        acaoSecundaria={{ rotulo: 'Limpar busca', onPress: limparTudo }}
       />
     ) : filtro === 'devendo' ? (
       <EstadoVazio titulo="Ninguém devendo" texto="Todos os clientes estão em dia." acao={{ rotulo: 'Mostrar todos', onPress: limparTudo }} />

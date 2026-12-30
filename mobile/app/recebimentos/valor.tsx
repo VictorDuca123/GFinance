@@ -24,6 +24,7 @@ import { formatCurrency, formatCurrencyCurto, parseMoney, quandoFoi, todayISO } 
 /*
  * Registrar entrada, passo 2 (o passo 1 é a lista de clientes em recebimentos/novo).
  * Abas "Entrada" e "Pendente": cada uma tem o seu valor, digitado no mesmo teclado.
+ * Na aba Pendente a tela fica amarela (a cor de "falta pagar" no app todo).
  * A data é Hoje ou Ontem com um toque; outro dia, pelo calendário no topo.
  * Pix ou dinheiro é opcional (tocar de novo desmarca). Sem observação.
  */
@@ -152,9 +153,10 @@ function ValorDaEntradaScreen() {
     else setPendenteTxt('');
   }
 
-  // Registrar outra: começa de novo pela lista de clientes.
+  // Registrar outra: volta para a lista de clientes que já está aberta (não empilha outra), para o "voltar"
+  // dela levar à tela de onde a pessoa veio. Sem lista aberta (veio do cliente), a lista entra no lugar desta tela.
   function registrarOutra() {
-    router.replace('/recebimentos/novo' as Href);
+    router.dismissTo({ pathname: '/recebimentos/novo', params: { nova: String(Date.now()) } } as Href);
   }
 
   async function salvar() {
@@ -235,7 +237,8 @@ function ValorDaEntradaScreen() {
   return (
     <TelaDeValor
       titulo="Entrada"
-      fundo={cor.entrouFundo}
+      fundo={emPendente ? cor.receberFundo : cor.entrouFundo}
+      corValor={emPendente ? cor.receberTexto : undefined}
       abas={(
         <AbasValor<Campo>
           rotuloAcessivel="O que o teclado está preenchendo"
@@ -288,6 +291,7 @@ function ValorDaEntradaScreen() {
       botao={{
         rotulo: valor && valor > 0 && pendente && pendente > 0 ? `Salvar ${formatCurrencyCurto(valor)} + ${formatCurrencyCurto(pendente)} pendente`
           : valor && valor > 0 ? `Salvar entrada de ${formatCurrencyCurto(valor)}` : pendente && pendente > 0 ? `Salvar pendente de ${formatCurrencyCurto(pendente)}` : 'Salvar entrada',
+        fundo: emPendente ? cor.receberTexto : undefined,
         onPress: salvar, desabilitado: !podeSalvar, carregando: identificando,
         dica: motivoDesabilitado ?? 'Pergunta quem está fazendo e depois salva',
       }}
@@ -296,7 +300,8 @@ function ValorDaEntradaScreen() {
       sobreposicao={envio && (
         <SaveConfirmation
           fase={envio.fase}
-          tituloOk="Entrada salva"
+          tituloOk={envio.valor > 0 ? 'Entrada salva' : 'Pendente salvo'}
+          fundo={envio.valor > 0 ? undefined : cor.receberFundo}
           resumo={resumoDoEnvio(envio)}
           detalhe={`por ${envio.responsavel.nome}, ${quandoFoi(envio.data)}`}
           destaque={destaqueDoEnvio(envio)}

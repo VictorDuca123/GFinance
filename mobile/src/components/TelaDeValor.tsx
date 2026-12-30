@@ -88,7 +88,15 @@ export function TelaDeValor(p: Props) {
 
   return (
     // KeyboardAvoidingView: o teclado do sistema (observação) não cobre o campo.
-    <KeyboardAvoidingView style={[styles.tela, { backgroundColor: p.fundo }]} behavior="padding">
+    <KeyboardAvoidingView style={styles.tela} behavior="padding">
+      {/* Fundo em camada própria: ao trocar de aba (Entrada / Pendente), a cor muda aos poucos. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: p.fundo, transitionProperty: 'backgroundColor', transitionDuration: reduzir ? 0 : 260 },
+        ]}
+      />
       <Stack.Screen options={{ title: p.titulo }} />
       <ScrollView
         contentContainerStyle={styles.rolagem}
