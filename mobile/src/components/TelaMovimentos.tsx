@@ -1,10 +1,12 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBarraDeStatusEscura } from '../hooks/useBarraDeStatusEscura';
+import { useEstiloEscala, usePressMotion } from '../hooks/usePressMotion';
 import { useScreenData } from '../hooks/useScreenData';
-import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
+import { canto, cor, espacamentoTitulo, fonte, movimento as gesto } from '../theme/opcaoC';
 import { Periodo } from '../types';
 import { formatCurrency, formatCurrencyCurto, formatDate, todayISO } from '../utils/format';
 import { AtalhoPeriodo, periodoDoAtalho } from '../utils/relatorio';
@@ -16,10 +18,19 @@ import { PeriodFilter } from './PeriodFilter';
 
 /*
  * Lista de Entradas ou de Saídas: total do período no topo, chips de período e um cartão por registro.
+ * Tocar num cartão abre o cliente (ou o fornecedor) dele, como em Pagamentos.
  * Tudo rola junto: no iPhone o filtro de datas não rouba mais o espaço da lista.
  */
 
-export interface Movimento { id: number; nome: string; valor: number; data: string; detalhe?: string }
+export interface Movimento {
+  id: number;
+  /** Cliente ou fornecedor do registro; null quando o cadastro foi excluído (o cartão não abre nada). */
+  pessoaId: number | null;
+  nome: string;
+  valor: number;
+  data: string;
+  detalhe?: string;
+}
 
 type Opcao = 'tudo' | Extract<AtalhoPeriodo, 'este_mes' | 'mes_anterior'> | 'outro';
 const OPCOES: { id: Opcao; rotulo: string }[] = [
@@ -33,23 +44,24 @@ const LARGURA_MAXIMA = 720;
 
 const TEXTOS = {
   entrada: {
-    titulo: 'Entradas', resumo: 'recebido', nova: 'Registrar entrada', Icone: IconArrowIn, sinal: '+',
+    titulo: 'Entradas', dica: 'Abre o cliente', resumo: 'recebido', nova: 'Registrar entrada', Icone: IconArrowIn, sinal: '+',
     vazio: 'Nenhuma entrada ainda', vazioPeriodo: 'Nenhuma entrada no período',
     textoVazio: 'Cada pagamento de cliente registrado aparece aqui.',
     fundoIcone: cor.entrouFundo, tintaIcone: cor.entrouTexto, corValor: cor.destaque, corTotal: cor.destaque,
   },
   saida: {
-    titulo: 'Saídas', resumo: 'pago', nova: 'Registrar saída', Icone: IconArrowOut, sinal: '−',
+    titulo: 'Saídas', dica: 'Abre o fornecedor', resumo: 'pago', nova: 'Registrar saída', Icone: IconArrowOut, sinal: '−',
     vazio: 'Nenhuma saída ainda', vazioPeriodo: 'Nenhuma saída no período',
     textoVazio: 'Cada pagamento a fornecedor registrado aparece aqui.',
     fundoIcone: cor.saiuFundo, tintaIcone: cor.saiuTexto, corValor: cor.negativo, corTotal: cor.saiuTexto,
   },
 } as const;
 
-export function TelaMovimentos({ tipo, listar, onRegistrar }: {
+export function TelaMovimentos({ tipo, listar, onRegistrar, onAbrirPessoa }: {
   tipo: keyof typeof TEXTOS;
   listar: (periodo: Periodo) => Promise<Movimento[]>;
   onRegistrar: () => void;
+  onAbrirPessoa: (pessoaId: number) => void;
 }) {
   const t = TEXTOS[tipo];
   const insets = useSafeAreaInsets();
@@ -121,7 +133,7 @@ export function TelaMovimentos({ tipo, listar, onRegistrar }: {
         onAtualizar={reload}
         recuoIndicador={insets.top}
         estiloConteudo={[styles.conteudo, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}
-        renderizar={(m) => <CartaoMovimento tipo={tipo} movimento={m} />}
+        renderizar={(m) => <CartaoMovimento tipo={tipo} movimento={m} onAbrirPessoa={onAbrirPessoa} />}
       />
     </View>
   );
@@ -134,23 +146,35 @@ function diaCurto(iso: string): string {
   return iso.slice(0, 4) === hoje.slice(0, 4) ? formatDate(iso).slice(0, 5) : formatDate(iso);
 }
 
-export function CartaoMovimento({ tipo, movimento: m }: { tipo: keyof typeof TEXTOS; movimento: Movimento }) {
+export function CartaoMovimento({ tipo, movimento: m, onAbrirPessoa }: {
+  tipo: keyof typeof TEXTOS; movimento: Movimento; onAbrirPessoa: (pessoaId: number) => void;
+}) {
   const t = TEXTOS[tipo];
+  const { onPressIn, onPressOut, progresso } = usePressMotion();
+  const escala = useEstiloEscala(progresso, gesto.escalaToque);
+  const { pessoaId } = m;
+  const abre = pessoaId != null; // também cobre id ausente na resposta
   return (
-    <View
-      style={styles.cartao}
-      accessible
+    <Pressable
+      disabled={!abre}
+      onPress={abre ? () => onAbrirPessoa(pessoaId) : undefined}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole={abre ? 'button' : 'text'}
+      accessibilityHint={abre ? t.dica : undefined}
       accessibilityLabel={`${m.nome}. ${formatCurrency(m.valor)} ${t.resumo} em ${formatDate(m.data)}${m.detalhe ? `. ${m.detalhe}` : ''}`}
     >
-      <View style={[styles.icone, { backgroundColor: t.fundoIcone }]}>
-        <t.Icone size={18} color={t.tintaIcone} strokeWidth={2.3} />
-      </View>
-      <View style={styles.textos}>
-        <Text style={styles.nome} numberOfLines={1}>{m.nome}</Text>
-        <Text style={styles.detalhe} numberOfLines={1}>{diaCurto(m.data)}{m.detalhe ? ` · ${m.detalhe}` : ''}</Text>
-      </View>
-      <Text style={[styles.valor, { color: t.corValor }]} numberOfLines={1}>{t.sinal} {formatCurrencyCurto(m.valor)}</Text>
-    </View>
+      <Animated.View style={[styles.cartao, escala]}>
+        <View style={[styles.icone, { backgroundColor: t.fundoIcone }]}>
+          <t.Icone size={18} color={t.tintaIcone} strokeWidth={2.3} />
+        </View>
+        <View style={styles.textos}>
+          <Text style={styles.nome} numberOfLines={1}>{m.nome}</Text>
+          <Text style={styles.detalhe} numberOfLines={1}>{diaCurto(m.data)}{m.detalhe ? ` · ${m.detalhe}` : ''}</Text>
+        </View>
+        <Text style={[styles.valor, { color: t.corValor }]} numberOfLines={1}>{t.sinal} {formatCurrencyCurto(m.valor)}</Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
