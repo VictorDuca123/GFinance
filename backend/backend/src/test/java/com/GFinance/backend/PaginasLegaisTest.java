@@ -10,11 +10,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** /privacidade e /termos abrem sem login (a Apple e a LGPD exigem que sejam públicas). */
+/** /privacidade, /termos e /suporte abrem sem login (a Apple e a LGPD exigem que sejam públicas). */
 class PaginasLegaisTest extends TesteDeIntegracao {
 
     @ParameterizedTest
-    @ValueSource(strings = {"/privacidade", "/termos"})
+    @ValueSource(strings = {"/privacidade", "/termos", "/suporte"})
     void paginaAbreSemLoginComOsCabecalhosDeSeguranca(String rota) throws Exception {
         mvc.perform(get(rota))
                 .andExpect(status().isOk())

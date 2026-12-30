@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
- * Páginas públicas exigidas pela App Store e pela LGPD: /privacidade e /termos (sem login).
+ * Páginas públicas exigidas pela App Store e pela LGPD: /privacidade, /termos e /suporte (sem login).
  * O nome e o e-mail do responsável vêm de variáveis de ambiente (PRIVACIDADE_RESPONSAVEL e PRIVACIDADE_EMAIL),
  * para não ficarem no código do repositório. Sem elas, a página mostra "a definir".
  */
@@ -40,12 +40,14 @@ public class PaginasLegaisController {
 
     private final String privacidade;
     private final String termos;
+    private final String suporte;
 
     public PaginasLegaisController(
             @Value("${gfinance.privacidade.responsavel:}") String responsavel,
             @Value("${gfinance.privacidade.email:}") String email) {
         this.privacidade = montar("paginas/privacidade.html", responsavel, email);
         this.termos = montar("paginas/termos.html", responsavel, email);
+        this.suporte = montar("paginas/suporte.html", responsavel, email);
     }
 
     @GetMapping("/privacidade")
@@ -56,6 +58,11 @@ public class PaginasLegaisController {
     @GetMapping("/termos")
     public ResponseEntity<String> termos() {
         return pagina(termos);
+    }
+
+    @GetMapping("/suporte")
+    public ResponseEntity<String> suporte() {
+        return pagina(suporte);
     }
 
     private static ResponseEntity<String> pagina(String html) {

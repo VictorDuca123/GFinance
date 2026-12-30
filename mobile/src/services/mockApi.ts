@@ -2,6 +2,9 @@ import {
   AcaoHistorico, Atividade, Cliente, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados,
   EntradaRegistrada, OpcoesExclusao, Pedido, Recebimento, RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro, Usuario,
 } from '../types';
+import {
+  ClienteRegistro, criarDadosDemo, FornecedorRegistro, RecebimentoRegistro, RESPONSAVEIS_DEMO, SaidaRegistro,
+} from './dadosDemo';
 import { ApiError, MSG_BLOQUEADO, MSG_CREDENCIAIS, MSG_SESSAO_EXPIRADA } from './http';
 import { avisarSessaoExpirada } from './sessao';
 
@@ -55,73 +58,39 @@ const noPeriodo = (data: string, ini?: string | null, fim?: string | null) =>
   (!ini || data >= ini) && (!fim || data <= fim);
 const pad = (n: number) => String(n).padStart(2, '0');
 
-interface ClienteRegistro { id: ID; nome: string; outrasInformacoes?: string; totalAReceber: number }
-type RecebimentoRegistro = Omit<Recebimento, 'clienteNome'>;
-type FornecedorRegistro = Omit<Fornecedor, 'totalPago'>;
-type SaidaRegistro = Omit<Saida, 'fornecedorNome'>;
-
-const clientes: ClienteRegistro[] = [
-  { id: 1, nome: 'Cliente Exemplo A', outrasInformacoes: 'Dado fictício de teste', totalAReceber: 1500 },
-  { id: 2, nome: 'Cliente Exemplo B', totalAReceber: 800 },
-  { id: 3, nome: 'Cliente Exemplo C', totalAReceber: 0 },
-];
-const fornecedores: FornecedorRegistro[] = [
-  { id: 1, nome: 'Fornecedor Exemplo X' },
-  { id: 2, nome: 'Fornecedor Exemplo Y', outrasInformacoes: 'Dado fictício de teste' },
-];
-const recebimentos: RecebimentoRegistro[] = [
-  { id: 1, clienteId: 1, valor: 500, data: '2026-11-10', informacoesAdicionais: 'Pagamento parcial' },
-  { id: 2, clienteId: 2, valor: 800, data: '2026-11-12' },
-  { id: 3, clienteId: 1, valor: 250.5, data: '2026-11-18' },
-  { id: 4, clienteId: 2, valor: 300, data: '2026-10-07' },
-  { id: 5, clienteId: 1, valor: 420, data: '2026-09-15' },
-];
-const saidas: SaidaRegistro[] = [
-  { id: 1, fornecedorId: 1, descricao: 'Material de escritório', valor: 120.5, data: '2026-11-05' },
-  { id: 2, fornecedorId: 2, valor: 99.9, data: '2026-11-08' },
-  { id: 3, fornecedorId: 1, valor: 510, data: '2026-10-20' },
-  { id: 4, fornecedorId: 2, valor: 180, data: '2026-09-03' },
-];
-const proximo = { cliente: 4, fornecedor: 3, recebimento: 6, saida: 5, atividade: 1, pedido: 2 };
-
-// Pedidos fictícios (o que cada cliente pediu).
-const pedidos: Pedido[] = [
-  { id: 1, clienteId: 1, descricao: 'Pedido fictício de teste: 2 unidades do produto A', nomeResponsavel: 'Responsável 1', dataHora: '2026-11-20T10:15:00-03:00' },
-];
-
-// Responsáveis ATIVOS (fictícios). Na API real vêm de GET /api/responsibles,
-// com os nomes reais cadastrados no banco. Nunca coloque nomes reais no código.
-const responsaveis: Responsavel[] = [
-  { id: 1, nome: 'Responsável 1' },
-  { id: 2, nome: 'Responsável 2' },
-  { id: 3, nome: 'Responsável 3' },
-  { id: 4, nome: 'Responsável 4' },
-];
-
-/*
- * Histórico fictício: alguns lançamentos recentes e várias edições antigas, para dar mais de uma
- * página (30 itens) e testar o "carregar mais ao rolar".
- */
+// Dados inventados do modo demonstração (dadosDemo.ts). Recomeçam do zero a cada entrada na demonstração.
+const clientes: ClienteRegistro[] = [];
+const fornecedores: FornecedorRegistro[] = [];
+const recebimentos: RecebimentoRegistro[] = [];
+const saidas: SaidaRegistro[] = [];
+const pedidos: Pedido[] = [];
 const atividades: Atividade[] = [];
-function semear(a: Omit<Atividade, 'id'>) {
-  atividades.push({ id: proximo.atividade++, ...a });
-}
-for (let i = 0; i < 36; i++) {
-  const dia = 1 + (i % 28);
-  semear({
-    nomeResponsavel: responsaveis[i % 3].nome, acao: 'EDICAO', tipoRegistro: i % 2 ? 'FORNECEDOR' : 'CLIENTE',
-    idRegistro: 1, nomeRegistro: i % 2 ? 'Fornecedor Exemplo X' : 'Cliente Exemplo B',
-    dataHora: `2026-08-${pad(dia)}T${pad(8 + (i % 9))}:${pad((i * 7) % 60)}:00-03:00`,
-  });
-}
-semear({ nomeResponsavel: 'Responsável 1', acao: 'INCLUSAO', tipoRegistro: 'CLIENTE', idRegistro: 1, nomeRegistro: 'Cliente Exemplo A', valor: 1500, dataHora: '2026-11-01T09:00:00-03:00' });
-semear({ nomeResponsavel: 'Responsável 1', acao: 'INCLUSAO', tipoRegistro: 'RECEBIMENTO', idRegistro: 1, nomeRegistro: 'Cliente Exemplo A', valor: 500, dataHora: '2026-11-10T14:30:00-03:00' });
-semear({ nomeResponsavel: 'Responsável 2', acao: 'EDICAO', tipoRegistro: 'CLIENTE', idRegistro: 1, nomeRegistro: 'Cliente Exemplo A', valor: 1500, dataHora: '2026-11-11T10:15:00-03:00' });
-semear({ nomeResponsavel: 'Responsável 3', acao: 'INCLUSAO', tipoRegistro: 'SAIDA', idRegistro: 1, nomeRegistro: 'Fornecedor Exemplo X', valor: 120.5, dataHora: '2026-11-05T16:40:00-03:00' });
+const responsaveis: Responsavel[] = RESPONSAVEIS_DEMO;
+const proximo = { cliente: 1, fornecedor: 1, recebimento: 1, saida: 1, atividade: 1, pedido: 1 };
 
 // Idempotency-Key já processadas: repetir a mesma chave devolve o registro já gravado, sem duplicar.
 const respostasEntrada = new Map<string, EntradaRegistrada>();
 const chavesSaida = new Map<string, ID>();
+
+/** Volta os dados fictícios ao começo: o que alguém mexeu ou excluiu na demonstração anterior some. */
+function recomecarDados(): void {
+  const d = criarDadosDemo();
+  clientes.splice(0, clientes.length, ...d.clientes);
+  fornecedores.splice(0, fornecedores.length, ...d.fornecedores);
+  recebimentos.splice(0, recebimentos.length, ...d.recebimentos);
+  saidas.splice(0, saidas.length, ...d.saidas);
+  pedidos.splice(0, pedidos.length, ...d.pedidos);
+  atividades.splice(0, atividades.length, ...d.atividades);
+  proximo.cliente = clientes.length + 1;
+  proximo.fornecedor = fornecedores.length + 1;
+  proximo.recebimento = recebimentos.length + 1;
+  proximo.saida = saidas.length + 1;
+  proximo.pedido = pedidos.length + 1;
+  proximo.atividade = atividades.length + 1;
+  respostasEntrada.clear();
+  chavesSaida.clear();
+}
+recomecarDados();
 
 /** Imita o backend: confere a senha de exclusão e apaga conforme as caixas marcadas. */
 function excluirDoMock(
@@ -208,6 +177,7 @@ function registrar(
 /** Modo demonstração: entra direto com os dados fictícios (a senha já foi conferida em modoDemo.ts). */
 export function iniciarSessaoDemo(usuario: string): void {
   falhas.clear();
+  recomecarDados();
   sessao = { usuario: usuario.trim(), desde: Date.now() };
 }
 
