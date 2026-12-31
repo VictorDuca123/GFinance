@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { ReactNode, useEffect, useRef } from 'react';
+import { ComponentRef, ReactNode, useEffect, useRef } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming,
@@ -47,6 +47,8 @@ interface Props {
   dicaRotulo?: string;
   /** Linha de resumo abaixo dos chips ("Fica faltando R$ 50"). */
   resumo?: ReactNode;
+  /** Muda a cada tentativa de salvar com algo faltando: a tela sobe até os campos marcados em vermelho. */
+  tentativa?: number;
   /** Conteúdo extra abaixo do resumo (ex.: campo de observação). */
   extra?: ReactNode;
   onTecla: (t: Tecla) => void;
@@ -67,10 +69,15 @@ export function TelaDeValor(p: Props) {
 
   useBarraDeStatusEscura();
 
+  const reduzir = useReduceMotion();
   const valor = `R$ ${p.valorTxt ? mostrarDigitado(p.valorTxt) : '0'}`;
 
+  const rolagem = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (p.tentativa) rolagem.current?.scrollTo({ y: 0, animated: !reduzir });
+  }, [p.tentativa, reduzir]);
+
   // A cada tecla o número dá um pulinho (cresce 4% e volta com mola). Sem pulo com "Remover animações".
-  const reduzir = useReduceMotion();
   const pulo = useSharedValue(1);
   const anterior = useRef(p.valorTxt);
   useEffect(() => {
@@ -99,6 +106,7 @@ export function TelaDeValor(p: Props) {
       />
       <Stack.Screen options={{ title: p.titulo }} />
       <ScrollView
+        ref={rolagem}
         contentContainerStyle={styles.rolagem}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}

@@ -15,6 +15,8 @@ export const cor = {
   saiuFundo: '#F8D6CF',
   saiuTexto: '#5A1E14',
   negativo: '#B3261E',
+  /** Fundo do que falta preencher (com borda e texto em `negativo`). */
+  erroFundo: '#FCEDEA',
 
   receberFundo: '#FFF6C4',
   receberTexto: '#4A3B05',

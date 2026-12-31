@@ -31,7 +31,7 @@ export function Chip({ rotulo, icone, selecionado, destaque, erro, onPress, dica
   const { onPressIn, onPressOut, progresso } = usePressMotion();
   const escala = useEstiloEscala(progresso, movimento.escalaToque);
   const escuro = selecionado || destaque;
-  const corTexto = escuro ? cor.sobreEscuro : cor.musgo;
+  const corTexto = escuro ? cor.sobreEscuro : erro ? cor.negativo : cor.musgo;
   return (
     <Pressable
       onPress={onPress}
@@ -48,7 +48,7 @@ export function Chip({ rotulo, icone, selecionado, destaque, erro, onPress, dica
         style={[
           styles.chip,
           largo && styles.chipLargo,
-          { backgroundColor: escuro ? cor.musgo : fundo ?? cor.superficie },
+          { backgroundColor: escuro ? cor.musgo : erro ? cor.erroFundo : fundo ?? cor.superficie },
           erro && styles.chipErro,
           escala,
         ]}
