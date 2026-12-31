@@ -23,7 +23,7 @@ export default function ApagarSaidaScreen() {
       carregando={loading && !data}
       erro={error}
       onTentarDeNovo={reload}
-      apagar={(senha, responsavelId) => saidasApi.excluir(Number(saidaId), senha, responsavelId)}
+      apagar={(responsavelId) => saidasApi.excluir(Number(saidaId), responsavelId)}
     />
   );
 }

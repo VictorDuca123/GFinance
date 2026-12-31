@@ -51,7 +51,7 @@ public class RecebimentoController {
         return service.buscar(id);
     }
 
-    /** POST (não DELETE) porque leva a senha de exclusão no corpo. Responde 204. */
+    /** POST (não DELETE) porque leva o responsável no corpo. Responde 204. */
     @PostMapping("/{id}/delete")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void excluir(@PathVariable Long id, @Valid @RequestBody ExclusaoDeLancamentoRequest pedido) {

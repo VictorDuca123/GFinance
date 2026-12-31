@@ -128,8 +128,8 @@ class ExclusaoTest extends TesteDeIntegracao {
                 .andExpect(status().isNotFound());
     }
 
-    private static String pedidoDeLancamento(String senha) {
-        return "{\"password\":\"" + senha + "\",\"responsibleId\":" + RESPONSAVEL_ATIVO + "}";
+    private static String pedidoDeLancamento(long responsavel) {
+        return "{\"responsibleId\":" + responsavel + "}";
     }
 
     @Test
@@ -140,7 +140,7 @@ class ExclusaoTest extends TesteDeIntegracao {
         mvc.perform(logado(post("/api/receipts"), sessao).content(entrada(cliente, "25", HOJE)))
                 .andExpect(status().isCreated());
 
-        mvc.perform(logado(post("/api/receipts/" + repetida + "/delete"), sessao).content(pedidoDeLancamento(SENHA)))
+        mvc.perform(logado(post("/api/receipts/" + repetida + "/delete"), sessao).content(pedidoDeLancamento(RESPONSAVEL_ATIVO)))
                 .andExpect(status().isNoContent());
 
         assertThat(contar("recebimento")).isEqualTo(1);
@@ -152,7 +152,7 @@ class ExclusaoTest extends TesteDeIntegracao {
         mvc.perform(logado(get("/api/activities"), sessao)).andExpect(status().isOk());
 
         // De novo (ex.: a resposta se perdeu): avisa que já não existe e não repete o histórico.
-        mvc.perform(logado(post("/api/receipts/" + repetida + "/delete"), sessao).content(pedidoDeLancamento(SENHA)))
+        mvc.perform(logado(post("/api/receipts/" + repetida + "/delete"), sessao).content(pedidoDeLancamento(RESPONSAVEL_ATIVO)))
                 .andExpect(status().isNotFound());
         assertThat(contarHistorico("RECEBIMENTO", "EXCLUSAO")).isEqualTo(1);
     }
@@ -165,7 +165,7 @@ class ExclusaoTest extends TesteDeIntegracao {
         mvc.perform(logado(post("/api/outflows"), sessao).content(saida(fornecedor, "12", HOJE)))
                 .andExpect(status().isCreated());
 
-        mvc.perform(logado(post("/api/outflows/" + repetida + "/delete"), sessao).content(pedidoDeLancamento(SENHA)))
+        mvc.perform(logado(post("/api/outflows/" + repetida + "/delete"), sessao).content(pedidoDeLancamento(RESPONSAVEL_ATIVO)))
                 .andExpect(status().isNoContent());
 
         assertThat(contar("saida")).isEqualTo(1);
@@ -175,16 +175,18 @@ class ExclusaoTest extends TesteDeIntegracao {
     }
 
     @Test
-    void lancamentoNaoSaiSemSenhaCertaNemSemLogin() throws Exception {
+    void lancamentoNaoSaiSemResponsavelAtivoNemSemLogin() throws Exception {
         long cliente = criarCliente(sessao, "Cliente Firme", "100");
         long id = idDaResposta(mvc.perform(logado(post("/api/receipts"), sessao)
                 .content(entrada(cliente, "40", HOJE))).andExpect(status().isCreated()).andReturn());
 
-        mvc.perform(logado(post("/api/receipts/" + id + "/delete"), sessao).content(pedidoDeLancamento("errada")))
+        mvc.perform(logado(post("/api/receipts/" + id + "/delete"), sessao).content(pedidoDeLancamento(responsavelInativo)))
+                .andExpect(status().is(422));
+        mvc.perform(logado(post("/api/receipts/" + id + "/delete"), sessao).content("{}"))
                 .andExpect(status().is(422))
-                .andExpect(jsonPath("$.errors[0].field").value("password"));
+                .andExpect(jsonPath("$.errors[0].field").value("responsibleId"));
         mvc.perform(post("/api/receipts/" + id + "/delete")
-                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(pedidoDeLancamento(SENHA)))
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(pedidoDeLancamento(RESPONSAVEL_ATIVO)))
                 .andExpect(status().is4xxClientError());
 
         assertThat(contar("recebimento")).isEqualTo(1);
