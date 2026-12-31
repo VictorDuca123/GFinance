@@ -135,17 +135,22 @@ function ValorDaEntradaScreen() {
 
   // Exigido só aqui na tela: o servidor continua aceitando sem forma, por causa das versões antigas do app.
   const faltaForma = (valor ?? 0) > 0 && !formaPagamento;
-  const podeSalvar = !!cliente && algumValor && !!dataISO && !faltaForma;
+  const faltaEscolher = !dataISO && faltaForma ? 'Escolha a data e se foi Pix ou dinheiro.'
+    : !dataISO ? 'Escolha a data da entrada.'
+    : faltaForma ? 'Escolha Pix ou dinheiro.'
+    : null;
+  // Com valor digitado o botão já funciona: se faltar uma escolha, tocar nele pinta de vermelho o que falta.
+  // O vermelho só aparece depois dessa tentativa e some assim que a pessoa escolhe.
+  const [tentativa, setTentativa] = useState(0);
+  const erroEscolha = tentativa > 0 && algumValor ? faltaEscolher : null;
+  const podeSalvar = !!cliente && algumValor;
 
   // O erro só acende depois que a pessoa mexeu no teclado e apagou tudo (os dois em zero).
   const faltaValor = tocouValor && !algumValor && !/^0(,0?)?$/.test(campo === 'recebido' ? valorTxt : pendenteTxt);
   const motivoDesabilitado = podeSalvar ? null
     : erroCliente || !clienteId ? 'Volte e escolha o cliente de novo.'
     : !cliente ? 'Carregando o cliente…'
-    : !algumValor ? 'Para salvar, informe o valor da entrada ou o pendente.'
-    : !dataISO && faltaForma ? 'Para salvar, escolha a data e se foi Pix ou dinheiro.'
-    : !dataISO ? 'Para salvar, escolha a data.'
-    : 'Para salvar, escolha Pix ou dinheiro.';
+    : 'Para salvar, informe o valor da entrada ou o pendente.';
 
   function tecla(t: Tecla) {
     setTocouValor(true);
@@ -176,6 +181,12 @@ function ValorDaEntradaScreen() {
   }
 
   async function salvar() {
+    if (podeSalvar && faltaEscolher) {
+      setTentativa((n) => n + 1);
+      vibrar.erro();
+      AccessibilityInfo.announceForAccessibility(faltaEscolher);
+      return;
+    }
     const data = dataISO;
     if (!podeSalvar || !cliente || valor === null || pendente === null || !data) return;
 
@@ -276,22 +287,22 @@ function ValorDaEntradaScreen() {
       rotuloValor={!cliente ? 'Valor' : emPendente ? `${nomeCliente} fica devendo` : `${nomeCliente} vai pagar`}
       valorTxt={emPendente ? pendenteTxt : valorTxt}
       erroValor={faltaValor ? 'Informe o valor da entrada ou o pendente.' : errosServidor.valor}
-      direita={<CampoData aparencia="icone" rotulo="Data" valor={dataISO} onChange={escolherData} erro={errosServidor.data} />}
+      direita={<CampoData aparencia="icone" rotulo="Data" valor={dataISO} onChange={escolherData} erro={errosServidor.data ?? (erroEscolha && !dataISO ? 'Escolha a data da entrada.' : undefined)} />}
       chipsLargos
       chips={(
         <>
-          <Chip largo rotulo="Hoje" selecionado={dataISO === hoje} onPress={() => { vibrar.selecao(); escolherData(hoje); }} dica="Data da entrada" />
-          <Chip largo rotulo="Ontem" selecionado={dataISO === ontem} onPress={() => { vibrar.selecao(); escolherData(ontem); }} dica="Data da entrada" />
+          <Chip largo erro={!!erroEscolha && !dataISO} rotulo="Hoje" selecionado={dataISO === hoje} onPress={() => { vibrar.selecao(); escolherData(hoje); }} dica="Data da entrada" />
+          <Chip largo erro={!!erroEscolha && !dataISO} rotulo="Ontem" selecionado={dataISO === ontem} onPress={() => { vibrar.selecao(); escolherData(ontem); }} dica="Data da entrada" />
         </>
       )}
       chipsOpcionais={(
         <>
           <Chip
-            largo rotulo="Pix" selecionado={formaPagamento === 'pix'} onPress={() => alternarForma('pix')}
+            largo erro={!!erroEscolha && faltaForma} rotulo="Pix" selecionado={formaPagamento === 'pix'} onPress={() => alternarForma('pix')}
             icone={(c) => <IconPix size={16} color={c} />} dica="Forma de pagamento"
           />
           <Chip
-            largo rotulo="Dinheiro" selecionado={formaPagamento === 'dinheiro'} onPress={() => alternarForma('dinheiro')}
+            largo erro={!!erroEscolha && faltaForma} rotulo="Dinheiro" selecionado={formaPagamento === 'dinheiro'} onPress={() => alternarForma('dinheiro')}
             icone={(c) => <IconCash size={16} color={c} />} dica="Forma de pagamento"
           />
         </>
@@ -299,9 +310,10 @@ function ValorDaEntradaScreen() {
       resumo={(
         <>
           {errosDosDados.map((e) => <Text key={e} style={styles.erro} accessibilityRole="alert">{e}</Text>)}
-          {resumo}
+          {erroEscolha ? <Text style={styles.erro} accessibilityRole="alert">{erroEscolha}</Text> : resumo}
         </>
       )}
+      tentativa={tentativa}
       onTecla={tecla}
       onLimpar={limpar}
       botao={{

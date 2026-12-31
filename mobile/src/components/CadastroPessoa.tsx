@@ -116,11 +116,12 @@ export function CadastroPessoa(p: Props) {
   const valorMovimento = parseMoney(movimentoTxt) ?? 0;
   const valorQueDeve = parseMoney(valorTxt) ?? 0;
   const pedeDataEForma = !!p.movimento?.pedirDataEForma && valorMovimento > 0;
-  const motivo = !nomeLimpo ? 'Para salvar, informe o nome.'
-    : pedeDataEForma && !dataMovimento && !formaPagamento ? 'Para salvar, escolha a data e se foi Pix ou dinheiro.'
-    : pedeDataEForma && !dataMovimento ? 'Para salvar, escolha a data da entrada.'
-    : pedeDataEForma && !formaPagamento ? 'Para salvar, escolha Pix ou dinheiro.'
-    : null;
+  // Tocar em salvar com algo faltando pinta de vermelho o que falta; o vermelho some quando a pessoa escolhe.
+  const [tentou, setTentou] = useState(false);
+  const faltaData = pedeDataEForma && !dataMovimento;
+  const faltaForma = pedeDataEForma && !formaPagamento;
+  const erroData = tentou && faltaData ? 'Escolha a data da entrada.' : null;
+  const erroForma = tentou && faltaForma ? 'Escolha Pix ou dinheiro.' : null;
   const limparErro = (c: CampoForm) => errosServidor[c] && setErrosServidor((e) => ({ ...e, [c]: undefined }));
 
   /**
@@ -142,7 +143,14 @@ export function CadastroPessoa(p: Props) {
 
   async function salvar() {
     setTocouNome(true);
-    if (motivo) return;
+    if (!nomeLimpo) return;
+    if (faltaData || faltaForma) {
+      setTentou(true);
+      vibrar.erro();
+      AccessibilityInfo.announceForAccessibility(faltaData && faltaForma ? 'Escolha a data e se foi Pix ou dinheiro.'
+        : faltaData ? 'Escolha a data da entrada.' : 'Escolha Pix ou dinheiro.');
+      return;
+    }
     setIdentificando(true);
     const responsavel = await consumirResponsavel();
     setIdentificando(false);
@@ -189,7 +197,7 @@ export function CadastroPessoa(p: Props) {
   // Enquanto envia, a saída da tela espera a resposta do servidor.
   usePreventRemove(envio?.fase === 'enviando', () => undefined);
 
-  const podeSalvar = !motivo && !identificando;
+  const podeSalvar = !!nomeLimpo && !identificando;
 
   return (
     <KeyboardAvoidingView style={styles.tela} behavior="padding">
@@ -240,21 +248,21 @@ export function CadastroPessoa(p: Props) {
               )}
               {pedeDataEForma && (
                 <>
-                  <Campo rotulo="Data da entrada">
+                  <Campo rotulo="Data da entrada" erro={erroData}>
                     <View style={styles.escolhas}>
-                      <Chip largo rotulo="Hoje" selecionado={dataMovimento === todayISO()} onPress={() => { vibrar.selecao(); setDataMovimento(todayISO()); }} dica="Data da entrada" />
-                      <Chip largo rotulo="Ontem" selecionado={dataMovimento === ontemISO()} onPress={() => { vibrar.selecao(); setDataMovimento(ontemISO()); }} dica="Data da entrada" />
-                      <CampoData aparencia="icone" rotulo="Data da entrada" valor={dataMovimento} onChange={setDataMovimento} />
+                      <Chip largo erro={!!erroData} rotulo="Hoje" selecionado={dataMovimento === todayISO()} onPress={() => { vibrar.selecao(); setDataMovimento(todayISO()); }} dica="Data da entrada" />
+                      <Chip largo erro={!!erroData} rotulo="Ontem" selecionado={dataMovimento === ontemISO()} onPress={() => { vibrar.selecao(); setDataMovimento(ontemISO()); }} dica="Data da entrada" />
+                      <CampoData aparencia="icone" rotulo="Data da entrada" valor={dataMovimento} onChange={setDataMovimento} erro={erroData ?? undefined} />
                     </View>
                   </Campo>
-                  <Campo rotulo="Forma de pagamento">
+                  <Campo rotulo="Forma de pagamento" erro={erroForma}>
                     <View style={styles.escolhas}>
                       <Chip
-                        largo rotulo="Pix" selecionado={formaPagamento === 'pix'} onPress={() => { vibrar.selecao(); setFormaPagamento('pix'); }}
+                        largo erro={!!erroForma} rotulo="Pix" selecionado={formaPagamento === 'pix'} onPress={() => { vibrar.selecao(); setFormaPagamento('pix'); }}
                         icone={(c) => <IconPix size={16} color={c} />} dica="Forma de pagamento"
                       />
                       <Chip
-                        largo rotulo="Dinheiro" selecionado={formaPagamento === 'dinheiro'} onPress={() => { vibrar.selecao(); setFormaPagamento('dinheiro'); }}
+                        largo erro={!!erroForma} rotulo="Dinheiro" selecionado={formaPagamento === 'dinheiro'} onPress={() => { vibrar.selecao(); setFormaPagamento('dinheiro'); }}
                         icone={(c) => <IconCash size={16} color={c} />} dica="Forma de pagamento"
                       />
                     </View>
@@ -298,9 +306,9 @@ export function CadastroPessoa(p: Props) {
                 onPress={salvar}
                 desabilitado={!podeSalvar}
                 carregando={identificando}
-                dica={motivo ?? 'Pergunta quem está fazendo e depois salva'}
+                dica={nomeLimpo ? 'Pergunta quem está fazendo e depois salva' : 'Para salvar, informe o nome.'}
               />
-              {!!motivo && <Text style={styles.motivo}>{motivo}</Text>}
+              {!nomeLimpo && <Text style={styles.motivo}>Para salvar, informe o nome.</Text>}
             </View>
           </>
         )}

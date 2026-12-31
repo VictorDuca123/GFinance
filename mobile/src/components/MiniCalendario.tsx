@@ -59,12 +59,12 @@ export function CampoData({ rotulo, valor, onChange, erro, aparencia = 'campo' }
           onPress={abrir}
           accessibilityRole="button"
           accessibilityLabel={`${rotulo}: ${valor ? formatDateLong(valor) : 'nenhuma data escolhida'}`}
-          accessibilityHint="Abre o calendário para escolher outro dia"
+          accessibilityHint={erro ?? 'Abre o calendário para escolher outro dia'}
           accessibilityState={{ expanded: aberto }}
-          style={({ pressed }) => [styles.icone, outroDia && styles.iconeComData, pressed && styles.iconePressionado]}
+          style={({ pressed }) => [styles.icone, outroDia && styles.iconeComData, !!erro && styles.iconeErro, pressed && styles.iconePressionado]}
         >
-          <IconCalendar size={20} color={outroDia ? colors.onDark : colors.action} strokeWidth={2.2} />
-          {outroDia && <Text style={styles.textoIcone}>{valor.slice(0, 4) === todayISO().slice(0, 4) ? formatDate(valor).slice(0, 5) : formatDate(valor)}</Text>}
+          <IconCalendar size={20} color={erro ? colors.error : outroDia ? colors.onDark : colors.action} strokeWidth={2.2} />
+          {outroDia && <Text style={[styles.textoIcone, !!erro && { color: colors.error }]}>{valor.slice(0, 4) === todayISO().slice(0, 4) ? formatDate(valor).slice(0, 5) : formatDate(valor)}</Text>}
         </Pressable>
         {calendario}
       </View>
@@ -332,6 +332,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.7)',
   },
   iconeComData: { backgroundColor: colors.action, paddingHorizontal: 14 },
+  iconeErro: { backgroundColor: colors.errorFieldBg, borderWidth: 2, borderColor: colors.error },
   iconePressionado: { opacity: 0.7 },
   textoIcone: { fontFamily: fonts.semibold, fontSize: 15, color: colors.onDark, fontVariant: ['tabular-nums'] },
 
