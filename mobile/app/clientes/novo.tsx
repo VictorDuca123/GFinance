@@ -15,12 +15,13 @@ export default function NovoClienteScreen() {
       campoValor={{ rotulo: 'Valor que deve (opcional)' }}
       movimento={{
         nome: 'entrada',
-        ajuda: 'Quanto ele está pagando agora. Fica com a data de hoje.',
+        ajuda: 'Quanto ele está pagando agora.',
+        pedirDataEForma: true,
         // O servidor abate a entrada da dívida que já existe. Aqui "Valor que deve" é o que fica faltando ALÉM da
         // entrada, então o que seria abatido volta como pendente e a dívida termina igual ao valor digitado.
         registrar: (m, responsavelId, chave) => recebimentosApi.criar({
           clienteId: m.pessoaId, valor: m.valor, pendente: Math.min(m.deve, m.valor),
-          data: m.data, informacoesAdicionais: '', formaPagamento: null,
+          data: m.data, informacoesAdicionais: '', formaPagamento: m.formaPagamento,
         }, responsavelId, chave),
       }}
       textoBotao="Salvar cliente"
