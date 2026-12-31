@@ -26,7 +26,8 @@ import { formatCurrency, formatCurrencyCurto, parseMoney, quandoFoi, todayISO } 
  * Abas "Entrada" e "Pendente": cada uma tem o seu valor, digitado no mesmo teclado.
  * Na aba Pendente a tela fica amarela (a cor de "falta pagar" no app todo).
  * A data é Hoje ou Ontem com um toque; outro dia, pelo calendário no topo.
- * Pix ou dinheiro é opcional (tocar de novo desmarca). Sem observação.
+ * A data começa sem escolha e é obrigatória. Pix ou dinheiro é obrigatório quando há valor recebido
+ * (só pendente: ninguém pagou nada ainda, então não pede). Sem observação.
  */
 
 type Campo = 'recebido' | 'pendente';
@@ -82,8 +83,8 @@ function ValorDaEntradaScreen() {
   const [tocouValor, setTocouValor] = useState(false);
   const hoje = todayISO();
   const ontem = ontemISO();
-  const [dataISO, setDataISO] = useState(todayISO()); // aaaa-mm-dd, como vai para a API
-  // Pix ou dinheiro: só para registro e opcional. Tocar de novo na escolhida desmarca.
+  const [dataISO, setDataISO] = useState(''); // aaaa-mm-dd, como vai para a API; vazio = ainda não escolheu
+  // Pix ou dinheiro: só para registro. Tocar de novo na escolhida desmarca.
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento | null>(null);
   const alternarForma = (f: FormaPagamento) => { vibrar.selecao(); setFormaPagamento((atual) => (atual === f ? null : f)); };
   const [identificando, setIdentificando] = useState(false);
@@ -132,14 +133,19 @@ function ValorDaEntradaScreen() {
   const dividaAoVivo = arred(Math.max(pendenteAtual - (valor ?? 0), 0) + (pendente ?? 0));
   const pendenteDepois = cliente && algumValor ? dividaAoVivo : null;
 
-  const podeSalvar = !!cliente && algumValor;
+  // Exigido só aqui na tela: o servidor continua aceitando sem forma, por causa das versões antigas do app.
+  const faltaForma = (valor ?? 0) > 0 && !formaPagamento;
+  const podeSalvar = !!cliente && algumValor && !!dataISO && !faltaForma;
 
   // O erro só acende depois que a pessoa mexeu no teclado e apagou tudo (os dois em zero).
   const faltaValor = tocouValor && !algumValor && !/^0(,0?)?$/.test(campo === 'recebido' ? valorTxt : pendenteTxt);
   const motivoDesabilitado = podeSalvar ? null
     : erroCliente || !clienteId ? 'Volte e escolha o cliente de novo.'
     : !cliente ? 'Carregando o cliente…'
-    : 'Para salvar, informe o valor da entrada ou o pendente.';
+    : !algumValor ? 'Para salvar, informe o valor da entrada ou o pendente.'
+    : !dataISO && faltaForma ? 'Para salvar, escolha a data e se foi Pix ou dinheiro.'
+    : !dataISO ? 'Para salvar, escolha a data.'
+    : 'Para salvar, escolha Pix ou dinheiro.';
 
   function tecla(t: Tecla) {
     setTocouValor(true);
@@ -282,11 +288,11 @@ function ValorDaEntradaScreen() {
         <>
           <Chip
             largo rotulo="Pix" selecionado={formaPagamento === 'pix'} onPress={() => alternarForma('pix')}
-            icone={(c) => <IconPix size={16} color={c} />} dica="Forma de pagamento (opcional)"
+            icone={(c) => <IconPix size={16} color={c} />} dica="Forma de pagamento"
           />
           <Chip
             largo rotulo="Dinheiro" selecionado={formaPagamento === 'dinheiro'} onPress={() => alternarForma('dinheiro')}
-            icone={(c) => <IconCash size={16} color={c} />} dica="Forma de pagamento (opcional)"
+            icone={(c) => <IconCash size={16} color={c} />} dica="Forma de pagamento"
           />
         </>
       )}

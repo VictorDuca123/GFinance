@@ -9,12 +9,15 @@ import { cor, fonte } from '../theme/opcaoC';
 import { useResponsavelDaOperacao } from '../hooks/useResponsavelDaOperacao';
 import { CAMPOS_PESSOA, errosDoFormulario } from '../services/contrato';
 import { errosDeCampo } from '../services/http';
-import { ID, PessoaDados, Responsavel } from '../types';
+import { FormaPagamento, ID, PessoaDados, Responsavel } from '../types';
 import { formatCurrencyCurto, parseMoney, quandoFoi, todayISO } from '../utils/format';
-import { BotaoPrincipal } from './PecasOpcaoC';
+import { vibrar } from '../utils/vibrar';
+import { BotaoPrincipal, Chip } from './PecasOpcaoC';
 import { CampoFlutuante } from './CampoFlutuante';
 import { useVoltar } from './BackButton';
 import { EstadoErro, Esqueleto } from './EstadosLista';
+import { IconCash, IconPix } from './icons';
+import { CampoData, ontemISO } from './MiniCalendario';
 import { mascararMoeda, mostrarDigitado } from './NumericKeypad';
 import { FaseEnvio, SaveConfirmation } from './SaveConfirmation';
 
@@ -44,6 +47,8 @@ interface Props {
   movimento?: {
     nome: 'entrada' | 'saída';
     ajuda: string;
+    /** Entrada: com valor digitado, a data e Pix ou dinheiro são obrigatórios. Sem isso, fica com a data de hoje. */
+    pedirDataEForma?: boolean;
     registrar: (m: PrimeiroMovimento, responsavelId: ID, chave: string) => Promise<unknown>;
   };
 }
@@ -54,6 +59,7 @@ export interface PrimeiroMovimento {
   /** "Valor que deve" já gravado no cadastro (0 no fornecedor). */
   deve: number;
   data: string; // ISO
+  formaPagamento: FormaPagamento | null;
 }
 
 type CampoForm = 'nome' | 'observacao' | 'valor';
@@ -83,6 +89,8 @@ export function CadastroPessoa(p: Props) {
   const [obs, setObs] = useState(p.inicial?.outrasInformacoes ?? '');
   const [valorTxt, setValorTxt] = useState(valorParaTexto(p.inicial?.totalAReceber));
   const [movimentoTxt, setMovimentoTxt] = useState('');
+  const [dataMovimento, setDataMovimento] = useState(''); // ISO; vazio = ainda não escolheu
+  const [formaPagamento, setFormaPagamento] = useState<FormaPagamento | null>(null);
   // Erros que o servidor apontou em cada campo; somem quando a pessoa mexe no campo.
   const [errosServidor, setErrosServidor] = useState<Partial<Record<CampoForm, string>>>({});
   const [tocouNome, setTocouNome] = useState(false);
@@ -107,6 +115,12 @@ export function CadastroPessoa(p: Props) {
   const erroNome = (tocouNome && !nomeLimpo ? 'Informe o nome.' : null) ?? errosServidor.nome ?? null; // RF01
   const valorMovimento = parseMoney(movimentoTxt) ?? 0;
   const valorQueDeve = parseMoney(valorTxt) ?? 0;
+  const pedeDataEForma = !!p.movimento?.pedirDataEForma && valorMovimento > 0;
+  const motivo = !nomeLimpo ? 'Para salvar, informe o nome.'
+    : pedeDataEForma && !dataMovimento && !formaPagamento ? 'Para salvar, escolha a data e se foi Pix ou dinheiro.'
+    : pedeDataEForma && !dataMovimento ? 'Para salvar, escolha a data da entrada.'
+    : pedeDataEForma && !formaPagamento ? 'Para salvar, escolha Pix ou dinheiro.'
+    : null;
   const limparErro = (c: CampoForm) => errosServidor[c] && setErrosServidor((e) => ({ ...e, [c]: undefined }));
 
   /**
@@ -128,7 +142,7 @@ export function CadastroPessoa(p: Props) {
 
   async function salvar() {
     setTocouNome(true);
-    if (!nomeLimpo) return;
+    if (motivo) return;
     setIdentificando(true);
     const responsavel = await consumirResponsavel();
     setIdentificando(false);
@@ -146,7 +160,9 @@ export function CadastroPessoa(p: Props) {
         await salvarMovimento({
           ...cadastrado,
           movimento: {
-            pessoaId: salvo.id, valor: valorMovimento, deve: dados.totalAReceber ?? 0, data: todayISO(), chave: randomUUID(),
+            pessoaId: salvo.id, valor: valorMovimento, deve: dados.totalAReceber ?? 0,
+            data: pedeDataEForma ? dataMovimento : todayISO(), formaPagamento: pedeDataEForma ? formaPagamento : null,
+            chave: randomUUID(),
           },
         });
         return;
@@ -173,7 +189,7 @@ export function CadastroPessoa(p: Props) {
   // Enquanto envia, a saída da tela espera a resposta do servidor.
   usePreventRemove(envio?.fase === 'enviando', () => undefined);
 
-  const podeSalvar = !!nomeLimpo && !identificando;
+  const podeSalvar = !motivo && !identificando;
 
   return (
     <KeyboardAvoidingView style={styles.tela} behavior="padding">
@@ -222,6 +238,29 @@ export function CadastroPessoa(p: Props) {
                   />
                 </Campo>
               )}
+              {pedeDataEForma && (
+                <>
+                  <Campo rotulo="Data da entrada">
+                    <View style={styles.escolhas}>
+                      <Chip largo rotulo="Hoje" selecionado={dataMovimento === todayISO()} onPress={() => { vibrar.selecao(); setDataMovimento(todayISO()); }} dica="Data da entrada" />
+                      <Chip largo rotulo="Ontem" selecionado={dataMovimento === ontemISO()} onPress={() => { vibrar.selecao(); setDataMovimento(ontemISO()); }} dica="Data da entrada" />
+                      <CampoData aparencia="icone" rotulo="Data da entrada" valor={dataMovimento} onChange={setDataMovimento} />
+                    </View>
+                  </Campo>
+                  <Campo rotulo="Forma de pagamento">
+                    <View style={styles.escolhas}>
+                      <Chip
+                        largo rotulo="Pix" selecionado={formaPagamento === 'pix'} onPress={() => { vibrar.selecao(); setFormaPagamento('pix'); }}
+                        icone={(c) => <IconPix size={16} color={c} />} dica="Forma de pagamento"
+                      />
+                      <Chip
+                        largo rotulo="Dinheiro" selecionado={formaPagamento === 'dinheiro'} onPress={() => { vibrar.selecao(); setFormaPagamento('dinheiro'); }}
+                        icone={(c) => <IconCash size={16} color={c} />} dica="Forma de pagamento"
+                      />
+                    </View>
+                  </Campo>
+                </>
+              )}
               {p.campoValor && (
                 <Campo
                   rotulo={p.campoValor.rotulo}
@@ -259,9 +298,9 @@ export function CadastroPessoa(p: Props) {
                 onPress={salvar}
                 desabilitado={!podeSalvar}
                 carregando={identificando}
-                dica={nomeLimpo ? 'Pergunta quem está fazendo e depois salva' : 'Para salvar, informe o nome.'}
+                dica={motivo ?? 'Pergunta quem está fazendo e depois salva'}
               />
-              {!nomeLimpo && <Text style={styles.motivo}>Para salvar, informe o nome.</Text>}
+              {!!motivo && <Text style={styles.motivo}>{motivo}</Text>}
             </View>
           </>
         )}
@@ -315,6 +354,7 @@ const styles = StyleSheet.create({
   conteudo: { flexGrow: 1, width: '100%', maxWidth: LARGURA_MAXIMA, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 16 },
   campos: { gap: 20 },
   campo: { gap: 8 },
+  escolhas: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rotulo: { fontFamily: fonte.textoSemi, fontSize: 15, color: cor.musgo, paddingLeft: 4 },
   ajuda: { fontFamily: fonte.texto, fontSize: 14, color: cor.textoSecundario, paddingLeft: 4 },
   erro: { fontFamily: fonte.textoSemi, fontSize: 14, color: cor.negativo, paddingLeft: 4 },
