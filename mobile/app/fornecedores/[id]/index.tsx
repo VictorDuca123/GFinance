@@ -1,6 +1,7 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Href, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BotaoApagar } from '../../../src/components/BotaoApagar';
 import { AvisoDesatualizado, EstadoErro, Esqueleto } from '../../../src/components/EstadosLista';
 import { IconArrowOut } from '../../../src/components/icons';
 import { BotaoPrincipal, BotaoVoltar } from '../../../src/components/PecasOpcaoC';
@@ -35,6 +36,7 @@ export default function FornecedorDetalheScreen() {
   const params = { id: String(fornecedorId) };
   const editar = () => router.push({ pathname: '/fornecedores/[id]/editar', params });
   const excluir = () => router.push({ pathname: '/fornecedores/[id]/excluir', params });
+  const apagar = (registro: number) => router.push(`/fornecedores/${fornecedorId}/apagar-saida?saidaId=${registro}` as Href);
   const registrar = () => router.push({ pathname: '/saidas/novo', params: { fornecedorId: String(fornecedorId) } });
 
   return (
@@ -87,7 +89,7 @@ export default function FornecedorDetalheScreen() {
               <Text style={styles.vazio}>Nenhuma saída registrada para este fornecedor.</Text>
             ) : (
               <View style={styles.cartao}>
-                {data.saidas.map((s, i) => <LinhaSaida key={s.id} saida={s} primeira={i === 0} />)}
+                {data.saidas.map((s, i) => <LinhaSaida key={s.id} saida={s} primeira={i === 0} onApagar={() => apagar(s.id)} />)}
               </View>
             )}
           </>
@@ -111,19 +113,22 @@ function LinkTopo({ rotulo, onPress, perigo, dica }: { rotulo: string; onPress: 
   );
 }
 
-function LinhaSaida({ saida, primeira }: { saida: Saida; primeira: boolean }) {
+function LinhaSaida({ saida, primeira, onApagar }: { saida: Saida; primeira: boolean; onApagar: () => void }) {
   return (
-    <View
-      style={[styles.linha, !primeira && styles.divisoria]}
-      accessible
-      accessibilityLabel={`Pagamento de ${formatCurrency(saida.valor)} em ${formatDate(saida.data)}${saida.descricao ? `. ${saida.descricao}` : ''}`}
-    >
-      <View style={styles.icone}><IconArrowOut size={18} color={cor.saiuTexto} strokeWidth={2.3} /></View>
-      <View style={styles.textosLinha}>
-        <Text style={styles.tituloLinha}>Pagamento</Text>
-        <Text style={styles.detalheLinha} numberOfLines={1}>{formatDate(saida.data)}{saida.descricao ? ` · ${saida.descricao}` : ''}</Text>
+    <View style={[styles.linha, !primeira && styles.divisoria]}>
+      <View
+        style={styles.dadosLinha}
+        accessible
+        accessibilityLabel={`Pagamento de ${formatCurrency(saida.valor)} em ${formatDate(saida.data)}${saida.descricao ? `. ${saida.descricao}` : ''}`}
+      >
+        <View style={styles.icone}><IconArrowOut size={18} color={cor.saiuTexto} strokeWidth={2.3} /></View>
+        <View style={styles.textosLinha}>
+          <Text style={styles.tituloLinha}>Pagamento</Text>
+          <Text style={styles.detalheLinha} numberOfLines={1}>{formatDate(saida.data)}{saida.descricao ? ` · ${saida.descricao}` : ''}</Text>
+        </View>
+        <Text style={styles.valorLinha}>− {formatCurrencyCurto(saida.valor)}</Text>
       </View>
-      <Text style={styles.valorLinha}>− {formatCurrencyCurto(saida.valor)}</Text>
+      <BotaoApagar rotulo={`Apagar saída de ${formatCurrency(saida.valor)} de ${formatDate(saida.data)}`} onPress={onApagar} />
     </View>
   );
 }
@@ -152,7 +157,8 @@ const styles = StyleSheet.create({
   tituloLista: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.musgo, marginTop: 8 },
   vazio: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario },
   cartao: { backgroundColor: cor.superficie, borderRadius: canto.cartao, paddingHorizontal: 16 },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 10 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 68, paddingVertical: 10 },
+  dadosLinha: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   divisoria: { borderTopWidth: 1, borderTopColor: cor.divisoria },
   icone: { width: 40, height: 40, borderRadius: 20, backgroundColor: cor.saiuFundo, alignItems: 'center', justifyContent: 'center' },
   textosLinha: { flex: 1, gap: 2 },

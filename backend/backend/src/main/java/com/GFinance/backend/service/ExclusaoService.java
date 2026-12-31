@@ -1,5 +1,6 @@
 package com.GFinance.backend.service;
 
+import com.GFinance.backend.dto.ExclusaoDeLancamentoRequest;
 import com.GFinance.backend.dto.ExclusaoRequest;
 import com.GFinance.backend.model.Cliente;
 import com.GFinance.backend.model.Fornecedor;
@@ -17,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Exclusão de clientes e fornecedores, sempre com a senha de exclusão.
+ * Exclusão de clientes, fornecedores e lançamentos avulsos (uma entrada ou uma saída), sempre com a senha de exclusão.
  * <ul>
  *   <li>Sem marcar nada: só o cadastro sai. As entradas/saídas continuam nos relatórios, sem dono.</li>
  *   <li>{@code deleteReports}: as entradas/saídas dele também saem, e os valores somem dos relatórios.</li>
@@ -104,5 +105,29 @@ public class ExclusaoService {
         historicoRepository.registrarExclusao(responsavel.getId(), "FORNECEDOR", id);
         log.info("Fornecedor id={} excluído (saídas: {}, apagar histórico: {}, apagar dos relatórios: {}).",
                 id, saidas.size(), pedido.deleteRecords(), pedido.deleteReports());
+    }
+
+    /** Apaga uma entrada. O valor sai dos relatórios e volta a contar no que falta o cliente pagar. */
+    @Transactional(noRollbackFor = SenhaDeExclusaoInvalidaException.class)
+    public void excluirEntrada(Long id, ExclusaoDeLancamentoRequest pedido) {
+        senha.conferir(pedido.password());
+        Responsavel responsavel = responsavelService.buscarAtivo(pedido.responsibleId());
+        if (recebimentoRepository.excluirPorId(id) == 0) {
+            throw new RegistroNaoEncontradoException("Esta entrada não existe mais. Ela pode já ter sido apagada.");
+        }
+        historicoRepository.registrarExclusao(responsavel.getId(), "RECEBIMENTO", id);
+        log.info("Entrada id={} apagada.", id);
+    }
+
+    /** Apaga uma saída. O valor sai dos relatórios e do total pago ao fornecedor. */
+    @Transactional(noRollbackFor = SenhaDeExclusaoInvalidaException.class)
+    public void excluirSaida(Long id, ExclusaoDeLancamentoRequest pedido) {
+        senha.conferir(pedido.password());
+        Responsavel responsavel = responsavelService.buscarAtivo(pedido.responsibleId());
+        if (saidaRepository.excluirPorId(id) == 0) {
+            throw new RegistroNaoEncontradoException("Esta saída não existe mais. Ela pode já ter sido apagada.");
+        }
+        historicoRepository.registrarExclusao(responsavel.getId(), "SAIDA", id);
+        log.info("Saída id={} apagada.", id);
     }
 }

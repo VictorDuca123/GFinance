@@ -128,6 +128,20 @@ function excluirDoMock(
   registrar('EXCLUSAO', tipo, id, responsavel);
 }
 
+/** Imita o backend: apaga uma única entrada ou saída, com a senha de exclusão. */
+function excluirLancamento(tipo: 'RECEBIMENTO' | 'SAIDA', id: ID, senha: string, responsavelId: ID) {
+  if (!senha) throw erroDeCampo('password', 'Informe a senha de exclusão.');
+  if (senha !== SENHA_DE_EXCLUSAO) throw erroDeCampo('password', 'Senha de exclusão incorreta.');
+  const responsavel = exigirResponsavel(responsavelId);
+  const lista: { id: ID }[] = tipo === 'RECEBIMENTO' ? recebimentos : saidas;
+  const i = lista.findIndex((x) => x.id === id);
+  if (i < 0) {
+    throw new ApiError(`Esta ${tipo === 'RECEBIMENTO' ? 'entrada' : 'saída'} não existe mais. Ela pode já ter sido apagada.`, 'nao_encontrado', 404);
+  }
+  lista.splice(i, 1);
+  registrar('EXCLUSAO', tipo, id, responsavel);
+}
+
 function paraCliente(r: ClienteRegistro): Cliente {
   const totalRecebido = arred(recebimentos.filter((x) => x.clienteId === r.id).reduce((s, x) => s + x.valor, 0));
   // Pendente = max(valor que deve - já pagou, 0). Sem crédito: pagar a mais deixa o pendente em 0.
@@ -353,6 +367,10 @@ export const recebimentosApi = {
     respostasEntrada.set(chave, resposta);
     return resposta;
   },
+  async excluir(id: ID, senha: string, responsavelId: ID): Promise<void> {
+    await simularRede();
+    excluirLancamento('RECEBIMENTO', id, senha, responsavelId);
+  },
 };
 
 export const pedidosApi = {
@@ -402,6 +420,10 @@ export const saidasApi = {
     chavesSaida.set(chave, s.id);
     registrar('INCLUSAO', 'SAIDA', s.id, responsavel, fornecedor.nome, s.valor);
     return paraSaida(s);
+  },
+  async excluir(id: ID, senha: string, responsavelId: ID): Promise<void> {
+    await simularRede();
+    excluirLancamento('SAIDA', id, senha, responsavelId);
   },
 };
 

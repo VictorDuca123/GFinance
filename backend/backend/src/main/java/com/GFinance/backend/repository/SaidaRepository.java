@@ -39,4 +39,9 @@ public interface SaidaRepository extends JpaRepository<Saida, Long> {
     @Modifying
     @Query("UPDATE Saida s SET s.fornecedor = NULL WHERE s.fornecedor.id = :fornecedorId")
     int desvincularDoFornecedor(@Param("fornecedorId") Long fornecedorId);
+
+    /** Apaga um só. Devolve 0 se ele já não existia (ex.: duas pessoas apagando ao mesmo tempo). */
+    @Modifying
+    @Query("DELETE FROM Saida s WHERE s.id = :id")
+    int excluirPorId(@Param("id") Long id);
 }

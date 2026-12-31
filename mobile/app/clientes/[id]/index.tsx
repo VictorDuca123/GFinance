@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BotaoApagar } from '../../../src/components/BotaoApagar';
 import { AvisoDesatualizado, EstadoErro, Esqueleto } from '../../../src/components/EstadosLista';
 import { IconArrowIn } from '../../../src/components/icons';
 import { BotaoPrincipal, BotaoVoltar } from '../../../src/components/PecasOpcaoC';
@@ -13,7 +14,7 @@ import { clientesApi, pedidosApi, recebimentosApi } from '../../../src/services/
 import { curva, duracao } from '../../../src/theme/motion';
 import { canto, cor, espacamentoTitulo, fonte } from '../../../src/theme/opcaoC';
 import { Cliente, Pedido, Recebimento } from '../../../src/types';
-import { detalheDaEntrada, formatCurrency, formatCurrencyCurto, formatDateTime } from '../../../src/utils/format';
+import { detalheDaEntrada, formatCurrency, formatCurrencyCurto, formatDate, formatDateTime } from '../../../src/utils/format';
 
 const LARGURA_MAXIMA = 720;
 
@@ -39,6 +40,7 @@ export default function ClienteDetalheScreen() {
 
   const editar = () => router.push({ pathname: '/clientes/[id]/editar', params: { id: String(clienteId) } });
   const excluir = () => router.push({ pathname: '/clientes/[id]/excluir', params: { id: String(clienteId) } });
+  const apagar = (registro: number) => router.push(`/clientes/${clienteId}/apagar-entrada?entradaId=${registro}` as Href);
   const registrar = () => router.push({ pathname: '/recebimentos/valor', params: { clienteId: String(clienteId) } } as Href);
   const adicionarPedido = () => router.push({ pathname: '/clientes/[id]/pedido', params: { id: String(clienteId) } });
 
@@ -83,7 +85,7 @@ export default function ClienteDetalheScreen() {
               <Text style={styles.vazio}>Nenhuma entrada registrada para este cliente.</Text>
             ) : (
               <View style={styles.cartao}>
-                {data.recebimentos.map((r, i) => <LinhaEntrada key={r.id} entrada={r} primeira={i === 0} />)}
+                {data.recebimentos.map((r, i) => <LinhaEntrada key={r.id} entrada={r} primeira={i === 0} onApagar={() => apagar(r.id)} />)}
               </View>
             )}
 
@@ -158,21 +160,24 @@ function BlocoSaldo({ cliente }: { cliente: Cliente }) {
   );
 }
 
-function LinhaEntrada({ entrada, primeira }: { entrada: Recebimento; primeira: boolean }) {
+function LinhaEntrada({ entrada, primeira, onApagar }: { entrada: Recebimento; primeira: boolean; onApagar: () => void }) {
   const detalhe = detalheDaEntrada(entrada.formaPagamento, entrada.informacoesAdicionais);
   const dia = `${entrada.data.slice(8, 10)}/${entrada.data.slice(5, 7)}`;
   return (
-    <View
-      style={[styles.linha, !primeira && styles.divisoria]}
-      accessible
-      accessibilityLabel={`Pagamento de ${formatCurrency(entrada.valor)} em ${dia}${detalhe ? `. ${detalhe}` : ''}`}
-    >
-      <View style={styles.icone}><IconArrowIn size={18} color={cor.musgo} strokeWidth={2.3} /></View>
-      <View style={styles.textosLinha}>
-        <Text style={styles.tituloLinha}>Pagamento</Text>
-        <Text style={styles.detalheLinha} numberOfLines={1}>{dia}{detalhe ? ` · ${detalhe}` : ''}</Text>
+    <View style={[styles.linha, !primeira && styles.divisoria]}>
+      <View
+        style={styles.dadosLinha}
+        accessible
+        accessibilityLabel={`Pagamento de ${formatCurrency(entrada.valor)} em ${dia}${detalhe ? `. ${detalhe}` : ''}`}
+      >
+        <View style={styles.icone}><IconArrowIn size={18} color={cor.musgo} strokeWidth={2.3} /></View>
+        <View style={styles.textosLinha}>
+          <Text style={styles.tituloLinha}>Pagamento</Text>
+          <Text style={styles.detalheLinha} numberOfLines={1}>{dia}{detalhe ? ` · ${detalhe}` : ''}</Text>
+        </View>
+        <Text style={styles.valorLinha}>+ {formatCurrencyCurto(entrada.valor)}</Text>
       </View>
-      <Text style={styles.valorLinha}>+ {formatCurrencyCurto(entrada.valor)}</Text>
+      <BotaoApagar rotulo={`Apagar entrada de ${formatCurrency(entrada.valor)} de ${formatDate(entrada.data)}`} onPress={onApagar} />
     </View>
   );
 }
@@ -216,7 +221,8 @@ const styles = StyleSheet.create({
   topoPedidos: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   vazio: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario },
   cartao: { backgroundColor: cor.superficie, borderRadius: canto.cartao, paddingHorizontal: 16 },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 10 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 68, paddingVertical: 10 },
+  dadosLinha: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   divisoria: { borderTopWidth: 1, borderTopColor: cor.divisoria },
   icone: { width: 40, height: 40, borderRadius: 20, backgroundColor: cor.entrouFundo, alignItems: 'center', justifyContent: 'center' },
   textosLinha: { flex: 1, gap: 2 },

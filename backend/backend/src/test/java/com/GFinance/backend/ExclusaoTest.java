@@ -127,4 +127,67 @@ class ExclusaoTest extends TesteDeIntegracao {
         mvc.perform(logado(post("/api/clients/999999/delete"), sessao).content(pedido(SENHA, false, false)))
                 .andExpect(status().isNotFound());
     }
+
+    private static String pedidoDeLancamento(String senha) {
+        return "{\"password\":\"" + senha + "\",\"responsibleId\":" + RESPONSAVEL_ATIVO + "}";
+    }
+
+    @Test
+    void apagarUmaEntradaDevolveADividaETiraSoElaDosRelatorios() throws Exception {
+        long cliente = criarCliente(sessao, "Cliente Entrada", "100");
+        long repetida = idDaResposta(mvc.perform(logado(post("/api/receipts"), sessao)
+                .content(entrada(cliente, "40", HOJE))).andExpect(status().isCreated()).andReturn());
+        mvc.perform(logado(post("/api/receipts"), sessao).content(entrada(cliente, "25", HOJE)))
+                .andExpect(status().isCreated());
+
+        mvc.perform(logado(post("/api/receipts/" + repetida + "/delete"), sessao).content(pedidoDeLancamento(SENHA)))
+                .andExpect(status().isNoContent());
+
+        assertThat(contar("recebimento")).isEqualTo(1);
+        mvc.perform(logado(get("/api/clients/" + cliente), sessao))
+                .andExpect(jsonPath("$.pendingAmount").value(75.0));
+        mvc.perform(logado(get("/api/reports/period").param("startDate", HOJE).param("endDate", HOJE), sessao))
+                .andExpect(jsonPath("$.totalReceipts").value(25.0));
+        assertThat(contarHistorico("RECEBIMENTO", "EXCLUSAO")).isEqualTo(1);
+        mvc.perform(logado(get("/api/activities"), sessao)).andExpect(status().isOk());
+
+        // De novo (ex.: a resposta se perdeu): avisa que já não existe e não repete o histórico.
+        mvc.perform(logado(post("/api/receipts/" + repetida + "/delete"), sessao).content(pedidoDeLancamento(SENHA)))
+                .andExpect(status().isNotFound());
+        assertThat(contarHistorico("RECEBIMENTO", "EXCLUSAO")).isEqualTo(1);
+    }
+
+    @Test
+    void apagarUmaSaidaTiraSoElaDoTotalPago() throws Exception {
+        long fornecedor = criarFornecedor(sessao, "Fornecedor Saida");
+        long repetida = idDaResposta(mvc.perform(logado(post("/api/outflows"), sessao)
+                .content(saida(fornecedor, "30", HOJE))).andExpect(status().isCreated()).andReturn());
+        mvc.perform(logado(post("/api/outflows"), sessao).content(saida(fornecedor, "12", HOJE)))
+                .andExpect(status().isCreated());
+
+        mvc.perform(logado(post("/api/outflows/" + repetida + "/delete"), sessao).content(pedidoDeLancamento(SENHA)))
+                .andExpect(status().isNoContent());
+
+        assertThat(contar("saida")).isEqualTo(1);
+        mvc.perform(logado(get("/api/suppliers/" + fornecedor), sessao))
+                .andExpect(jsonPath("$.totalPaid").value(12.0));
+        assertThat(contarHistorico("SAIDA", "EXCLUSAO")).isEqualTo(1);
+    }
+
+    @Test
+    void lancamentoNaoSaiSemSenhaCertaNemSemLogin() throws Exception {
+        long cliente = criarCliente(sessao, "Cliente Firme", "100");
+        long id = idDaResposta(mvc.perform(logado(post("/api/receipts"), sessao)
+                .content(entrada(cliente, "40", HOJE))).andExpect(status().isCreated()).andReturn());
+
+        mvc.perform(logado(post("/api/receipts/" + id + "/delete"), sessao).content(pedidoDeLancamento("errada")))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.errors[0].field").value("password"));
+        mvc.perform(post("/api/receipts/" + id + "/delete")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(pedidoDeLancamento(SENHA)))
+                .andExpect(status().is4xxClientError());
+
+        assertThat(contar("recebimento")).isEqualTo(1);
+        assertThat(contarHistorico("RECEBIMENTO", "EXCLUSAO")).isZero();
+    }
 }
