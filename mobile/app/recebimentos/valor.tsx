@@ -3,6 +3,7 @@ import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import { AbasValor } from '../../src/components/AbasValor';
+import { useAvisoDuplicado } from '../../src/components/AvisoDuplicado';
 import { useVoltar } from '../../src/components/BackButton';
 import { IconCash, IconPix } from '../../src/components/icons';
 import { CampoData, ontemISO } from '../../src/components/MiniCalendario';
@@ -19,7 +20,7 @@ import { CAMPOS_RECEBIMENTO, errosDoFormulario } from '../../src/services/contra
 import { errosDeCampo, foiFalhaDeRede } from '../../src/services/http';
 import { cor, fonte } from '../../src/theme/opcaoC';
 import { Cliente, FormaPagamento, Responsavel } from '../../src/types';
-import { formatCurrency, formatCurrencyCurto, parseMoney, quandoFoi, todayISO } from '../../src/utils/format';
+import { detalheDaEntrada, formatCurrency, formatCurrencyCurto, parseMoney, quandoFoi, todayISO } from '../../src/utils/format';
 
 /*
  * Registrar entrada, passo 2 (o passo 1 é a lista de clientes em recebimentos/novo).
@@ -73,6 +74,7 @@ function ValorDaEntradaScreen() {
   const navegacao = useNavigation();
   const { consumirResponsavel } = useResponsavelDaOperacao('Registrar entrada');
   const idempotencia = useChaveIdempotencia();
+  const duplicado = useAvisoDuplicado('entrada');
   // Trocar de cliente é voltar para a lista (passo 1).
   const { clienteId } = useLocalSearchParams<{ clienteId?: string }>();
 
@@ -189,6 +191,15 @@ function ValorDaEntradaScreen() {
     }
     const data = dataISO;
     if (!podeSalvar || !cliente || valor === null || pendente === null || !data) return;
+
+    // Só pendente não vira registro na lista de entradas: não há com o que comparar.
+    if (valor > 0) {
+      const seguir = await duplicado.conferir(async () => (
+        await recebimentosApi.listar({ clienteId: cliente.id, dataInicio: data, dataFim: data }))
+        .filter((r) => arred(r.valor) === valor)
+        .map((r) => ({ id: r.id, nome: r.clienteNome, valor: r.valor, data: r.data, detalhe: detalheDaEntrada(r.formaPagamento, r.informacoesAdicionais) })));
+      if (!seguir) return;
+    }
 
     setIdentificando(true);
     const responsavel = await consumirResponsavel();
@@ -320,12 +331,12 @@ function ValorDaEntradaScreen() {
         rotulo: valor && valor > 0 && pendente && pendente > 0 ? `Salvar ${formatCurrencyCurto(valor)} + ${formatCurrencyCurto(pendente)} pendente`
           : valor && valor > 0 ? `Salvar entrada de ${formatCurrencyCurto(valor)}` : pendente && pendente > 0 ? `Salvar pendente de ${formatCurrencyCurto(pendente)}` : 'Salvar entrada',
         fundo: emPendente ? cor.receberTexto : undefined,
-        onPress: salvar, desabilitado: !podeSalvar, carregando: identificando,
+        onPress: salvar, desabilitado: !podeSalvar, carregando: identificando || duplicado.conferindo,
         dica: motivoDesabilitado ?? 'Pergunta quem está fazendo e depois salva',
       }}
       motivo={motivoDesabilitado}
       escondido={!!envio}
-      sobreposicao={envio && (
+      sobreposicao={!envio ? duplicado.aviso : (
         <SaveConfirmation
           fase={envio.fase}
           tituloOk={envio.valor > 0 ? 'Entrada salva' : 'Pendente salvo'}

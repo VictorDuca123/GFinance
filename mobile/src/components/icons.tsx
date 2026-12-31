@@ -30,6 +30,10 @@ export const IconWarning = (p: IconProps) => (
 export const IconBackspace = (p: IconProps) => (
   <Base {...p}><Path d="M21 5H9l-6 7 6 7h12a1 1 0 001-1V6a1 1 0 00-1-1z" /><Path d="M16 9.5l-5 5M11 9.5l5 5" /></Base>
 );
+/** Lixeira: apagar um registro. */
+export const IconTrash = (p: IconProps) => (
+  <Base {...p}><Path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7" /><Path d="M10.2 11v5M13.8 11v5" /></Base>
+);
 export const IconClose =(p: IconProps) => <Base {...p}><Path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></Base>;
 export const IconCheck =(p: IconProps) => <Base {...p}><Path d="M5 12.5l4.5 4.5L19 7.5" /></Base>;
 export const IconSearch = (p: IconProps) => (

@@ -34,6 +34,7 @@ O backend serve a API e o site no mesmo endereço. O aplicativo (iPhone e iPad) 
 - Limite de tentativas por endereço (429) e de tamanho das requisições (413).
 - Senhas guardadas com hash; 5 tentativas erradas bloqueiam o login por 1 minuto.
 - Cabeçalhos de segurança (CSP, HSTS e outros) e conexão com o banco por SSL com verificação de certificado.
+- Antes de salvar, o app avisa quando já existe um registro com a mesma pessoa, valor e data; a pessoa decide se salva mesmo assim.
 - Entradas e saídas usam `Idempotency-Key`: se a conexão cair e a pessoa tentar de novo, o registro não é duplicado.
 - Nenhuma senha ou chave fica no código. Tudo vem de variáveis de ambiente.
 - Verificação de dependências vulneráveis com OWASP Dependency-Check.
@@ -175,6 +176,7 @@ erDiagram
   - chaves de idempotência são descartadas depois de 24 horas;
   - o IP de cada acesso fica só na memória, por até 1 minuto, para limitar tentativas, e nunca vai para o banco.
 - **Logs sem dados pessoais**: os registros do servidor nunca têm senha, chave, CPF ou corpo das requisições (há um teste para isso: `LogsSemDadosSensiveisTest`).
+- **Apagar uma entrada ou saída**: só pela tela do cliente ou do fornecedor, com a senha de exclusão; fica no histórico quem apagou.
 - **Exclusão com rastro**: ao excluir um cliente ou fornecedor, escolhe-se apagar também os lançamentos ou só tirar o vínculo, e a exclusão vai para o histórico.
 - **Transparência**: as páginas públicas `/privacidade` e `/termos` explicam o que é guardado e como pedir acesso, correção ou exclusão.
 

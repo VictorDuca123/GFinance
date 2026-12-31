@@ -29,8 +29,9 @@ interface CampoProps {
   /**
    * 'chip': pílula "Hoje" / "Ontem" / dd/mm do novo visual (o erro fica a cargo da tela).
    * 'icone': botão redondo com o calendário; vira pílula com a data quando ela não é hoje nem ontem.
+   * 'busca': botão redondo ao lado de um campo de busca; fica musgo quando há data, sem mudar de tamanho.
    */
-  aparencia?: 'campo' | 'chip' | 'icone';
+  aparencia?: 'campo' | 'chip' | 'icone' | 'busca';
 }
 
 export function CampoData({ rotulo, valor, onChange, erro, aparencia = 'campo' }: CampoProps) {
@@ -50,6 +51,24 @@ export function CampoData({ rotulo, valor, onChange, erro, aparencia = 'campo' }
       onFechar={() => setAncora(null)}
     />
   );
+
+  if (aparencia === 'busca') {
+    return (
+      <View ref={ref} collapsable={false}>
+        <Pressable
+          onPress={abrir}
+          accessibilityRole="button"
+          accessibilityLabel={`${rotulo}: ${valor ? formatDateLong(valor) : 'nenhuma data escolhida'}`}
+          accessibilityHint="Abre o calendário"
+          accessibilityState={{ expanded: aberto }}
+          style={({ pressed }) => [styles.botaoBusca, !!valor && styles.botaoBuscaComData, pressed && styles.iconePressionado]}
+        >
+          <IconCalendar size={21} color={valor ? colors.onDark : colors.action} strokeWidth={2.2} />
+        </Pressable>
+        {calendario}
+      </View>
+    );
+  }
 
   if (aparencia === 'icone') {
     const outroDia = !!valor && valor !== todayISO() && valor !== ontemISO();
@@ -335,6 +354,9 @@ const styles = StyleSheet.create({
   iconeErro: { backgroundColor: colors.errorFieldBg, borderWidth: 2, borderColor: colors.error },
   iconePressionado: { opacity: 0.7 },
   textoIcone: { fontFamily: fonts.semibold, fontSize: 15, color: colors.onDark, fontVariant: ['tabular-nums'] },
+
+  botaoBusca: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  botaoBuscaComData: { backgroundColor: colors.action },
 
   bloco: { gap: 8 },
   rotulo: { fontFamily: fonts.semibold, fontSize: 16, color: colors.muted },

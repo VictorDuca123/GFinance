@@ -70,6 +70,8 @@ export function TelaDeValor(p: Props) {
   useBarraDeStatusEscura();
 
   const reduzir = useReduceMotion();
+  // Conferindo ou identificando: o que vai ser salvo não muda no meio do caminho. O voltar continua funcionando.
+  const toques = p.botao.carregando ? 'none' : 'auto';
   const valor = `R$ ${p.valorTxt ? mostrarDigitado(p.valorTxt) : '0'}`;
 
   const rolagem = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -119,10 +121,10 @@ export function TelaDeValor(p: Props) {
             <View style={styles.centroTitulo} pointerEvents="none">
               <Text style={styles.titulo} accessibilityRole="header">{p.titulo}</Text>
             </View>
-            {p.direita}
+            <View pointerEvents={toques}>{p.direita}</View>
           </View>
 
-          {!!p.abas && <Animated.View entering={entrar(0)} style={styles.abas}>{p.abas}</Animated.View>}
+          {!!p.abas && <Animated.View pointerEvents={toques} entering={entrar(0)} style={styles.abas}>{p.abas}</Animated.View>}
 
           <Animated.View entering={entrar(1)} style={styles.blocoValor}>
             {p.onRotuloPress ? (
@@ -153,13 +155,14 @@ export function TelaDeValor(p: Props) {
             <Text style={styles.erro} accessibilityRole="alert" accessibilityLiveRegion="polite">{p.erroValor}</Text>
           )}
 
-          <Animated.View entering={entrar(2)} style={[styles.chips, p.chipsLargos && styles.chipsLargos]}>{p.chips}</Animated.View>
-          {!!p.chipsOpcionais && <Animated.View entering={entrar(3)} style={[styles.chips, p.chipsLargos && styles.chipsLargos]}>{p.chipsOpcionais}</Animated.View>}
+          <Animated.View pointerEvents={toques} entering={entrar(2)} style={[styles.chips, p.chipsLargos && styles.chipsLargos]}>{p.chips}</Animated.View>
+          {!!p.chipsOpcionais && <Animated.View pointerEvents={toques} entering={entrar(3)} style={[styles.chips, p.chipsLargos && styles.chipsLargos]}>{p.chipsOpcionais}</Animated.View>}
           {p.resumo}
           {p.extra}
         </View>
 
         <Animated.View
+          pointerEvents={toques}
           entering={reduzir ? undefined : FadeInDown.delay(60).springify().damping(mola.damping + 5).stiffness(mola.stiffness)}
           style={[styles.folha, { paddingBottom: insets.bottom + 16 }]}
         >

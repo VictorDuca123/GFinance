@@ -225,6 +225,14 @@ Lista do mais novo para o mais antigo. Responde 404 se o cliente não existe.
 - Senha errada: `422` no campo `password`. Depois de 5 erros seguidos, a exclusão fica bloqueada por 5 minutos (`422`, mensagem "Muitas senhas erradas…").
 - Servidor sem `DELETE_PASSWORD`: `422` "A exclusão ainda não foi configurada no servidor".
 
+### Apagar uma entrada ou saída
+
+`POST /api/receipts/{id}/delete` e `POST /api/outflows/{id}/delete`, com `{ "password": "••••••", "responsibleId": 1 }`.
+
+- Mesma senha de exclusão (e o mesmo bloqueio por erros) dos cadastros.
+- O valor sai dos relatórios. Apagar uma entrada faz o valor dela voltar para o que o cliente deve, até o total combinado.
+- Fica no histórico com `action: "EXCLUSAO"`. Se já não existe: `404`.
+
 ---
 
 ## Entradas (recebimentos)
@@ -234,6 +242,7 @@ Lista do mais novo para o mais antigo. Responde 404 se o cliente não existe.
 | POST | `/api/receipts` | registra (`201`). Aceita `Idempotency-Key` |
 | GET | `/api/receipts?clientId=1&startDate=2026-11-01&endDate=2026-11-30` | lista, mais recentes primeiro. Parâmetros opcionais |
 | GET | `/api/receipts/{id}` | consulta uma |
+| POST | `/api/receipts/{id}/delete` | apaga uma (`204`). Ver [Apagar uma entrada ou saída](#apagar-uma-entrada-ou-saída) |
 
 **Envio:**
 
@@ -267,6 +276,7 @@ Pelo menos um de `amount` e `pendingAmount` precisa ser maior que zero (senão `
 | POST | `/api/outflows` | registra (`201`). Aceita `Idempotency-Key` |
 | GET | `/api/outflows?startDate=2026-11-01&endDate=2026-11-30` | lista, mais recentes primeiro. Parâmetros opcionais |
 | GET | `/api/outflows/{id}` | consulta uma |
+| POST | `/api/outflows/{id}/delete` | apaga uma (`204`). Ver [Apagar uma entrada ou saída](#apagar-uma-entrada-ou-saída) |
 
 **Envio:**
 

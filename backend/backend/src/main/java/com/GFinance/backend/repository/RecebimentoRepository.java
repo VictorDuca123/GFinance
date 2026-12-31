@@ -42,4 +42,9 @@ public interface RecebimentoRepository extends JpaRepository<Recebimento, Long> 
     @Modifying
     @Query("UPDATE Recebimento r SET r.cliente = NULL WHERE r.cliente.id = :clienteId")
     int desvincularDoCliente(@Param("clienteId") Long clienteId);
+
+    /** Apaga um só. Devolve 0 se ele já não existia (ex.: duas pessoas apagando ao mesmo tempo). */
+    @Modifying
+    @Query("DELETE FROM Recebimento r WHERE r.id = :id")
+    int excluirPorId(@Param("id") Long id);
 }
