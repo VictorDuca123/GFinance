@@ -25,7 +25,7 @@ class PedidoEFormaDePagamentoTest extends TesteDeIntegracao {
     @Test
     void leoEstaEntreOsResponsaveis() {
         Integer leo = jdbc.queryForObject(
-                "SELECT count(*) FROM responsavel WHERE nome = 'Leo' AND ativo", Integer.class);
+                "SELECT count(*) FROM responsavel WHERE nome = 'Léo' AND ativo", Integer.class);
         assertThat(leo).isEqualTo(1);
     }
 

@@ -175,7 +175,7 @@ O que o cliente pediu, em texto livre. Ao excluir o cliente, os pedidos dele sae
 Lista do mais novo para o mais antigo. Responde 404 se o cliente não existe.
 
 ```json
-[{ "id": 3, "clientId": 1, "description": "2 bolos de chocolate", "responsibleName": "Leo", "dateTime": "2026-12-10T14:30:00-03:00" }]
+[{ "id": 3, "clientId": 1, "description": "2 bolos de chocolate", "responsibleName": "Léo", "dateTime": "2026-12-10T14:30:00-03:00" }]
 ```
 
 #### `POST /api/clients/{id}/orders` → 201
