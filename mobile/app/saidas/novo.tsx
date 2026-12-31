@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
+import { useAvisoDuplicado } from '../../src/components/AvisoDuplicado';
 import { useVoltar } from '../../src/components/BackButton';
 import { FornecedorPicker } from '../../src/components/FornecedorPicker';
 import { CampoData } from '../../src/components/MiniCalendario';
@@ -45,6 +46,7 @@ function NovaSaidaScreen() {
   const voltar = useVoltar();
   const { consumirResponsavel } = useResponsavelDaOperacao('Registrar saída');
   const idempotencia = useChaveIdempotencia();
+  const duplicado = useAvisoDuplicado('saida');
 
   const [fornecedor, setFornecedor] = useState<Fornecedor | null>(null);
   // Aberta pelo detalhe do fornecedor: já vem com ele escolhido. Se falhar, a pessoa escolhe na lista.
@@ -122,6 +124,12 @@ function NovaSaidaScreen() {
   async function salvar() {
     const data = dataISO;
     if (!podeSalvar || !fornecedor || valor === null || !data) return;
+
+    const seguir = await duplicado.conferir(async () => (
+      await saidasApi.listar({ dataInicio: data, dataFim: data }))
+      .filter((s) => s.fornecedorId === fornecedor.id && Math.round(s.valor * 100) === Math.round(valor * 100))
+      .map((s) => ({ id: s.id, nome: s.fornecedorNome, valor: s.valor, data: s.data, detalhe: s.descricao })));
+    if (!seguir) return;
 
     setIdentificando(true);
     const responsavel = await consumirResponsavel();
@@ -207,12 +215,12 @@ function NovaSaidaScreen() {
       botao={{
         rotulo: valorValido && valor ? `Salvar saída de ${formatCurrencyCurto(valor)}` : 'Salvar saída',
         fundo: cor.saiuTexto,
-        onPress: salvar, desabilitado: !podeSalvar, carregando: identificando,
+        onPress: salvar, desabilitado: !podeSalvar, carregando: identificando || duplicado.conferindo,
         dica: motivoDesabilitado ?? 'Pergunta quem está fazendo e depois salva',
       }}
       motivo={motivoDesabilitado}
       escondido={!!envio}
-      sobreposicao={envio && (
+      sobreposicao={!envio ? duplicado.aviso : (
         <SaveConfirmation
           fase={envio.fase}
           tituloOk="Saída salva"

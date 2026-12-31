@@ -63,7 +63,7 @@ export function Chip({ rotulo, icone, selecionado, destaque, erro, onPress, dica
 /** Botão principal de 58 (musgo, texto branco). Carregando: círculo girando e, se houver, o texto de espera. */
 export function BotaoPrincipal({ rotulo, onPress, desabilitado, carregando, rotuloCarregando, dica, fundo, icone, secundario }: {
   rotulo: string; onPress: () => void; desabilitado?: boolean; carregando?: boolean; rotuloCarregando?: string; dica?: string;
-  /** Fundo no lugar do musgo (ex.: saída usa o vinho). */
+  /** Fundo no lugar do musgo (ex.: saída usa o vinho) ou do branco, no secundário. */
   fundo?: string;
   icone?: (cor: string) => ReactNode;
   /** Botão branco com texto musgo (ação secundária). */
@@ -87,7 +87,7 @@ export function BotaoPrincipal({ rotulo, onPress, desabilitado, carregando, rotu
       <Animated.View
         style={[
           styles.principal,
-          secundario ? styles.principalSecundario : fundo ? { backgroundColor: fundo } : styles.principalSombra,
+          secundario ? [styles.principalSecundario, !!fundo && { backgroundColor: fundo }] : fundo ? { backgroundColor: fundo } : styles.principalSombra,
           desabilitado && styles.principalInativo,
           escala,
         ]}
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     borderWidth: 2, borderColor: 'transparent',
   },
   buscaFoco: { borderColor: cor.musgo },
-  campoBusca: { flex: 1, minHeight: tamanho.busca - 4, outlineStyle: 'solid', outlineWidth: 0, fontFamily: fonte.textoMedio, fontSize: 16, color: cor.musgo },
+  campoBusca: { flex: 1, minWidth: 0, minHeight: tamanho.busca - 4, outlineStyle: 'solid', outlineWidth: 0, fontFamily: fonte.textoMedio, fontSize: 16, color: cor.musgo },
   limpar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: cor.tecla },
 
   grade: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },
