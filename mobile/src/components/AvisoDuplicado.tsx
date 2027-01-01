@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
-import { addDaysISO, formatCurrency, formatDate, todayISO } from '../utils/format';
+import { addDaysISO, comHora, formatCurrency, formatDate, todayISO } from '../utils/format';
 import { vibrar } from '../utils/vibrar';
 import { FolhaInferior } from './FolhaInferior';
 import { IconWarning } from './icons';
@@ -16,7 +16,7 @@ import { BotaoPrincipal } from './PecasOpcaoC';
 /** Período em que um registro igual conta como repetido: do dia anterior ao dia seguinte da data escolhida. */
 export const periodoDeDuplicado = (data: string) => ({ dataInicio: addDaysISO(data, -1), dataFim: addDaysISO(data, 1) });
 
-export interface RegistroIgual { id: number; nome: string; valor: number; data: string; detalhe?: string }
+export interface RegistroIgual { id: number; nome: string; valor: number; data: string; dataHora?: string; detalhe?: string }
 
 const TEXTOS = {
   entrada: {
@@ -37,8 +37,8 @@ const MAXIMO_NA_FOLHA = 3;
 const ESPERA_FECHAR_MS = 350;
 
 /**
- * `conferir` devolve true para seguir com a gravação e false se a pessoa preferiu voltar.
- * `buscar` traz os registros iguais; se a consulta falhar, segue sem aviso.
+ * `conferir` devolve null se a pessoa preferiu voltar. Senão, `confirmado` diz se ela viu o aviso e quis salvar outra.
+ * `buscar` traz os registros iguais; se a consulta falhar, grava sem avisar e a tela inicial mostra o repetido depois.
  */
 export function useAvisoDuplicado(tipo: keyof typeof TEXTOS) {
   const [conferindo, setConferindo] = useState(false);
@@ -56,16 +56,17 @@ export function useAvisoDuplicado(tipo: keyof typeof TEXTOS) {
     };
   }, []);
 
-  async function conferir(buscar: () => Promise<RegistroIgual[]>): Promise<boolean> {
+  async function conferir(buscar: () => Promise<RegistroIgual[]>): Promise<{ confirmado: boolean } | null> {
     setConferindo(true);
     const achados = await buscar().catch((): RegistroIgual[] => []);
-    if (!montado.current) return false;
+    if (!montado.current) return null;
     setConferindo(false);
-    if (achados.length === 0) return true;
+    if (achados.length === 0) return { confirmado: false };
     setIguais(achados);
     setVisivel(true);
     vibrar.erro();
-    return new Promise<boolean>((resolve) => { resolver.current = resolve; });
+    const salvarOutra = await new Promise<boolean>((resolve) => { resolver.current = resolve; });
+    return salvarOutra ? { confirmado: true } : null;
   }
 
   function responder(seguir: boolean) {
@@ -101,13 +102,13 @@ function FolhaDuplicado({ tipo, visivel, iguais, onResponder }: {
             <View
               key={r.id}
               accessible
-              accessibilityLabel={`${r.nome}, ${formatCurrency(r.valor)}, ${formatDate(r.data)}${r.detalhe ? `, ${r.detalhe}` : ''}`}
+              accessibilityLabel={`${r.nome}, ${formatCurrency(r.valor)}, ${comHora(formatDate(r.data), r.data, r.dataHora)}${r.detalhe ? `, ${r.detalhe}` : ''}`}
               style={[styles.registro, { backgroundColor: t.fundo }]}
             >
               <View style={styles.textos}>
                 <Text style={[styles.nome, { color: t.texto }]} numberOfLines={2}>{r.nome}</Text>
                 <Text style={[styles.detalhe, { color: t.texto }]} numberOfLines={2}>
-                  {r.data === todayISO() ? 'Hoje' : formatDate(r.data)}{r.detalhe ? ` · ${r.detalhe}` : ''}
+                  {comHora(r.data === todayISO() ? 'Hoje' : formatDate(r.data), r.data, r.dataHora)}{r.detalhe ? ` · ${r.detalhe}` : ''}
                 </Text>
               </View>
               <Text style={[styles.valor, { color: t.texto }]}>{formatCurrency(r.valor)}</Text>

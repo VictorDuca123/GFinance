@@ -25,6 +25,9 @@ export interface Recebimento {
   informacoesAdicionais?: string;
   /** Pix ou dinheiro; ausente nas entradas antigas. */
   formaPagamento?: FormaPagamento;
+  /** Quando e por quem foi registrado. */
+  dataHora?: string;
+  nomeResponsavel?: string;
 }
 /** Saída = valor pago a um fornecedor cadastrado. A descrição virou observação opcional. */
 export interface Saida {
@@ -34,6 +37,20 @@ export interface Saida {
   descricao?: string;
   valor: number;
   data: string; // ISO: aaaa-mm-dd
+  /** Quando e por quem foi registrado. */
+  dataHora?: string;
+  nomeResponsavel?: string;
+}
+/** Um dos dois registros de um possível repetido. */
+export interface RegistroParecido { id: ID; data: string; dataHora: string; nomeResponsavel: string; detalhe?: string }
+/** Mesma pessoa, mesmo valor e até 1 dia de diferença: `repetido` foi registrado depois de `original`. */
+export interface Duplicado {
+  tipo: 'RECEBIMENTO' | 'SAIDA';
+  pessoaId: ID;
+  pessoaNome: string;
+  valor: number;
+  original: RegistroParecido;
+  repetido: RegistroParecido;
 }
 
 export type AcaoHistorico = 'INCLUSAO' | 'EDICAO' | 'EXCLUSAO';
@@ -119,8 +136,10 @@ export interface RecebimentoForm {
   informacoesAdicionais: string;
   /** Opcional: null quando ninguém escolheu. */
   formaPagamento: FormaPagamento | null;
+  /** true: a pessoa viu o aviso de repetido e quis salvar mesmo assim. */
+  repetidoConfirmado?: boolean;
 }
-export interface SaidaForm { fornecedorId: ID; descricao: string; valor: number; data: string }
+export interface SaidaForm { fornecedorId: ID; descricao: string; valor: number; data: string; repetidoConfirmado?: boolean }
 export interface Responsavel { id: ID; nome: string }
 /** Quem entrou no app (login). Diferente do responsável, que é escolhido a cada alteração. */
 export interface Usuario { usuario: string }

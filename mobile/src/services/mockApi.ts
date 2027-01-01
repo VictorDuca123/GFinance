@@ -1,10 +1,11 @@
 import {
-  AcaoHistorico, Atividade, Cliente, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados,
+  AcaoHistorico, Atividade, Cliente, Duplicado, FiltroHistorico, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados,
   EntradaRegistrada, OpcoesExclusao, Pedido, Recebimento, RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro, Usuario,
 } from '../types';
 import {
   ClienteRegistro, criarDadosDemo, FornecedorRegistro, RecebimentoRegistro, RESPONSAVEIS_DEMO, SaidaRegistro,
 } from './dadosDemo';
+import { addDaysISO, detalheDaEntrada } from '../utils/format';
 import { ApiError, MSG_BLOQUEADO, MSG_CREDENCIAIS, MSG_SESSAO_EXPIRADA } from './http';
 import { avisarSessaoExpirada } from './sessao';
 
@@ -71,6 +72,8 @@ const proximo = { cliente: 1, fornecedor: 1, recebimento: 1, saida: 1, atividade
 // Idempotency-Key já processadas: repetir a mesma chave devolve o registro já gravado, sem duplicar.
 const respostasEntrada = new Map<string, EntradaRegistrada>();
 const chavesSaida = new Map<string, ID>();
+/** Possíveis repetidos que alguém decidiu manter: "RECEBIMENTO:12". */
+const mantidos = new Set<string>();
 
 /** Volta os dados fictícios ao começo: o que alguém mexeu ou excluiu na demonstração anterior some. */
 function recomecarDados(): void {
@@ -89,6 +92,7 @@ function recomecarDados(): void {
   proximo.atividade = atividades.length + 1;
   respostasEntrada.clear();
   chavesSaida.clear();
+  mantidos.clear();
 }
 recomecarDados();
 
@@ -145,8 +149,13 @@ function paraCliente(r: ClienteRegistro): Cliente {
   // Pendente = max(valor que deve - já pagou, 0). Sem crédito: pagar a mais deixa o pendente em 0.
   return { ...r, totalRecebido, valorPendente: Math.max(arred(r.totalAReceber - totalRecebido), 0) };
 }
+/** Quando e por quem foi registrado: vem da linha de inclusão no histórico. */
+function inclusao(tipo: Duplicado['tipo'], id: ID) {
+  const a = atividades.find((x) => x.acao === 'INCLUSAO' && x.tipoRegistro === tipo && x.idRegistro === id);
+  return { dataHora: a?.dataHora, nomeResponsavel: a?.nomeResponsavel };
+}
 function paraRecebimento(r: RecebimentoRegistro): Recebimento {
-  return { ...r, clienteNome: clientes.find((c) => c.id === r.clienteId)?.nome ?? 'Cliente excluído' };
+  return { ...r, ...inclusao('RECEBIMENTO', r.id), clienteNome: clientes.find((c) => c.id === r.clienteId)?.nome ?? 'Cliente excluído' };
 }
 // Imita o backend: o total pago é a soma das saídas do fornecedor.
 function paraFornecedor(f: FornecedorRegistro): Fornecedor {
@@ -154,7 +163,7 @@ function paraFornecedor(f: FornecedorRegistro): Fornecedor {
   return { ...f, totalPago };
 }
 function paraSaida(s: SaidaRegistro): Saida {
-  return { ...s, fornecedorNome: fornecedores.find((f) => f.id === s.fornecedorId)?.nome ?? 'Fornecedor excluído' };
+  return { ...s, ...inclusao('SAIDA', s.id), fornecedorNome: fornecedores.find((f) => f.id === s.fornecedorId)?.nome ?? 'Fornecedor excluído' };
 }
 
 // Imita o backend (RF08, RNF04): o id precisa existir e estar ativo; senão rejeita ANTES de gravar.
@@ -359,6 +368,7 @@ export const recebimentosApi = {
       };
       recebimentos.push(r);
       recebimentoId = r.id;
+      if (f.repetidoConfirmado) mantidos.add(`RECEBIMENTO:${r.id}`);
       registrar('INCLUSAO', 'RECEBIMENTO', r.id, responsavel, cliente.nome, r.valor);
     }
     const resposta: EntradaRegistrada = { recebimentoId, valor, pendenteLancado: pendente, data: f.data };
@@ -416,12 +426,51 @@ export const saidasApi = {
     };
     saidas.push(s);
     chavesSaida.set(chave, s.id);
+    if (f.repetidoConfirmado) mantidos.add(`SAIDA:${s.id}`);
     registrar('INCLUSAO', 'SAIDA', s.id, responsavel, fornecedor.nome, s.valor);
     return paraSaida(s);
   },
   async excluir(id: ID, responsavelId: ID): Promise<void> {
     await simularRede();
     excluirLancamento('SAIDA', id, responsavelId);
+  },
+};
+
+/** Imita o servidor: mesma pessoa, mesmo valor e até 1 dia de diferença, nos registros dos últimos 30 dias. */
+function acharDuplicados(
+  tipo: Duplicado['tipo'],
+  lista: { id: ID; pessoaId: ID | null; pessoaNome: string; valor: number; data: string; dataHora?: string; nomeResponsavel?: string; detalhe?: string }[],
+): Duplicado[] {
+  const desde = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const parecido = (r: (typeof lista)[number]) => ({
+    id: r.id, data: r.data, dataHora: r.dataHora ?? '', nomeResponsavel: r.nomeResponsavel ?? '', detalhe: r.detalhe,
+  });
+  return lista.flatMap((n) => {
+    if (n.pessoaId === null || mantidos.has(`${tipo}:${n.id}`) || new Date(n.dataHora ?? 0).getTime() < desde) return [];
+    const original = lista
+      .filter((o) => o.id < n.id && o.pessoaId === n.pessoaId && o.valor === n.valor
+        && noPeriodo(o.data, addDaysISO(n.data, -1), addDaysISO(n.data, 1)))
+      .sort((a, b) => Number(b.data === n.data) - Number(a.data === n.data) || b.id - a.id)[0];
+    if (!original) return [];
+    return [{ tipo, pessoaId: n.pessoaId, pessoaNome: n.pessoaNome, valor: n.valor, original: parecido(original), repetido: parecido(n) }];
+  });
+}
+
+export const duplicadosApi = {
+  async listar(): Promise<Duplicado[]> {
+    await simularRede();
+    return [
+      ...acharDuplicados('RECEBIMENTO', recebimentos.map(paraRecebimento).map((r) => ({
+        ...r, pessoaId: r.clienteId, pessoaNome: r.clienteNome, detalhe: detalheDaEntrada(r.formaPagamento, r.informacoesAdicionais),
+      }))),
+      ...acharDuplicados('SAIDA', saidas.map(paraSaida).map((s) => ({
+        ...s, pessoaId: s.fornecedorId, pessoaNome: s.fornecedorNome, detalhe: s.descricao,
+      }))),
+    ].sort((a, b) => new Date(b.repetido.dataHora).getTime() - new Date(a.repetido.dataHora).getTime());
+  },
+  async manter(tipo: Duplicado['tipo'], id: ID): Promise<void> {
+    await simularRede();
+    mantidos.add(`${tipo}:${id}`);
   },
 };
 

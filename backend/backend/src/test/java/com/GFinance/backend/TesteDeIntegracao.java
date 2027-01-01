@@ -72,6 +72,7 @@ public abstract class TesteDeIntegracao {
 
         jdbc.update("DELETE FROM idempotency_keys");
         jdbc.update("DELETE FROM historico");
+        jdbc.update("DELETE FROM duplicado_mantido");
         jdbc.update("DELETE FROM recebimento");
         jdbc.update("DELETE FROM saida");
         jdbc.update("DELETE FROM pedido");

@@ -1,9 +1,10 @@
 import * as Device from 'expo-device';
-import {
+import { Duplicado,
   Cliente, EntradaRegistrada, FiltroHistorico, OpcoesExclusao, FiltroRecebimento, Fornecedor, ID, PaginaHistorico, PessoaDados, Recebimento,
   Pedido, RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, Usuario,
 } from '../types';
 import {
+  DuplicadoDTO, paraDuplicado,
   ClienteDTO, EntradaRegistradaDTO, PedidoDTO, FornecedorDTO, ListaClientesDTO, PaginaAtividadesDTO, RecebimentoDTO, RelatorioDTO,
   LoginDeAparelhoDTO, RelatorioMesDTO, ResponsavelDTO, SaidaDTO, UsuarioDTO,
   corpoCliente, corpoExclusao, corpoPessoa, corpoRecebimento, corpoSaida,
@@ -185,5 +186,15 @@ export const historicoApi = {
     return paraPaginaHistorico(await http.get<PaginaAtividadesDTO>('/api/activities', {
       startDate: dataInicio, endDate: dataFim, page: pagina, size: tamanho,
     }));
+  },
+};
+
+/** Entradas e saídas que podem ser repetidas (o servidor procura) e a decisão de manter as duas. */
+export const duplicadosApi = {
+  async listar(): Promise<Duplicado[]> {
+    return (await http.get<DuplicadoDTO[]>('/api/duplicates')).map(paraDuplicado);
+  },
+  async manter(tipo: Duplicado['tipo'], id: ID): Promise<void> {
+    await http.post<void>('/api/duplicates/keep', { recordType: tipo, recordId: id });
   },
 };

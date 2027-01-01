@@ -10,7 +10,7 @@ import { useScreenData } from '../hooks/useScreenData';
 import { canto, cor, espacamentoTitulo, fonte, movimento as gesto } from '../theme/opcaoC';
 import { Periodo } from '../types';
 import { buscarMovimentos, comData, dataDaBusca } from '../utils/busca';
-import { formatCurrency, formatCurrencyCurto, formatDate, todayISO } from '../utils/format';
+import { comHora, formatCurrency, formatCurrencyCurto, formatDate, todayISO } from '../utils/format';
 import { AtalhoPeriodo, periodoDoAtalho } from '../utils/relatorio';
 import { EstadoErro, EstadoVazio, Esqueleto } from './EstadosLista';
 import { IconArrowIn, IconArrowOut, IconPlus, IconSearch } from './icons';
@@ -33,6 +33,8 @@ export interface Movimento {
   nome: string;
   valor: number;
   data: string;
+  /** Quando foi registrado. */
+  dataHora?: string;
   detalhe?: string;
 }
 
@@ -198,7 +200,7 @@ export function CartaoMovimento({ tipo, movimento: m, onAbrirPessoa }: {
       onPressOut={onPressOut}
       accessibilityRole={abre ? 'button' : 'text'}
       accessibilityHint={abre ? t.dica : undefined}
-      accessibilityLabel={`${m.nome}. ${formatCurrency(m.valor)} ${t.resumo} em ${formatDate(m.data)}${m.detalhe ? `. ${m.detalhe}` : ''}`}
+      accessibilityLabel={`${m.nome}. ${formatCurrency(m.valor)} ${t.resumo} em ${comHora(formatDate(m.data), m.data, m.dataHora)}${m.detalhe ? `. ${m.detalhe}` : ''}`}
     >
       <Animated.View style={[styles.cartao, escala]}>
         <View style={[styles.icone, { backgroundColor: t.fundoIcone }]}>
@@ -206,7 +208,7 @@ export function CartaoMovimento({ tipo, movimento: m, onAbrirPessoa }: {
         </View>
         <View style={styles.textos}>
           <Text style={styles.nome} numberOfLines={1}>{m.nome}</Text>
-          <Text style={styles.detalhe} numberOfLines={1}>{diaCurto(m.data)}{m.detalhe ? ` · ${m.detalhe}` : ''}</Text>
+          <Text style={styles.detalhe} numberOfLines={2}>{comHora(diaCurto(m.data), m.data, m.dataHora)}{m.detalhe ? ` · ${m.detalhe}` : ''}</Text>
         </View>
         <Text style={[styles.valor, { color: t.corValor }]} numberOfLines={1}>{t.sinal} {formatCurrencyCurto(m.valor)}</Text>
       </Animated.View>

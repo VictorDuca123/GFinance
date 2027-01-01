@@ -7,7 +7,7 @@ import { useBarraDeStatusEscura } from '../hooks/useBarraDeStatusEscura';
 import { useResponsavelDaOperacao } from '../hooks/useResponsavelDaOperacao';
 import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
 import { Responsavel } from '../types';
-import { formatCurrency, formatDate } from '../utils/format';
+import { comHora, formatCurrency, formatDate } from '../utils/format';
 import { useVoltar } from './BackButton';
 import { EstadoErro, Esqueleto } from './EstadosLista';
 import { IconArrowIn, IconArrowOut } from './icons';
@@ -19,7 +19,7 @@ import { FaseEnvio, SaveConfirmation } from './SaveConfirmation';
  * Mostra o registro e o que muda, pergunta se a pessoa tem certeza e depois quem está fazendo. Não pede senha.
  */
 
-export interface Lancamento { nome: string; valor: number; data: string; detalhe?: string }
+export interface Lancamento { nome: string; valor: number; data: string; dataHora?: string; detalhe?: string }
 
 interface Envio { fase: FaseEnvio; responsavel: Responsavel; erro?: string }
 
@@ -91,14 +91,14 @@ export function TelaApagarLancamento({ tipo, lancamento, efeito, carregando, err
             <View
               style={[styles.registro, { backgroundColor: t.fundo }]}
               accessible
-              accessibilityLabel={`${lancamento.nome}, ${formatCurrency(lancamento.valor)}, ${formatDate(lancamento.data)}${lancamento.detalhe ? `, ${lancamento.detalhe}` : ''}`}
+              accessibilityLabel={`${lancamento.nome}, ${formatCurrency(lancamento.valor)}, ${comHora(formatDate(lancamento.data), lancamento.data, lancamento.dataHora)}${lancamento.detalhe ? `, ${lancamento.detalhe}` : ''}`}
             >
               <View style={styles.linhaNome}>
                 <t.Icone size={18} color={t.tinta} strokeWidth={2.3} />
                 <Text style={[styles.nome, { color: t.tinta }]} numberOfLines={2}>{lancamento.nome}</Text>
               </View>
               <Text style={[styles.valor, { color: t.tinta }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(lancamento.valor)}</Text>
-              <Text style={[styles.detalhe, { color: t.tinta }]}>{formatDate(lancamento.data)}{lancamento.detalhe ? ` · ${lancamento.detalhe}` : ''}</Text>
+              <Text style={[styles.detalhe, { color: t.tinta }]}>{comHora(formatDate(lancamento.data), lancamento.data, lancamento.dataHora)}{lancamento.detalhe ? ` · ${lancamento.detalhe}` : ''}</Text>
             </View>
 
             <View style={styles.cartao}>

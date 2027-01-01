@@ -128,7 +128,7 @@ function NovaSaidaScreen() {
     const seguir = await duplicado.conferir(async () => (
       await saidasApi.listar(periodoDeDuplicado(data)))
       .filter((s) => s.fornecedorId === fornecedor.id && Math.round(s.valor * 100) === Math.round(valor * 100))
-      .map((s) => ({ id: s.id, nome: s.fornecedorNome, valor: s.valor, data: s.data, detalhe: s.descricao })));
+      .map((s) => ({ id: s.id, nome: s.fornecedorNome, valor: s.valor, data: s.data, dataHora: s.dataHora, detalhe: s.descricao })));
     if (!seguir) return;
 
     setIdentificando(true);
@@ -143,7 +143,7 @@ function NovaSaidaScreen() {
     const chave = idempotencia.chavePara(JSON.stringify([fornecedor.id, valor, data]));
     try {
       const salvo = await saidasApi.criar(
-        { fornecedorId: fornecedor.id, descricao: '', valor: pedido.valor, data: pedido.data },
+        { fornecedorId: fornecedor.id, descricao: '', valor: pedido.valor, data: pedido.data, repetidoConfirmado: seguir.confirmado },
         responsavel.id,
         chave,
       );
