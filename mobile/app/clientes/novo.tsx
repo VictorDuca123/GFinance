@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { CadastroPessoa } from '../../src/components/CadastroPessoa';
 import { clientesApi, recebimentosApi } from '../../src/services/api';
+import { detalheDaEntrada } from '../../src/utils/format';
 
 /** Novo cliente (canvas, tela 11). Pode já registrar a primeira entrada. `nome`: vem da busca sem resultado. */
 export default function NovoClienteScreen() {
@@ -23,6 +24,10 @@ export default function NovoClienteScreen() {
           clienteId: m.pessoaId, valor: m.valor, pendente: Math.min(m.deve, m.valor),
           data: m.data, informacoesAdicionais: '', formaPagamento: m.formaPagamento,
         }, responsavelId, chave),
+        listar: async (periodo) => (await recebimentosApi.listar(periodo)).map((r) => ({
+          id: r.id, nome: r.clienteNome, valor: r.valor, data: r.data, dataHora: r.dataHora,
+          detalhe: detalheDaEntrada(r.formaPagamento, r.informacoesAdicionais),
+        })),
       }}
       textoBotao="Salvar cliente"
       tituloOk="Cliente cadastrado"

@@ -38,7 +38,8 @@ const ESPERA_FECHAR_MS = 350;
 
 /**
  * `conferir` devolve null se a pessoa preferiu voltar. Senão, `confirmado` diz se ela viu o aviso e quis salvar outra.
- * `buscar` traz os registros iguais; se a consulta falhar, grava sem avisar e a tela inicial mostra o repetido depois.
+ * `buscar` traz os registros iguais; se a consulta falhar duas vezes, grava sem avisar e a
+ * tela inicial mostra o repetido depois.
  */
 export function useAvisoDuplicado(tipo: keyof typeof TEXTOS) {
   const [conferindo, setConferindo] = useState(false);
@@ -58,7 +59,7 @@ export function useAvisoDuplicado(tipo: keyof typeof TEXTOS) {
 
   async function conferir(buscar: () => Promise<RegistroIgual[]>): Promise<{ confirmado: boolean } | null> {
     setConferindo(true);
-    const achados = await buscar().catch((): RegistroIgual[] => []);
+    const achados = await buscar().catch(buscar).catch((): RegistroIgual[] => []);
     if (!montado.current) return null;
     setConferindo(false);
     if (achados.length === 0) return { confirmado: false };
