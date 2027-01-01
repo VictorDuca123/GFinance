@@ -40,7 +40,7 @@ class DuplicadoTest extends TesteDeIntegracao {
     }
 
     @Test
-    void avisaMesmoClienteEValorComUmDiaDeDiferenca() throws Exception {
+    void avisaMesmoClienteEValorRegistradosEm24Horas() throws Exception {
         long cliente = criarCliente(sessao, "Cliente Repete", "0");
         long primeira = registrar("/api/receipts", entrada(cliente, "50", ONTEM));
         long segunda = registrar("/api/receipts", entrada(cliente, "50", HOJE));
@@ -58,11 +58,37 @@ class DuplicadoTest extends TesteDeIntegracao {
                 .andExpect(jsonPath("$[0].repeated.responsibleName").isNotEmpty());
     }
 
+    /** Faz de conta que a entrada foi registrada há tantas horas. */
+    private void registradaHa(long entrada, int horas) {
+        jdbc.update("UPDATE recebimento SET data_hora_registro = data_hora_registro - make_interval(hours => ?) "
+                + "WHERE id_recebimento = ?", horas, entrada);
+    }
+
     @Test
-    void naoAvisaQuandoMudaClienteValorOuPassaDeUmDia() throws Exception {
+    void contaAs24HorasPeloRegistroMesmoComDatasDistantes() throws Exception {
+        long cliente = criarCliente(sessao, "Cliente 24h", "0");
+        long primeira = registrar("/api/receipts", entrada(cliente, "50", DIA.minusDays(10).toString()));
+        registrar("/api/receipts", entrada(cliente, "50", HOJE));
+        registradaHa(primeira, 23);
+        esperarQuantidade(1);
+        registradaHa(primeira, 2);
+        esperarQuantidade(0);
+    }
+
+    @Test
+    void avisaMesmaDataMesmoRegistradaDiasDepois() throws Exception {
+        long cliente = criarCliente(sessao, "Cliente Mesma Data", "0");
+        long primeira = registrar("/api/receipts", entrada(cliente, "50", ANTEONTEM));
+        registrar("/api/receipts", entrada(cliente, "50", ANTEONTEM));
+        registradaHa(primeira, 48);
+        esperarQuantidade(1);
+    }
+
+    @Test
+    void naoAvisaQuandoMudaClienteValorOuPassaDe24Horas() throws Exception {
         long a = criarCliente(sessao, "Cliente A", "0");
         long b = criarCliente(sessao, "Cliente B", "0");
-        registrar("/api/receipts", entrada(a, "50", ANTEONTEM));
+        registradaHa(registrar("/api/receipts", entrada(a, "50", ONTEM)), 25);
         registrar("/api/receipts", entrada(a, "50", HOJE));
         registrar("/api/receipts", entrada(a, "50.01", HOJE));
         registrar("/api/receipts", entrada(b, "50", HOJE));

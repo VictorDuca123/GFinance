@@ -304,7 +304,7 @@ Pelo menos um de `amount` e `pendingAmount` precisa ser maior que zero (senão `
 
 ## Possíveis repetidos
 
-Mesma pessoa, mesmo valor e datas com até 1 dia de diferença. Só avisa: o servidor continua aceitando os dois.
+Mesma pessoa, mesmo valor e, entre os dois, menos de 24 horas de registro ou a mesma data. Só avisa: o servidor continua aceitando os dois.
 
 | Método | Endereço | O que faz |
 |---|---|---|

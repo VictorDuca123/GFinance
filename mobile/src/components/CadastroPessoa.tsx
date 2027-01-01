@@ -10,8 +10,10 @@ import { useResponsavelDaOperacao } from '../hooks/useResponsavelDaOperacao';
 import { CAMPOS_PESSOA, errosDoFormulario } from '../services/contrato';
 import { errosDeCampo } from '../services/http';
 import { FormaPagamento, ID, PessoaDados, Responsavel } from '../types';
+import { normalizar } from '../utils/historico';
 import { formatCurrencyCurto, parseMoney, quandoFoi, todayISO } from '../utils/format';
 import { vibrar } from '../utils/vibrar';
+import { noMesmoPeriodo, RegistroIgual, useAvisoDuplicado } from './AvisoDuplicado';
 import { BotaoPrincipal, Chip } from './PecasOpcaoC';
 import { CampoFlutuante } from './CampoFlutuante';
 import { useVoltar } from './BackButton';
@@ -50,6 +52,8 @@ interface Props {
     /** Entrada: com valor digitado, a data e Pix ou dinheiro são obrigatórios. Sem isso, fica com a data de hoje. */
     pedirDataEForma?: boolean;
     registrar: (m: PrimeiroMovimento, responsavelId: ID, chave: string) => Promise<unknown>;
+    /** Movimentos de todas as pessoas: acha um repetido de quem já estava cadastrado com o mesmo nome. */
+    listar: () => Promise<RegistroIgual[]>;
   };
 }
 
@@ -84,6 +88,7 @@ export function CadastroPessoa(p: Props) {
   const insets = useSafeAreaInsets();
   useBarraDeStatusEscura();
   const { consumirResponsavel } = useResponsavelDaOperacao(p.acao);
+  const duplicado = useAvisoDuplicado(p.movimento?.nome === 'saída' ? 'saida' : 'entrada');
 
   const [nome, setNome] = useState(p.inicial?.nome ?? p.nomeSugerido ?? '');
   const [obs, setObs] = useState(p.inicial?.outrasInformacoes ?? '');
@@ -151,6 +156,14 @@ export function CadastroPessoa(p: Props) {
         : faltaData ? 'Escolha a data da entrada.' : 'Escolha Pix ou dinheiro.');
       return;
     }
+    const data = pedeDataEForma ? dataMovimento : todayISO();
+    const movimento = p.movimento;
+    if (movimento && valorMovimento > 0) {
+      const centavos = Math.round(valorMovimento * 100);
+      const seguir = await duplicado.conferir(async () => (await movimento.listar())
+        .filter((m) => Math.round(m.valor * 100) === centavos && normalizar(m.nome) === normalizar(nomeLimpo) && noMesmoPeriodo(m, data)));
+      if (!seguir) return;
+    }
     setIdentificando(true);
     const responsavel = await consumirResponsavel();
     setIdentificando(false);
@@ -169,7 +182,7 @@ export function CadastroPessoa(p: Props) {
           ...cadastrado,
           movimento: {
             pessoaId: salvo.id, valor: valorMovimento, deve: dados.totalAReceber ?? 0,
-            data: pedeDataEForma ? dataMovimento : todayISO(), formaPagamento: pedeDataEForma ? formaPagamento : null,
+            data, formaPagamento: pedeDataEForma ? formaPagamento : null,
             chave: randomUUID(),
           },
         });
@@ -197,7 +210,7 @@ export function CadastroPessoa(p: Props) {
   // Enquanto envia, a saída da tela espera a resposta do servidor.
   usePreventRemove(envio?.fase === 'enviando', () => undefined);
 
-  const podeSalvar = !!nomeLimpo && !identificando;
+  const podeSalvar = !!nomeLimpo && !identificando && !duplicado.conferindo;
 
   return (
     <KeyboardAvoidingView style={styles.tela} behavior="padding">
@@ -305,7 +318,7 @@ export function CadastroPessoa(p: Props) {
                 rotulo={p.textoBotao}
                 onPress={salvar}
                 desabilitado={!podeSalvar}
-                carregando={identificando}
+                carregando={identificando || duplicado.conferindo}
                 dica={nomeLimpo ? 'Pergunta quem está fazendo e depois salva' : 'Para salvar, informe o nome.'}
               />
               {!nomeLimpo && <Text style={styles.motivo}>Para salvar, informe o nome.</Text>}
@@ -314,6 +327,7 @@ export function CadastroPessoa(p: Props) {
         )}
       </ScrollView>
 
+      {!envio && duplicado.aviso}
       {envio && (
         <SaveConfirmation
           fase={envio.fase}
