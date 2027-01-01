@@ -5,6 +5,7 @@ import com.GFinance.backend.dto.SaidaResponse;
 import com.GFinance.backend.model.Fornecedor;
 import com.GFinance.backend.model.Responsavel;
 import com.GFinance.backend.model.Saida;
+import com.GFinance.backend.repository.DuplicadoRepository;
 import com.GFinance.backend.repository.SaidaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,12 +25,14 @@ public class SaidaService {
     private final SaidaRepository repository;
     private final FornecedorService fornecedorService;
     private final ResponsavelService responsavelService;
+    private final DuplicadoService duplicados;
 
     public SaidaService(SaidaRepository repository, FornecedorService fornecedorService,
-                        ResponsavelService responsavelService) {
+                        ResponsavelService responsavelService, DuplicadoService duplicados) {
         this.repository = repository;
         this.fornecedorService = fornecedorService;
         this.responsavelService = responsavelService;
+        this.duplicados = duplicados;
     }
 
     @Transactional
@@ -43,8 +46,10 @@ public class SaidaService {
         saida.setValor(dados.amount());
         saida.setDataSaida(dados.date());
         saida.setResponsavel(responsavel);
-        saida.setDataHoraRegistro(LocalDateTime.now(FUSO));
-        return paraResponse(repository.save(saida));
+        saida.setDataHoraRegistro(LocalDateTime.now(FUSO).withNano(0));
+        Saida salva = repository.save(saida);
+        duplicados.manterSeConfirmado(dados.duplicateConfirmed(), DuplicadoRepository.SAIDA, salva.getId());
+        return paraResponse(salva);
     }
 
     @Transactional(readOnly = true)
@@ -67,7 +72,9 @@ public class SaidaService {
                 s.getFornecedor() == null ? NOME_FORNECEDOR_EXCLUIDO : s.getFornecedor().getNome(),
                 s.getDescricao(),
                 Dinheiro.duasCasas(s.getValor()),
-                s.getDataSaida()
+                s.getDataSaida(),
+                s.getResponsavel().getNome(),
+                s.getDataHoraRegistro().atZone(FUSO).toOffsetDateTime()
         );
     }
 }

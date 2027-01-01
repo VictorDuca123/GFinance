@@ -1,5 +1,6 @@
 package com.GFinance.backend.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
@@ -21,6 +22,13 @@ public record SaidaRequest(
         LocalDate date,
 
         @NotNull(message = "O responsável é obrigatório.")
-        Long responsibleId
+        Long responsibleId,
+
+        /**
+         * Opcional: true quando a pessoa viu o aviso de repetido e quis salvar mesmo assim.
+         * Fica fora do hash da Idempotency-Key: tentar de novo depois de uma queda de rede pode mudar só este campo.
+         */
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+        Boolean duplicateConfirmed
 ) {
 }

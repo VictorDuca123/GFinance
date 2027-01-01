@@ -3,7 +3,7 @@ import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import { AbasValor } from '../../src/components/AbasValor';
-import { useAvisoDuplicado } from '../../src/components/AvisoDuplicado';
+import { periodoDeDuplicado, useAvisoDuplicado } from '../../src/components/AvisoDuplicado';
 import { useVoltar } from '../../src/components/BackButton';
 import { IconCash, IconPix } from '../../src/components/icons';
 import { CampoData, ontemISO } from '../../src/components/MiniCalendario';
@@ -193,12 +193,14 @@ function ValorDaEntradaScreen() {
     if (!podeSalvar || !cliente || valor === null || pendente === null || !data) return;
 
     // Só pendente não vira registro na lista de entradas: não há com o que comparar.
+    let repetidoConfirmado = false;
     if (valor > 0) {
       const seguir = await duplicado.conferir(async () => (
-        await recebimentosApi.listar({ clienteId: cliente.id, dataInicio: data, dataFim: data }))
+        await recebimentosApi.listar({ clienteId: cliente.id, ...periodoDeDuplicado(data) }))
         .filter((r) => arred(r.valor) === valor)
-        .map((r) => ({ id: r.id, nome: r.clienteNome, valor: r.valor, data: r.data, detalhe: detalheDaEntrada(r.formaPagamento, r.informacoesAdicionais) })));
+        .map((r) => ({ id: r.id, nome: r.clienteNome, valor: r.valor, data: r.data, dataHora: r.dataHora, detalhe: detalheDaEntrada(r.formaPagamento, r.informacoesAdicionais) })));
       if (!seguir) return;
+      repetidoConfirmado = seguir.confirmado;
     }
 
     setIdentificando(true);
@@ -215,7 +217,7 @@ function ValorDaEntradaScreen() {
       const salvo = await recebimentosApi.criar(
         {
           clienteId: pedido.cliente.id, valor: pedido.valor, pendente: pedido.pendente,
-          data: pedido.data, informacoesAdicionais: '', formaPagamento: pedido.formaPagamento,
+          data: pedido.data, informacoesAdicionais: '', formaPagamento: pedido.formaPagamento, repetidoConfirmado,
         },
         pedido.responsavel.id,
         chave,

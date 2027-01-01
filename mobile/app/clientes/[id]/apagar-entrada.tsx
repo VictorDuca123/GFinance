@@ -20,7 +20,7 @@ export default function ApagarEntradaScreen() {
   return (
     <TelaApagarLancamento
       tipo="entrada"
-      lancamento={e && { nome: e.clienteNome, valor: e.valor, data: e.data, detalhe: detalheDaEntrada(e.formaPagamento, e.informacoesAdicionais) }}
+      lancamento={e && { nome: e.clienteNome, valor: e.valor, data: e.data, dataHora: e.dataHora, detalhe: detalheDaEntrada(e.formaPagamento, e.informacoesAdicionais) }}
       efeito={c && (depois === c.valorPendente
         ? 'O que falta o cliente pagar não muda.'
         : `O que falta o cliente pagar passa de ${formatCurrency(c.valorPendente)} para ${formatCurrency(depois)}.`)}

@@ -4,6 +4,7 @@ import com.GFinance.backend.model.FormaDePagamento;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 
 /**
  * id é nulo quando a entrada só lançou valor pendente (nada foi recebido).
@@ -18,6 +19,9 @@ public record RecebimentoResponse(
         LocalDate date,
         String additionalInfo,
         /** "PIX", "CASH" ou null (entradas antigas). */
-        FormaDePagamento paymentMethod
+        FormaDePagamento paymentMethod,
+        /** Quem registrou e quando. */
+        String responsibleName,
+        OffsetDateTime dateTime
 ) {
 }

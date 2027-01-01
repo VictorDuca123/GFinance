@@ -10,7 +10,7 @@ import { useScreenData } from '../../../src/hooks/useScreenData';
 import { fornecedoresApi, saidasApi } from '../../../src/services/api';
 import { canto, cor, espacamentoTitulo, fonte } from '../../../src/theme/opcaoC';
 import { Saida } from '../../../src/types';
-import { formatCurrency, formatCurrencyCurto, formatDate } from '../../../src/utils/format';
+import { comHora, formatCurrency, formatCurrencyCurto, formatDate } from '../../../src/utils/format';
 
 const LARGURA_MAXIMA = 720;
 
@@ -119,12 +119,12 @@ function LinhaSaida({ saida, primeira, onApagar }: { saida: Saida; primeira: boo
       <View
         style={styles.dadosLinha}
         accessible
-        accessibilityLabel={`Pagamento de ${formatCurrency(saida.valor)} em ${formatDate(saida.data)}${saida.descricao ? `. ${saida.descricao}` : ''}`}
+        accessibilityLabel={`Pagamento de ${formatCurrency(saida.valor)} em ${comHora(formatDate(saida.data), saida.data, saida.dataHora)}${saida.descricao ? `. ${saida.descricao}` : ''}`}
       >
         <View style={styles.icone}><IconArrowOut size={18} color={cor.saiuTexto} strokeWidth={2.3} /></View>
         <View style={styles.textosLinha}>
           <Text style={styles.tituloLinha}>Pagamento</Text>
-          <Text style={styles.detalheLinha} numberOfLines={1}>{formatDate(saida.data)}{saida.descricao ? ` · ${saida.descricao}` : ''}</Text>
+          <Text style={styles.detalheLinha} numberOfLines={2}>{comHora(formatDate(saida.data), saida.data, saida.dataHora)}{saida.descricao ? ` · ${saida.descricao}` : ''}</Text>
         </View>
         <Text style={styles.valorLinha}>− {formatCurrencyCurto(saida.valor)}</Text>
       </View>

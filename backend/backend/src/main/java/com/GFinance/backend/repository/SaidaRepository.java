@@ -12,7 +12,7 @@ import java.util.List;
 
 public interface SaidaRepository extends JpaRepository<Saida, Long> {
 
-    @Query("SELECT s FROM Saida s LEFT JOIN FETCH s.fornecedor " +
+    @Query("SELECT s FROM Saida s LEFT JOIN FETCH s.fornecedor JOIN FETCH s.responsavel " +
             "WHERE (:inicio IS NULL OR s.dataSaida >= :inicio) " +
             "AND (:fim IS NULL OR s.dataSaida <= :fim) " +
             "ORDER BY s.dataSaida DESC, s.id DESC")

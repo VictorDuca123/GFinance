@@ -5,6 +5,7 @@ import com.GFinance.backend.dto.RecebimentoResponse;
 import com.GFinance.backend.model.Cliente;
 import com.GFinance.backend.model.Recebimento;
 import com.GFinance.backend.model.Responsavel;
+import com.GFinance.backend.repository.DuplicadoRepository;
 import com.GFinance.backend.repository.RecebimentoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,16 +26,19 @@ public class RecebimentoService {
     private final RecebimentoRepository repository;
     private final ClienteService clienteService;
     private final ResponsavelService responsavelService;
+    private final DuplicadoService duplicados;
 
     public RecebimentoService(RecebimentoRepository repository, ClienteService clienteService,
-                              ResponsavelService responsavelService) {
+                              ResponsavelService responsavelService, DuplicadoService duplicados) {
         this.repository = repository;
         this.clienteService = clienteService;
         this.responsavelService = responsavelService;
+        this.duplicados = duplicados;
     }
 
     @Transactional
     public RecebimentoResponse criar(RecebimentoRequest dados) {
+        LocalDateTime agora = LocalDateTime.now(FUSO).withNano(0);
         Responsavel responsavel = responsavelService.buscarAtivo(dados.responsibleId());
         Cliente cliente = clienteService.buscarEntidade(dados.clientId());
         BigDecimal pendente = Dinheiro.duasCasas(dados.valorPendente());
@@ -52,7 +56,8 @@ public class RecebimentoService {
 
         if (recebido.signum() == 0) {
             return new RecebimentoResponse(null, cliente.getId(), cliente.getNome(), BigDecimal.ZERO.setScale(2),
-                    pendente, dados.date(), dados.additionalInfo(), dados.paymentMethod());
+                    pendente, dados.date(), dados.additionalInfo(), dados.paymentMethod(),
+                    responsavel.getNome(), agora.atZone(FUSO).toOffsetDateTime());
         }
 
         Recebimento recebimento = new Recebimento();
@@ -62,8 +67,10 @@ public class RecebimentoService {
         recebimento.setInformacoesAdicionais(dados.additionalInfo());
         recebimento.setFormaDePagamento(dados.paymentMethod());
         recebimento.setResponsavel(responsavel);
-        recebimento.setDataHoraRegistro(LocalDateTime.now(FUSO));
-        return paraResponse(repository.save(recebimento), pendente);
+        recebimento.setDataHoraRegistro(agora);
+        Recebimento salvo = repository.save(recebimento);
+        duplicados.manterSeConfirmado(dados.duplicateConfirmed(), DuplicadoRepository.ENTRADA, salvo.getId());
+        return paraResponse(salvo, pendente);
     }
 
     @Transactional(readOnly = true)
@@ -88,7 +95,9 @@ public class RecebimentoService {
                 pendenteLancado,
                 r.getDataRecebimento(),
                 r.getInformacoesAdicionais(),
-                r.getFormaDePagamento()
+                r.getFormaDePagamento(),
+                r.getResponsavel().getNome(),
+                r.getDataHoraRegistro().atZone(FUSO).toOffsetDateTime()
         );
     }
 }

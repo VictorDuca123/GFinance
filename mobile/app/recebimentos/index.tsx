@@ -12,7 +12,7 @@ export default function RecebimentosScreen() {
       onRegistrar={() => router.push('/recebimentos/novo' as Href)}
       onAbrirPessoa={(id) => router.push({ pathname: '/clientes/[id]', params: { id: String(id) } })}
       listar={async (periodo) => (await recebimentosApi.listar(periodo)).map((r) => ({
-        id: r.id, pessoaId: r.clienteId, nome: r.clienteNome, valor: r.valor, data: r.data,
+        id: r.id, pessoaId: r.clienteId, nome: r.clienteNome, valor: r.valor, data: r.data, dataHora: r.dataHora,
         detalhe: detalheDaEntrada(r.formaPagamento, r.informacoesAdicionais),
       }))}
     />

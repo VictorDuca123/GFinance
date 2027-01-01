@@ -23,6 +23,7 @@ export const clientesApi = escolher('clientes', real.clientesApi, mock.clientesA
 export const pedidosApi = escolher('clientes', real.pedidosApi, mock.pedidosApi);
 export const fornecedoresApi = escolher('fornecedores', real.fornecedoresApi, mock.fornecedoresApi);
 export const recebimentosApi = escolher('recebimentos', real.recebimentosApi, mock.recebimentosApi);
+export const duplicadosApi = escolher('recebimentos', real.duplicadosApi, mock.duplicadosApi);
 export const saidasApi = escolher('saidas', real.saidasApi, mock.saidasApi);
 export const relatoriosApi = escolher('relatorios', real.relatoriosApi, mock.relatoriosApi);
 export const historicoApi = escolher('historico', real.historicoApi, mock.historicoApi);

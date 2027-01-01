@@ -1,7 +1,8 @@
 import {
-  AcaoHistorico, Atividade, Cliente, EntradaRegistrada, FormaPagamento, Fornecedor, ID, Pedido, OpcoesExclusao, PaginaHistorico, PessoaDados, Recebimento,
+  AcaoHistorico, Atividade, Cliente, Duplicado, EntradaRegistrada, FormaPagamento, Fornecedor, ID, Pedido, OpcoesExclusao, PaginaHistorico, PessoaDados, Recebimento,
   RecebimentoForm, RelatorioMes, RelatorioPeriodo, Responsavel, Saida, SaidaForm, TipoRegistro,
 } from '../types';
+import { detalheDaEntrada } from '../utils/format';
 
 /**
  * ÚNICO lugar que conhece o formato JSON da API. Os nomes abaixo são a PROPOSTA enviada
@@ -24,7 +25,7 @@ export interface FornecedorDTO { id: ID; name: string; otherInfo?: string | null
 export type FormaPagamentoDTO = 'PIX' | 'CASH';
 export interface RecebimentoDTO {
   id: ID; clientId: ID | null; clientName: string; amount: Dinheiro; date: string; additionalInfo?: string | null;
-  paymentMethod?: FormaPagamentoDTO | null;
+  paymentMethod?: FormaPagamentoDTO | null; responsibleName?: string | null; dateTime?: string | null;
 }
 /** GET/POST /api/clients/{id}/orders */
 export interface PedidoDTO { id: ID; clientId: ID; description: string; responsibleName: string; dateTime: string }
@@ -33,6 +34,15 @@ export interface EntradaRegistradaDTO extends Omit<RecebimentoDTO, 'id'> { id: I
 /** supplierId e supplierName: NOVOS (pedido à Pessoa A). description passou a ser opcional. */
 export interface SaidaDTO {
   id: ID; supplierId: ID | null; supplierName: string; description?: string | null; amount: Dinheiro; date: string;
+  responsibleName?: string | null; dateTime?: string | null;
+}
+interface RegistroParecidoDTO {
+  id: ID; date: string; dateTime: string; responsibleName: string; description?: string | null; paymentMethod?: FormaPagamentoDTO | null;
+}
+/** GET /api/duplicates */
+export interface DuplicadoDTO {
+  recordType: 'RECEBIMENTO' | 'SAIDA'; personId: ID; personName: string; amount: Dinheiro;
+  original: RegistroParecidoDTO; repeated: RegistroParecidoDTO;
 }
 export interface AtividadeDTO {
   id: ID; responsibleName: string; action: AcaoHistorico; recordType: TipoRegistro; recordId: ID;
@@ -69,6 +79,9 @@ export const paraFornecedor = (d: FornecedorDTO): Fornecedor => ({
   totalPago: d.totalPaid == null ? 0 : num(d.totalPaid),
 });
 
+const paraForma = (f?: FormaPagamentoDTO | null): FormaPagamento | undefined =>
+  (f === 'PIX' ? 'pix' : f === 'CASH' ? 'dinheiro' : undefined);
+
 export const paraRecebimento = (d: RecebimentoDTO): Recebimento => ({
   id: d.id,
   clienteId: d.clientId,
@@ -76,7 +89,9 @@ export const paraRecebimento = (d: RecebimentoDTO): Recebimento => ({
   valor: num(d.amount),
   data: d.date.slice(0, 10),
   informacoesAdicionais: opt(d.additionalInfo),
-  formaPagamento: d.paymentMethod === 'PIX' ? 'pix' : d.paymentMethod === 'CASH' ? 'dinheiro' : undefined,
+  formaPagamento: paraForma(d.paymentMethod),
+  dataHora: opt(d.dateTime),
+  nomeResponsavel: opt(d.responsibleName),
 });
 
 export const paraPedido = (d: PedidoDTO): Pedido => ({
@@ -103,6 +118,25 @@ export const paraSaida = (d: SaidaDTO): Saida => ({
   descricao: opt(d.description),
   valor: num(d.amount),
   data: d.date.slice(0, 10),
+  dataHora: opt(d.dateTime),
+  nomeResponsavel: opt(d.responsibleName),
+});
+
+const paraRegistroParecido = (d: RegistroParecidoDTO) => ({
+  id: d.id,
+  data: d.date.slice(0, 10),
+  dataHora: d.dateTime,
+  nomeResponsavel: d.responsibleName,
+  detalhe: detalheDaEntrada(paraForma(d.paymentMethod), opt(d.description)),
+});
+
+export const paraDuplicado = (d: DuplicadoDTO): Duplicado => ({
+  tipo: d.recordType,
+  pessoaId: d.personId,
+  pessoaNome: d.personName,
+  valor: num(d.amount),
+  original: paraRegistroParecido(d.original),
+  repetido: paraRegistroParecido(d.repeated),
 });
 
 export const paraAtividade = (d: AtividadeDTO): Atividade => ({
@@ -159,6 +193,7 @@ export const corpoRecebimento = (f: RecebimentoForm, responsavelId: ID) => ({
   additionalInfo: f.informacoesAdicionais || null,
   responsibleId: responsavelId,
   paymentMethod: f.formaPagamento ? FORMA_PARA_API[f.formaPagamento] : null,
+  ...(f.repetidoConfirmado ? { duplicateConfirmed: true } : {}),
 });
 
 export const corpoExclusao = (o: OpcoesExclusao, responsavelId: ID) => ({
@@ -174,6 +209,7 @@ export const corpoSaida = (f: SaidaForm, responsavelId: ID) => ({
   amount: f.valor,
   date: f.data,
   responsibleId: responsavelId,
+  ...(f.repetidoConfirmado ? { duplicateConfirmed: true } : {}),
 });
 
 /*

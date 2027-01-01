@@ -14,7 +14,7 @@ import { clientesApi, pedidosApi, recebimentosApi } from '../../../src/services/
 import { curva, duracao } from '../../../src/theme/motion';
 import { canto, cor, espacamentoTitulo, fonte } from '../../../src/theme/opcaoC';
 import { Cliente, Pedido, Recebimento } from '../../../src/types';
-import { detalheDaEntrada, formatCurrency, formatCurrencyCurto, formatDate, formatDateTime } from '../../../src/utils/format';
+import { comHora, detalheDaEntrada, formatCurrency, formatCurrencyCurto, formatDate, formatDateTime } from '../../../src/utils/format';
 
 const LARGURA_MAXIMA = 720;
 
@@ -162,7 +162,7 @@ function BlocoSaldo({ cliente }: { cliente: Cliente }) {
 
 function LinhaEntrada({ entrada, primeira, onApagar }: { entrada: Recebimento; primeira: boolean; onApagar: () => void }) {
   const detalhe = detalheDaEntrada(entrada.formaPagamento, entrada.informacoesAdicionais);
-  const dia = `${entrada.data.slice(8, 10)}/${entrada.data.slice(5, 7)}`;
+  const dia = comHora(`${entrada.data.slice(8, 10)}/${entrada.data.slice(5, 7)}`, entrada.data, entrada.dataHora);
   return (
     <View style={[styles.linha, !primeira && styles.divisoria]}>
       <View
@@ -173,7 +173,7 @@ function LinhaEntrada({ entrada, primeira, onApagar }: { entrada: Recebimento; p
         <View style={styles.icone}><IconArrowIn size={18} color={cor.musgo} strokeWidth={2.3} /></View>
         <View style={styles.textosLinha}>
           <Text style={styles.tituloLinha}>Pagamento</Text>
-          <Text style={styles.detalheLinha} numberOfLines={1}>{dia}{detalhe ? ` · ${detalhe}` : ''}</Text>
+          <Text style={styles.detalheLinha} numberOfLines={2}>{dia}{detalhe ? ` · ${detalhe}` : ''}</Text>
         </View>
         <Text style={styles.valorLinha}>+ {formatCurrencyCurto(entrada.valor)}</Text>
       </View>

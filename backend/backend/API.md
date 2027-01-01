@@ -264,8 +264,10 @@ Pelo menos um de `amount` e `pendingAmount` precisa ser maior que zero (senão `
 
 **Resposta:**
 ```json
-{ "id": 1, "clientId": 1, "clientName": "Maria Souza", "amount": 60.00, "pendingAdded": 40.00, "date": "2026-11-30", "additionalInfo": "", "paymentMethod": "PIX" }
+{ "id": 1, "clientId": 1, "clientName": "Maria Souza", "amount": 60.00, "pendingAdded": 40.00, "date": "2026-11-30", "additionalInfo": "", "paymentMethod": "PIX",
+  "responsibleName": "Responsável 1", "dateTime": "2026-11-30T14:20:00-03:00" }
 ```
+`dateTime` é quando a entrada foi registrada; `date` é o dia escolhido pela pessoa.
 
 ---
 
@@ -294,8 +296,28 @@ Pelo menos um de `amount` e `pendingAmount` precisa ser maior que zero (senão `
 
 **Resposta:**
 ```json
-{ "id": 1, "supplierId": 1, "supplierName": "Distribuidora X", "description": "Compra de material", "amount": 80.00, "date": "2026-11-30" }
+{ "id": 1, "supplierId": 1, "supplierName": "Distribuidora X", "description": "Compra de material", "amount": 80.00, "date": "2026-11-30",
+  "responsibleName": "Responsável 2", "dateTime": "2026-11-30T14:20:00-03:00" }
 ```
+
+---
+
+## Possíveis repetidos
+
+Mesma pessoa, mesmo valor e datas com até 1 dia de diferença. Só avisa: o servidor continua aceitando os dois.
+
+| Método | Endereço | O que faz |
+|---|---|---|
+| GET | `/api/duplicates` | lista os registrados nos últimos 30 dias que ninguém conferiu, mais recentes primeiro |
+| POST | `/api/duplicates/keep` | mantém os dois e não avisa mais (`204`). Corpo: `{ "recordType": "RECEBIMENTO", "recordId": 2 }` |
+
+```json
+[{ "recordType": "RECEBIMENTO", "personId": 1, "personName": "Maria Souza", "amount": 60.00,
+   "original": { "id": 1, "date": "2026-11-29", "dateTime": "2026-11-29T14:20:00-03:00", "responsibleName": "Responsável 1", "description": null, "paymentMethod": "PIX" },
+   "repeated": { "id": 2, "date": "2026-11-30", "dateTime": "2026-11-30T09:05:00-03:00", "responsibleName": "Responsável 2", "description": null, "paymentMethod": "PIX" } }]
+```
+- `recordType`: `RECEBIMENTO` ou `SAIDA`. Para apagar o repetido, use a rota de apagar com `repeated.id`.
+- `POST /api/receipts` e `/api/outflows` aceitam `duplicateConfirmed: true` (opcional): a pessoa já viu o aviso antes de salvar, então o registro não entra nesta lista.
 
 ---
 

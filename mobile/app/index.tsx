@@ -4,6 +4,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AvisoDesatualizado } from '../src/components/EstadosLista';
+import { DuplicadosNoInicio } from '../src/components/DuplicadosNoInicio';
 import { IconArrowIn, IconArrowOut, IconProps } from '../src/components/icons';
 import { MenuSuperior } from '../src/components/MenuSuperior';
 import { useEstiloEscala, usePressMotion } from '../src/hooks/usePressMotion';
@@ -11,14 +12,15 @@ import { useNumeroRolando } from '../src/hooks/useNumeroRolando';
 import { useBarraDeStatusEscura } from '../src/hooks/useBarraDeStatusEscura';
 import { useReduceMotion } from '../src/hooks/useReduceMotion';
 import { useScreenData } from '../src/hooks/useScreenData';
-import { clientesApi, recebimentosApi, relatoriosApi, saidasApi } from '../src/services/api';
+import { clientesApi, duplicadosApi, recebimentosApi, relatoriosApi, saidasApi } from '../src/services/api';
 import { canto, cor, espacamentoTitulo, fonte, movimento, tamanho } from '../src/theme/opcaoC';
 import { cascata, duracao, mola } from '../src/theme/motion';
 import { RelatorioMes, RelatorioPeriodo } from '../src/types';
-import { formatCurrencyCurto, todayISO } from '../src/utils/format';
+import { comHora, formatCurrencyCurto, formatDate, todayISO } from '../src/utils/format';
 
 /*
  * Início (novo visual, "blocos expressivos"): o mês em 2 segundos, sem ler.
+ * - Aviso de possível repetido, acima de tudo, com Manter e Excluir (só quando existe um).
  * - Título: quanto o mês rendeu (entrou - saiu), comparado com o mês anterior; o valor "rola" do zero ao abrir.
  * - Grade 2x2: Entrou (abre as entradas), Saiu (abre Pagamentos), A receber (abre Clientes) e Relatórios.
  * - Últimos registros do mês (entradas e saídas).
@@ -34,7 +36,7 @@ const LARGURA_MAXIMA = 720;
 const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const nomeDoMes = (aaaamm: string) => MESES[Number(aaaamm.slice(5, 7)) - 1] ?? '';
 
-interface Registro { chave: string; tipo: 'entrada' | 'saida'; nome: string; valor: number; data: string; id: number }
+interface Registro { chave: string; tipo: 'entrada' | 'saida'; nome: string; valor: number; data: string; dataHora?: string; id: number }
 
 export default function InicioScreen() {
   const router = useRouter();
@@ -49,20 +51,21 @@ export default function InicioScreen() {
   const { inicio: inicioAnterior, fim: fimAnterior } = mesmoPeriodoDoMesAnterior(hoje);
 
   const { data, atualizando, error, reload } = useScreenData(async () => {
-    const [meses, clientes, entradas, saidas, parcialAnterior] = await Promise.all([
+    const [meses, clientes, entradas, saidas, parcialAnterior, duplicados] = await Promise.all([
       relatoriosApi.mensal(6),
       clientesApi.listar().catch(() => null),
       recebimentosApi.listar({ dataInicio: inicioDoMes, dataFim: hoje }).catch(() => []),
       saidasApi.listar({ dataInicio: inicioDoMes, dataFim: hoje }).catch(() => []),
       relatoriosApi.periodo(inicioAnterior, fimAnterior).catch(() => null),
+      duplicadosApi.listar().catch(() => []),
     ]);
     const registros: Registro[] = [
-      ...entradas.map((r) => ({ chave: `e${r.id}`, tipo: 'entrada' as const, nome: r.clienteNome, valor: r.valor, data: r.data, id: r.id })),
+      ...entradas.map((r) => ({ chave: `e${r.id}`, tipo: 'entrada' as const, nome: r.clienteNome, valor: r.valor, data: r.data, dataHora: r.dataHora, id: r.id })),
       ...saidas.map((s) => ({
-        chave: `s${s.id}`, tipo: 'saida' as const, nome: s.fornecedorNome || s.descricao || 'Saída', valor: s.valor, data: s.data, id: s.id,
+        chave: `s${s.id}`, tipo: 'saida' as const, nome: s.fornecedorNome || s.descricao || 'Saída', valor: s.valor, data: s.data, dataHora: s.dataHora, id: s.id,
       })),
     ].sort((a, b) => (a.data === b.data ? b.id - a.id : b.data.localeCompare(a.data))).slice(0, ULTIMOS_REGISTROS);
-    return { meses, clientes, registros, parcialAnterior };
+    return { meses, clientes, registros, parcialAnterior, duplicados };
   }, [inicioDoMes, hoje, inicioAnterior, fimAnterior]);
 
   const atual: RelatorioMes | undefined = data?.meses[data.meses.length - 1];
@@ -86,6 +89,8 @@ export default function InicioScreen() {
             <Text style={styles.marca} accessibilityRole="header">GFinance</Text>
             <MenuSuperior />
           </View>
+
+          <DuplicadosNoInicio duplicados={data?.duplicados ?? []} />
 
           <Animated.Text entering={reduzir ? undefined : FadeInUp.duration(duracao.media)} style={styles.data}>{dataPorExtenso(hoje)}</Animated.Text>
 
@@ -284,20 +289,24 @@ function UltimosRegistros({ registros, onRegistrar }: { registros: Registro[] | 
         </View>
       ) : registros.map((r, i) => {
         const entrada = r.tipo === 'entrada';
+        const quando = comHora(r.data === todayISO() ? 'Hoje' : formatDate(r.data).slice(0, 5), r.data, r.dataHora);
         const valor = `${entrada ? '+' : '−'} ${formatCurrencyCurto(r.valor)}`;
         return (
           <View
             key={r.chave}
             style={[styles.linhaRegistro, i > 0 && styles.divisoria]}
             accessible
-            accessibilityLabel={`${entrada ? 'Entrada' : 'Saída'}: ${r.nome}, ${valor}`}
+            accessibilityLabel={`${entrada ? 'Entrada' : 'Saída'}: ${r.nome}, ${valor}, ${quando}`}
           >
             <View style={[styles.iconeRegistro, { backgroundColor: entrada ? cor.entrouFundo : cor.saiuFundo }]}>
               {entrada
                 ? <IconArrowIn size={16} color={cor.entrouTexto} strokeWidth={2.3} />
                 : <IconArrowOut size={16} color={cor.negativo} strokeWidth={2.3} />}
             </View>
-            <Text style={styles.nomeRegistro} numberOfLines={1}>{r.nome}</Text>
+            <View style={styles.textosRegistro}>
+              <Text style={styles.nomeRegistro} numberOfLines={1}>{r.nome}</Text>
+              <Text style={styles.quandoRegistro} numberOfLines={2}>{quando}</Text>
+            </View>
             <Text style={[styles.valorRegistro, { color: entrada ? cor.destaque : cor.negativo }]}>{valor}</Text>
           </View>
         );
@@ -361,6 +370,8 @@ const styles = StyleSheet.create({
   linhaRegistro: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   divisoria: { borderTopWidth: 1, borderTopColor: cor.divisoria },
   iconeRegistro: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  nomeRegistro: { flex: 1, fontFamily: fonte.textoSemi, fontSize: 16, color: cor.musgo },
+  textosRegistro: { flex: 1, gap: 2, paddingVertical: 8 },
+  quandoRegistro: { fontFamily: fonte.texto, fontSize: 14, color: cor.textoSecundario },
+  nomeRegistro: { fontFamily: fonte.textoSemi, fontSize: 16, color: cor.musgo },
   valorRegistro: { fontFamily: fonte.textoForte, fontSize: 16, fontVariant: ['tabular-nums'] },
 });

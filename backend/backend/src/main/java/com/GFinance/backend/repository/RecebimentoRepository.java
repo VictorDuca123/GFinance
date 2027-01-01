@@ -12,7 +12,7 @@ import java.util.List;
 
 public interface RecebimentoRepository extends JpaRepository<Recebimento, Long> {
 
-    @Query("SELECT r FROM Recebimento r LEFT JOIN FETCH r.cliente " +
+    @Query("SELECT r FROM Recebimento r LEFT JOIN FETCH r.cliente JOIN FETCH r.responsavel " +
             "WHERE (:clienteId IS NULL OR r.cliente.id = :clienteId) " +
             "AND (:inicio IS NULL OR r.dataRecebimento >= :inicio) " +
             "AND (:fim IS NULL OR r.dataRecebimento <= :fim) " +

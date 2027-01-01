@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
-import { useAvisoDuplicado } from '../../src/components/AvisoDuplicado';
+import { periodoDeDuplicado, useAvisoDuplicado } from '../../src/components/AvisoDuplicado';
 import { useVoltar } from '../../src/components/BackButton';
 import { FornecedorPicker } from '../../src/components/FornecedorPicker';
 import { CampoData } from '../../src/components/MiniCalendario';
@@ -126,9 +126,9 @@ function NovaSaidaScreen() {
     if (!podeSalvar || !fornecedor || valor === null || !data) return;
 
     const seguir = await duplicado.conferir(async () => (
-      await saidasApi.listar({ dataInicio: data, dataFim: data }))
+      await saidasApi.listar(periodoDeDuplicado(data)))
       .filter((s) => s.fornecedorId === fornecedor.id && Math.round(s.valor * 100) === Math.round(valor * 100))
-      .map((s) => ({ id: s.id, nome: s.fornecedorNome, valor: s.valor, data: s.data, detalhe: s.descricao })));
+      .map((s) => ({ id: s.id, nome: s.fornecedorNome, valor: s.valor, data: s.data, dataHora: s.dataHora, detalhe: s.descricao })));
     if (!seguir) return;
 
     setIdentificando(true);
@@ -143,7 +143,7 @@ function NovaSaidaScreen() {
     const chave = idempotencia.chavePara(JSON.stringify([fornecedor.id, valor, data]));
     try {
       const salvo = await saidasApi.criar(
-        { fornecedorId: fornecedor.id, descricao: '', valor: pedido.valor, data: pedido.data },
+        { fornecedorId: fornecedor.id, descricao: '', valor: pedido.valor, data: pedido.data, repetidoConfirmado: seguir.confirmado },
         responsavel.id,
         chave,
       );

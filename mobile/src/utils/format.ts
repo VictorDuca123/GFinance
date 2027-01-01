@@ -16,6 +16,18 @@ export function formatDateTime(iso: string): string {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/**
+ * Junta a hora em que o registro foi feito ao dia dele: "Hoje às 14:20". Se foi anotado em outro dia, diz qual:
+ * "30/12 · anotado 31/12 às 09:05". Sem a hora (servidor antigo), fica só o dia.
+ */
+export function comHora(dia: string, dataISO: string, dataHora?: string): string {
+  const d = new Date(dataHora ?? '');
+  if (Number.isNaN(d.getTime())) return dia;
+  const hora = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const anotado = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return anotado === dataISO.slice(0, 10) ? `${dia} às ${hora}` : `${dia} · anotado ${pad(d.getDate())}/${pad(d.getMonth() + 1)} às ${hora}`;
+}
+
 const FUSO = 'America/Sao_Paulo';
 
 /**
