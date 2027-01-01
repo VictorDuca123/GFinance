@@ -128,10 +128,8 @@ function excluirDoMock(
   registrar('EXCLUSAO', tipo, id, responsavel);
 }
 
-/** Imita o backend: apaga uma única entrada ou saída, com a senha de exclusão. */
-function excluirLancamento(tipo: 'RECEBIMENTO' | 'SAIDA', id: ID, senha: string, responsavelId: ID) {
-  if (!senha) throw erroDeCampo('password', 'Informe a senha de exclusão.');
-  if (senha !== SENHA_DE_EXCLUSAO) throw erroDeCampo('password', 'Senha de exclusão incorreta.');
+/** Imita o backend: apaga uma única entrada ou saída (sem senha). */
+function excluirLancamento(tipo: 'RECEBIMENTO' | 'SAIDA', id: ID, responsavelId: ID) {
   const responsavel = exigirResponsavel(responsavelId);
   const lista: { id: ID }[] = tipo === 'RECEBIMENTO' ? recebimentos : saidas;
   const i = lista.findIndex((x) => x.id === id);
@@ -367,9 +365,9 @@ export const recebimentosApi = {
     respostasEntrada.set(chave, resposta);
     return resposta;
   },
-  async excluir(id: ID, senha: string, responsavelId: ID): Promise<void> {
+  async excluir(id: ID, responsavelId: ID): Promise<void> {
     await simularRede();
-    excluirLancamento('RECEBIMENTO', id, senha, responsavelId);
+    excluirLancamento('RECEBIMENTO', id, responsavelId);
   },
 };
 
@@ -421,9 +419,9 @@ export const saidasApi = {
     registrar('INCLUSAO', 'SAIDA', s.id, responsavel, fornecedor.nome, s.valor);
     return paraSaida(s);
   },
-  async excluir(id: ID, senha: string, responsavelId: ID): Promise<void> {
+  async excluir(id: ID, responsavelId: ID): Promise<void> {
     await simularRede();
-    excluirLancamento('SAIDA', id, senha, responsavelId);
+    excluirLancamento('SAIDA', id, responsavelId);
   },
 };
 

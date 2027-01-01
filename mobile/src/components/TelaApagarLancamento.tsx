@@ -1,25 +1,22 @@
 import { Stack } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useState } from 'react';
-import { AccessibilityInfo, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBarraDeStatusEscura } from '../hooks/useBarraDeStatusEscura';
 import { useResponsavelDaOperacao } from '../hooks/useResponsavelDaOperacao';
-import { CAMPOS_EXCLUSAO, errosDoFormulario } from '../services/contrato';
-import { errosDeCampo } from '../services/http';
 import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
 import { Responsavel } from '../types';
 import { formatCurrency, formatDate } from '../utils/format';
 import { useVoltar } from './BackButton';
 import { EstadoErro, Esqueleto } from './EstadosLista';
-import { FormField } from './FormField';
 import { IconArrowIn, IconArrowOut } from './icons';
 import { BotaoPrincipal, BotaoVoltar } from './PecasOpcaoC';
 import { FaseEnvio, SaveConfirmation } from './SaveConfirmation';
 
 /*
  * Apagar uma entrada ou uma saída. Só se chega aqui pela lixeira na tela do cliente ou do fornecedor.
- * Mostra o registro e o que muda, pede a senha de exclusão e pergunta quem está fazendo.
+ * Mostra o registro e o que muda, pergunta se a pessoa tem certeza e depois quem está fazendo. Não pede senha.
  */
 
 export interface Lancamento { nome: string; valor: number; data: string; detalhe?: string }
@@ -28,10 +25,10 @@ interface Envio { fase: FaseEnvio; responsavel: Responsavel; erro?: string }
 
 const TEXTOS = {
   entrada: {
-    titulo: 'Apagar entrada', ok: 'Entrada apagada', Icone: IconArrowIn, fundo: cor.entrouFundo, tinta: cor.entrouTexto,
+    titulo: 'Apagar entrada', pergunta: 'Tem certeza que quer apagar esta entrada?', ok: 'Entrada apagada', Icone: IconArrowIn, fundo: cor.entrouFundo, tinta: cor.entrouTexto,
   },
   saida: {
-    titulo: 'Apagar saída', ok: 'Saída apagada', Icone: IconArrowOut, fundo: cor.saiuFundo, tinta: cor.saiuTexto,
+    titulo: 'Apagar saída', pergunta: 'Tem certeza que quer apagar esta saída?', ok: 'Saída apagada', Icone: IconArrowOut, fundo: cor.saiuFundo, tinta: cor.saiuTexto,
   },
 } as const;
 
@@ -44,40 +41,31 @@ export function TelaApagarLancamento({ tipo, lancamento, efeito, carregando, err
   carregando: boolean;
   erro?: string | null;
   onTentarDeNovo: () => void;
-  apagar: (senha: string, responsavelId: number) => Promise<void>;
+  apagar: (responsavelId: number) => Promise<void>;
 }) {
   const t = TEXTOS[tipo];
   const voltar = useVoltar();
   const insets = useSafeAreaInsets();
   useBarraDeStatusEscura();
   const { consumirResponsavel } = useResponsavelDaOperacao(t.titulo);
-  const [senha, setSenha] = useState('');
-  const [erroSenha, setErroSenha] = useState<string | null>(null);
   const [identificando, setIdentificando] = useState(false);
   const [envio, setEnvio] = useState<Envio | null>(null);
 
   async function confirmar() {
-    if (!senha || !lancamento || identificando || envio) return;
+    if (!lancamento || identificando || envio) return;
     setIdentificando(true);
     const responsavel = await consumirResponsavel();
     setIdentificando(false);
     if (!responsavel) return; // cancelou: nada foi enviado
     setEnvio({ fase: 'enviando', responsavel });
     try {
-      await apagar(senha, responsavel.id);
-      setSenha('');
+      await apagar(responsavel.id);
       setEnvio({ fase: 'ok', responsavel });
       AccessibilityInfo.announceForAccessibility(t.ok);
     } catch (e) {
-      const porCampo = errosDoFormulario(errosDeCampo(e), CAMPOS_EXCLUSAO);
-      if (porCampo.senha) {
-        setErroSenha(porCampo.senha);
-        setSenha('');
-      }
       setEnvio({
         fase: 'erro', responsavel,
-        erro: porCampo.senha ? `${porCampo.senha} Nada foi apagado.`
-          : e instanceof Error ? e.message : 'Não foi possível apagar. Confira a lista antes de tentar de novo.',
+        erro: e instanceof Error ? e.message : 'Não foi possível apagar. Confira a lista antes de tentar de novo.',
       });
     }
   }
@@ -86,15 +74,14 @@ export function TelaApagarLancamento({ tipo, lancamento, efeito, carregando, err
   usePreventRemove(envio?.fase === 'enviando', () => undefined);
 
   return (
-    <KeyboardAvoidingView style={styles.tela} behavior="padding">
+    <View style={styles.tela}>
       <Stack.Screen options={{ headerShown: false, title: t.titulo }} />
       <ScrollView
         contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}
-        keyboardShouldPersistTaps="handled"
         importantForAccessibility={envio ? 'no-hide-descendants' : 'auto'}
       >
         <View style={styles.topo}><BotaoVoltar /></View>
-        <Text style={styles.titulo} accessibilityRole="header">{t.titulo}</Text>
+        <Text style={styles.titulo} accessibilityRole="header">{t.pergunta}</Text>
 
         {!lancamento ? (
           carregando ? <Esqueleto linhas={2} altura={120} />
@@ -118,30 +105,14 @@ export function TelaApagarLancamento({ tipo, lancamento, efeito, carregando, err
               <Text style={styles.aviso}>Não pode ser desfeito</Text>
               {!!efeito && <Text style={styles.texto}>{efeito}</Text>}
               <Text style={styles.texto}>O valor sai dos relatórios. No Histórico fica anotado quem apagou.</Text>
-              <View style={styles.campo}>
-                <FormField
-                  label="Senha de exclusão"
-                  value={senha}
-                  onChangeText={(v) => { setSenha(v); setErroSenha(null); }}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="off"
-                  textContentType="none"
-                  maxLength={200}
-                  error={erroSenha}
-                  onSubmitEditing={confirmar}
-                />
-              </View>
             </View>
 
             <View style={styles.botoes}>
               <BotaoPrincipal
-                rotulo={t.titulo} fundo={cor.negativo} onPress={confirmar} desabilitado={!senha} carregando={identificando}
-                dica={senha ? 'Pergunta quem está fazendo e depois apaga' : 'Digite a senha de exclusão'}
+                rotulo="Sim, apagar" fundo={cor.negativo} onPress={confirmar} carregando={identificando}
+                dica="Pergunta quem está fazendo e depois apaga"
               />
               <BotaoPrincipal rotulo="Cancelar" onPress={voltar} secundario />
-              {!senha && <Text style={styles.motivo}>Para apagar, digite a senha de exclusão.</Text>}
             </View>
           </>
         )}
@@ -163,7 +134,7 @@ export function TelaApagarLancamento({ tipo, lancamento, efeito, carregando, err
           onVoltar={() => setEnvio(null)}
         />
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -180,7 +151,5 @@ const styles = StyleSheet.create({
   cartao: { backgroundColor: cor.superficie, borderRadius: canto.bloco, padding: 20, gap: 8 },
   aviso: { fontFamily: fonte.textoForte, fontSize: 17, color: cor.negativo },
   texto: { fontFamily: fonte.texto, fontSize: 16, lineHeight: 23, color: cor.musgo },
-  campo: { paddingTop: 10 },
   botoes: { gap: 10, paddingTop: 4 },
-  motivo: { fontFamily: fonte.textoMedio, fontSize: 15, color: cor.textoSecundario, textAlign: 'center' },
 });

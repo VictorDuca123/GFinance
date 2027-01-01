@@ -145,8 +145,8 @@ export const recebimentosApi = {
       '/api/receipts', corpoRecebimento(f, responsavelId), { cabecalhos: { 'Idempotency-Key': chave } },
     ));
   },
-  async excluir(id: ID, senha: string, responsavelId: ID): Promise<void> {
-    await http.post<void>(`/api/receipts/${id}/delete`, { password: senha, responsibleId: responsavelId });
+  async excluir(id: ID, responsavelId: ID): Promise<void> {
+    await http.post<void>(`/api/receipts/${id}/delete`, { responsibleId: responsavelId });
   },
 };
 
@@ -161,8 +161,8 @@ export const saidasApi = {
       '/api/outflows', corpoSaida(f, responsavelId), { cabecalhos: { 'Idempotency-Key': chave } },
     ));
   },
-  async excluir(id: ID, senha: string, responsavelId: ID): Promise<void> {
-    await http.post<void>(`/api/outflows/${id}/delete`, { password: senha, responsibleId: responsavelId });
+  async excluir(id: ID, responsavelId: ID): Promise<void> {
+    await http.post<void>(`/api/outflows/${id}/delete`, { responsibleId: responsavelId });
   },
 };
 

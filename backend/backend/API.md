@@ -227,9 +227,9 @@ Lista do mais novo para o mais antigo. Responde 404 se o cliente não existe.
 
 ### Apagar uma entrada ou saída
 
-`POST /api/receipts/{id}/delete` e `POST /api/outflows/{id}/delete`, com `{ "password": "••••••", "responsibleId": 1 }`.
+`POST /api/receipts/{id}/delete` e `POST /api/outflows/{id}/delete`, com `{ "responsibleId": 1 }`.
 
-- Mesma senha de exclusão (e o mesmo bloqueio por erros) dos cadastros.
+- Não pede senha: o app pergunta se a pessoa tem certeza. A senha de exclusão vale só para cadastros.
 - O valor sai dos relatórios. Apagar uma entrada faz o valor dela voltar para o que o cliente deve, até o total combinado.
 - Fica no histórico com `action: "EXCLUSAO"`. Se já não existe: `404`.
 

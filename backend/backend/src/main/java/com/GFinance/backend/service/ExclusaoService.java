@@ -18,12 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Exclusão de clientes, fornecedores e lançamentos avulsos (uma entrada ou uma saída), sempre com a senha de exclusão.
+ * Exclusão de clientes e fornecedores, sempre com a senha de exclusão.
  * <ul>
  *   <li>Sem marcar nada: só o cadastro sai. As entradas/saídas continuam nos relatórios, sem dono.</li>
  *   <li>{@code deleteReports}: as entradas/saídas dele também saem, e os valores somem dos relatórios.</li>
  *   <li>{@code deleteRecords}: as linhas dele (e das entradas/saídas dele) saem do histórico.</li>
  * </ul>
+ * Apagar um lançamento avulso (uma entrada ou uma saída) não pede senha.
  * A própria exclusão sempre fica registrada no histórico.
  */
 @Service
@@ -108,9 +109,8 @@ public class ExclusaoService {
     }
 
     /** Apaga uma entrada. O valor sai dos relatórios e volta a contar no que falta o cliente pagar. */
-    @Transactional(noRollbackFor = SenhaDeExclusaoInvalidaException.class)
+    @Transactional
     public void excluirEntrada(Long id, ExclusaoDeLancamentoRequest pedido) {
-        senha.conferir(pedido.password());
         Responsavel responsavel = responsavelService.buscarAtivo(pedido.responsibleId());
         if (recebimentoRepository.excluirPorId(id) == 0) {
             throw new RegistroNaoEncontradoException("Esta entrada não existe mais. Ela pode já ter sido apagada.");
@@ -120,9 +120,8 @@ public class ExclusaoService {
     }
 
     /** Apaga uma saída. O valor sai dos relatórios e do total pago ao fornecedor. */
-    @Transactional(noRollbackFor = SenhaDeExclusaoInvalidaException.class)
+    @Transactional
     public void excluirSaida(Long id, ExclusaoDeLancamentoRequest pedido) {
-        senha.conferir(pedido.password());
         Responsavel responsavel = responsavelService.buscarAtivo(pedido.responsibleId());
         if (saidaRepository.excluirPorId(id) == 0) {
             throw new RegistroNaoEncontradoException("Esta saída não existe mais. Ela pode já ter sido apagada.");

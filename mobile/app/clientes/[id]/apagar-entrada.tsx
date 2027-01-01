@@ -27,7 +27,7 @@ export default function ApagarEntradaScreen() {
       carregando={loading && !data}
       erro={error}
       onTentarDeNovo={reload}
-      apagar={(senha, responsavelId) => recebimentosApi.excluir(Number(entradaId), senha, responsavelId)}
+      apagar={(responsavelId) => recebimentosApi.excluir(Number(entradaId), responsavelId)}
     />
   );
 }
