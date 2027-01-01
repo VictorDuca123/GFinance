@@ -3,7 +3,7 @@ import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import { AbasValor } from '../../src/components/AbasValor';
-import { useAvisoDuplicado } from '../../src/components/AvisoDuplicado';
+import { periodoDeDuplicado, useAvisoDuplicado } from '../../src/components/AvisoDuplicado';
 import { useVoltar } from '../../src/components/BackButton';
 import { IconCash, IconPix } from '../../src/components/icons';
 import { CampoData, ontemISO } from '../../src/components/MiniCalendario';
@@ -195,7 +195,7 @@ function ValorDaEntradaScreen() {
     // Só pendente não vira registro na lista de entradas: não há com o que comparar.
     if (valor > 0) {
       const seguir = await duplicado.conferir(async () => (
-        await recebimentosApi.listar({ clienteId: cliente.id, dataInicio: data, dataFim: data }))
+        await recebimentosApi.listar({ clienteId: cliente.id, ...periodoDeDuplicado(data) }))
         .filter((r) => arred(r.valor) === valor)
         .map((r) => ({ id: r.id, nome: r.clienteNome, valor: r.valor, data: r.data, detalhe: detalheDaEntrada(r.formaPagamento, r.informacoesAdicionais) })));
       if (!seguir) return;

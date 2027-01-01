@@ -1,49 +1,50 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { canto, cor, espacamentoTitulo, fonte } from '../theme/opcaoC';
-import { formatCurrency, formatDate, todayISO } from '../utils/format';
+import { addDaysISO, formatCurrency, formatDate, todayISO } from '../utils/format';
 import { vibrar } from '../utils/vibrar';
 import { FolhaInferior } from './FolhaInferior';
-import { IconWarning, IconWifiOff } from './icons';
+import { IconWarning } from './icons';
 import { BotaoPrincipal } from './PecasOpcaoC';
 
 /*
  * Aviso de registro repetido, como nos apps de banco: antes de salvar, confere se já existe um registro com a
- * mesma pessoa, o mesmo valor e a mesma data. Quem decide é a pessoa; o servidor continua aceitando os dois.
+ * mesma pessoa e o mesmo valor, com até 1 dia de diferença. Só aparece quando existe um registro assim.
+ * Quem decide é a pessoa; o servidor continua aceitando os dois.
  */
+
+/** Período em que um registro igual conta como repetido: do dia anterior ao dia seguinte da data escolhida. */
+export const periodoDeDuplicado = (data: string) => ({ dataInicio: addDaysISO(data, -1), dataFim: addDaysISO(data, 1) });
 
 export interface RegistroIgual { id: number; nome: string; valor: number; data: string; detalhe?: string }
 
 const TEXTOS = {
   entrada: {
-    pergunta: 'Esta entrada é repetida?',
-    um: 'Já existe uma entrada com o mesmo cliente, valor e data:',
-    varios: (n: number) => `Já existem ${n} entradas com o mesmo cliente, valor e data:`,
-    semConferir: 'Não deu para ver se esta entrada já foi registrada.',
+    um: 'Já existe uma entrada deste cliente com o mesmo valor. Tem certeza que quer salvar outra?',
+    varios: (n: number) => `Já existem ${n} entradas deste cliente com o mesmo valor. Tem certeza que quer salvar outra?`,
     fundo: cor.entrouFundo, texto: cor.entrouTexto,
   },
   saida: {
-    pergunta: 'Esta saída é repetida?',
-    um: 'Já existe uma saída com o mesmo fornecedor, valor e data:',
-    varios: (n: number) => `Já existem ${n} saídas com o mesmo fornecedor, valor e data:`,
-    semConferir: 'Não deu para ver se esta saída já foi registrada.',
+    um: 'Já existe uma saída deste fornecedor com o mesmo valor. Tem certeza que quer salvar outra?',
+    varios: (n: number) => `Já existem ${n} saídas deste fornecedor com o mesmo valor. Tem certeza que quer salvar outra?`,
     fundo: cor.saiuFundo, texto: cor.saiuTexto,
   },
 } as const;
 
+const TITULO = 'Isso já foi feito';
 const MAXIMO_NA_FOLHA = 3;
 /** Espera a folha sair antes de abrir a janela dos nomes: o iPhone não abre uma janela enquanto outra fecha. */
 const ESPERA_FECHAR_MS = 350;
 
 /**
  * `conferir` devolve true para seguir com a gravação e false se a pessoa preferiu voltar.
- * `buscar` traz os registros iguais; se a consulta falhar, a pessoa também é avisada e decide.
+ * `buscar` traz os registros iguais; se a consulta falhar, segue sem aviso.
  */
 export function useAvisoDuplicado(tipo: keyof typeof TEXTOS) {
   const [conferindo, setConferindo] = useState(false);
   const [visivel, setVisivel] = useState(false);
-  /** null = não foi possível conferir. Continua preenchido enquanto a folha sai da tela. */
-  const [iguais, setIguais] = useState<RegistroIgual[] | null>([]);
+  /** Continua preenchido enquanto a folha sai da tela. */
+  const [iguais, setIguais] = useState<RegistroIgual[]>([]);
   const resolver = useRef<((seguir: boolean) => void) | null>(null);
   const montado = useRef(true);
   useEffect(() => {
@@ -57,10 +58,10 @@ export function useAvisoDuplicado(tipo: keyof typeof TEXTOS) {
 
   async function conferir(buscar: () => Promise<RegistroIgual[]>): Promise<boolean> {
     setConferindo(true);
-    const achados = await buscar().catch(() => null);
+    const achados = await buscar().catch((): RegistroIgual[] => []);
     if (!montado.current) return false;
     setConferindo(false);
-    if (achados?.length === 0) return true;
+    if (achados.length === 0) return true;
     setIguais(achados);
     setVisivel(true);
     vibrar.erro();
@@ -81,22 +82,20 @@ export function useAvisoDuplicado(tipo: keyof typeof TEXTOS) {
 }
 
 function FolhaDuplicado({ tipo, visivel, iguais, onResponder }: {
-  tipo: keyof typeof TEXTOS; visivel: boolean; iguais: RegistroIgual[] | null; onResponder: (seguir: boolean) => void;
+  tipo: keyof typeof TEXTOS; visivel: boolean; iguais: RegistroIgual[]; onResponder: (seguir: boolean) => void;
 }) {
   const t = TEXTOS[tipo];
-  const titulo = iguais ? t.pergunta : 'Não foi possível conferir';
-  const Icone = iguais ? IconWarning : IconWifiOff;
-  const restantes = (iguais?.length ?? 0) - MAXIMO_NA_FOLHA;
+  const restantes = iguais.length - MAXIMO_NA_FOLHA;
   return (
-    <FolhaInferior visivel={visivel} onFechar={() => onResponder(false)} rotulo={titulo}>
+    <FolhaInferior visivel={visivel} onFechar={() => onResponder(false)} rotulo={TITULO}>
       <View style={styles.topo} accessibilityRole="alert">
-        <View style={styles.icone}><Icone size={30} color={cor.receberTexto} strokeWidth={2.1} /></View>
-        <Text style={styles.titulo} accessibilityRole="header">{titulo}</Text>
+        <View style={styles.icone}><IconWarning size={30} color={cor.receberTexto} strokeWidth={2.1} /></View>
+        <Text style={styles.titulo} accessibilityRole="header">{TITULO}</Text>
         <Text style={styles.texto}>
-          {!iguais ? `${t.semConferir} Você pode voltar e tentar de novo.` : iguais.length === 1 ? t.um : t.varios(iguais.length)}
+          {iguais.length === 1 ? t.um : t.varios(iguais.length)}
         </Text>
       </View>
-      {!!iguais?.length && (
+      {iguais.length > 0 && (
         <View style={styles.lista}>
           {iguais.slice(0, MAXIMO_NA_FOLHA).map((r) => (
             <View
@@ -118,8 +117,8 @@ function FolhaDuplicado({ tipo, visivel, iguais, onResponder }: {
         </View>
       )}
       <View style={styles.botoes}>
-        <BotaoPrincipal rotulo="Voltar sem salvar" onPress={() => onResponder(false)} dica="Nada é gravado e o que você digitou continua na tela" />
-        <BotaoPrincipal rotulo="Salvar mesmo assim" onPress={() => onResponder(true)} secundario fundo={cor.tecla} dica="Pergunta quem está fazendo e grava" />
+        <BotaoPrincipal rotulo="Não, voltar" onPress={() => onResponder(false)} dica="Nada é gravado e o que você digitou continua na tela" />
+        <BotaoPrincipal rotulo="Sim, salvar outra" onPress={() => onResponder(true)} secundario fundo={cor.tecla} dica="Pergunta quem está fazendo e grava" />
       </View>
     </FolhaInferior>
   );
