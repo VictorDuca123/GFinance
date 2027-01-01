@@ -5,7 +5,7 @@ import {
 import {
   ClienteRegistro, criarDadosDemo, FornecedorRegistro, RecebimentoRegistro, RESPONSAVEIS_DEMO, SaidaRegistro,
 } from './dadosDemo';
-import { addDaysISO, detalheDaEntrada } from '../utils/format';
+import { detalheDaEntrada } from '../utils/format';
 import { ApiError, MSG_BLOQUEADO, MSG_CREDENCIAIS, MSG_SESSAO_EXPIRADA } from './http';
 import { avisarSessaoExpirada } from './sessao';
 
@@ -436,12 +436,13 @@ export const saidasApi = {
   },
 };
 
-/** Imita o servidor: mesma pessoa, mesmo valor e até 1 dia de diferença, nos registros dos últimos 30 dias. */
+/** Imita o servidor: mesma pessoa, mesmo valor e mesma data ou registrados com menos de 24 horas entre eles, nos registros dos últimos 30 dias. */
 function acharDuplicados(
   tipo: Duplicado['tipo'],
   lista: { id: ID; pessoaId: ID | null; pessoaNome: string; valor: number; data: string; dataHora?: string; nomeResponsavel?: string; detalhe?: string }[],
 ): Duplicado[] {
-  const desde = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const UM_DIA_MS = 24 * 60 * 60 * 1000;
+  const desde = Date.now() - 30 * UM_DIA_MS;
   const parecido = (r: (typeof lista)[number]) => ({
     id: r.id, data: r.data, dataHora: r.dataHora ?? '', nomeResponsavel: r.nomeResponsavel ?? '', detalhe: r.detalhe,
   });
@@ -449,7 +450,7 @@ function acharDuplicados(
     if (n.pessoaId === null || mantidos.has(`${tipo}:${n.id}`) || new Date(n.dataHora ?? 0).getTime() < desde) return [];
     const original = lista
       .filter((o) => o.id < n.id && o.pessoaId === n.pessoaId && o.valor === n.valor
-        && noPeriodo(o.data, addDaysISO(n.data, -1), addDaysISO(n.data, 1)))
+        && (o.data === n.data || new Date(n.dataHora ?? 0).getTime() - new Date(o.dataHora ?? 0).getTime() < UM_DIA_MS))
       .sort((a, b) => Number(b.data === n.data) - Number(a.data === n.data) || b.id - a.id)[0];
     if (!original) return [];
     return [{ tipo, pessoaId: n.pessoaId, pessoaNome: n.pessoaNome, valor: n.valor, original: parecido(original), repetido: parecido(n) }];

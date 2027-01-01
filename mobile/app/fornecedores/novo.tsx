@@ -18,7 +18,7 @@ export default function NovoFornecedorScreen() {
         registrar: (m, responsavelId, chave) => saidasApi.criar(
           { fornecedorId: m.pessoaId, descricao: '', valor: m.valor, data: m.data }, responsavelId, chave,
         ),
-        listar: async (periodo) => (await saidasApi.listar(periodo)).map((s) => ({
+        listar: async () => (await saidasApi.listar()).map((s) => ({
           id: s.id, nome: s.fornecedorNome, valor: s.valor, data: s.data, dataHora: s.dataHora, detalhe: s.descricao,
         })),
       }}

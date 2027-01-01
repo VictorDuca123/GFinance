@@ -13,7 +13,7 @@ import { FormaPagamento, ID, PessoaDados, Responsavel } from '../types';
 import { normalizar } from '../utils/historico';
 import { formatCurrencyCurto, parseMoney, quandoFoi, todayISO } from '../utils/format';
 import { vibrar } from '../utils/vibrar';
-import { periodoDeDuplicado, RegistroIgual, useAvisoDuplicado } from './AvisoDuplicado';
+import { noMesmoPeriodo, RegistroIgual, useAvisoDuplicado } from './AvisoDuplicado';
 import { BotaoPrincipal, Chip } from './PecasOpcaoC';
 import { CampoFlutuante } from './CampoFlutuante';
 import { useVoltar } from './BackButton';
@@ -52,8 +52,8 @@ interface Props {
     /** Entrada: com valor digitado, a data e Pix ou dinheiro são obrigatórios. Sem isso, fica com a data de hoje. */
     pedirDataEForma?: boolean;
     registrar: (m: PrimeiroMovimento, responsavelId: ID, chave: string) => Promise<unknown>;
-    /** Movimentos do período, de todas as pessoas: acha um repetido de quem já estava cadastrado com o mesmo nome. */
-    listar: (periodo: { dataInicio: string; dataFim: string }) => Promise<RegistroIgual[]>;
+    /** Movimentos de todas as pessoas: acha um repetido de quem já estava cadastrado com o mesmo nome. */
+    listar: () => Promise<RegistroIgual[]>;
   };
 }
 
@@ -160,8 +160,8 @@ export function CadastroPessoa(p: Props) {
     const movimento = p.movimento;
     if (movimento && valorMovimento > 0) {
       const centavos = Math.round(valorMovimento * 100);
-      const seguir = await duplicado.conferir(async () => (await movimento.listar(periodoDeDuplicado(data)))
-        .filter((m) => Math.round(m.valor * 100) === centavos && normalizar(m.nome) === normalizar(nomeLimpo)));
+      const seguir = await duplicado.conferir(async () => (await movimento.listar())
+        .filter((m) => Math.round(m.valor * 100) === centavos && normalizar(m.nome) === normalizar(nomeLimpo) && noMesmoPeriodo(m, data)));
       if (!seguir) return;
     }
     setIdentificando(true);

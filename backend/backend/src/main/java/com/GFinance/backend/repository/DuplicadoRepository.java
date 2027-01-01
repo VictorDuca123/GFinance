@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 
-/** Consultas de entradas e saídas parecidas: mesma pessoa, mesmo valor e datas com até 1 dia de diferença. */
+/** Consultas de entradas e saídas parecidas: mesma pessoa, mesmo valor e menos de 24 horas entre os registros (ou a mesma data). */
 @Repository
 public class DuplicadoRepository {
 
@@ -32,7 +32,7 @@ public class DuplicadoRepository {
                    n.%4$s AS n_descricao, %8$s AS n_forma
             FROM %1$s n
                      JOIN %1$s o ON o.%7$s = n.%7$s AND o.valor = n.valor AND o.%2$s < n.%2$s
-                AND o.%3$s BETWEEN n.%3$s - 1 AND n.%3$s + 1
+                AND (o.%3$s = n.%3$s OR n.data_hora_registro - o.data_hora_registro < INTERVAL '24 hours')
                      JOIN %6$s p ON p.%7$s = n.%7$s
                      JOIN responsavel rn ON rn.id_responsavel = n.id_responsavel
                      JOIN responsavel ro ON ro.id_responsavel = o.id_responsavel

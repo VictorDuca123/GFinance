@@ -24,7 +24,7 @@ export default function NovoClienteScreen() {
           clienteId: m.pessoaId, valor: m.valor, pendente: Math.min(m.deve, m.valor),
           data: m.data, informacoesAdicionais: '', formaPagamento: m.formaPagamento,
         }, responsavelId, chave),
-        listar: async (periodo) => (await recebimentosApi.listar(periodo)).map((r) => ({
+        listar: async () => (await recebimentosApi.listar()).map((r) => ({
           id: r.id, nome: r.clienteNome, valor: r.valor, data: r.data, dataHora: r.dataHora,
           detalhe: detalheDaEntrada(r.formaPagamento, r.informacoesAdicionais),
         })),

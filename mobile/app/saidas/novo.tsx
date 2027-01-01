@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
-import { periodoDeDuplicado, useAvisoDuplicado } from '../../src/components/AvisoDuplicado';
+import { noMesmoPeriodo, useAvisoDuplicado } from '../../src/components/AvisoDuplicado';
 import { useVoltar } from '../../src/components/BackButton';
 import { FornecedorPicker } from '../../src/components/FornecedorPicker';
 import { CampoData } from '../../src/components/MiniCalendario';
@@ -126,8 +126,8 @@ function NovaSaidaScreen() {
     if (!podeSalvar || !fornecedor || valor === null || !data) return;
 
     const seguir = await duplicado.conferir(async () => (
-      await saidasApi.listar(periodoDeDuplicado(data)))
-      .filter((s) => s.fornecedorId === fornecedor.id && Math.round(s.valor * 100) === Math.round(valor * 100))
+      await saidasApi.listar())
+      .filter((s) => s.fornecedorId === fornecedor.id && Math.round(s.valor * 100) === Math.round(valor * 100) && noMesmoPeriodo(s, data))
       .map((s) => ({ id: s.id, nome: s.fornecedorNome, valor: s.valor, data: s.data, dataHora: s.dataHora, detalhe: s.descricao })));
     if (!seguir) return;
 

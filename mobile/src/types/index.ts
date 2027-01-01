@@ -43,7 +43,7 @@ export interface Saida {
 }
 /** Um dos dois registros de um possível repetido. */
 export interface RegistroParecido { id: ID; data: string; dataHora: string; nomeResponsavel: string; detalhe?: string }
-/** Mesma pessoa, mesmo valor e até 1 dia de diferença: `repetido` foi registrado depois de `original`. */
+/** Mesma pessoa, mesmo valor e mesma data (ou registrados com menos de 24 horas entre eles): `repetido` foi registrado depois de `original`. */
 export interface Duplicado {
   tipo: 'RECEBIMENTO' | 'SAIDA';
   pessoaId: ID;
